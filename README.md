@@ -2,7 +2,7 @@
 
 An automata theory and formal languages studio for learning, simulation and assessment.
 Build DFAs, NFAs, PDAs and Turing machines graphically or as transition tables, step through
-every configuration, check grammars and regular expressions, and solve CodeChum-style problems
+every configuration, check grammars and regular expressions, and solve automatically graded problems
 graded against visible and hidden test cases.
 
 All definitions, configurations and acceptance conditions follow Lewis & Papadimitriou,
@@ -27,8 +27,8 @@ Formal conventions in the engines:
 - **NFA** `Δ ⊆ K × Σ* × K`, so an arrow may read a whole string or e.
 - **PDA** `M = (K, Σ, Γ, Δ, s, F)`. Accepts iff `(s, w, e) ⊢* (p, e, e)` with `p ∈ F`, which means final state *and* empty stack.
 - **TM** `M = (K, Σ, δ, s, H)`. The tape starts as `▷⊔w` with the head on the blank, and δ must move → on ▷. When one halting state is marked accepting (y) the machine decides; otherwise halting means acceptance.
-- **Diagrams** use the notation from the midterm review: DFA/NFA states are small dots with the name underneath and a ring for final states, and a start arrow comes in from the left. PDA and TM states are labelled circles. The canvas is infinite: scroll to zoom at the cursor, drag empty space to pan, and use the zoom bar to fit the diagram. Shapes can be dragged in from the palette, and a selected state's `+` handle can be dragged to another state to add a transition.
-- **TM arrow labels** follow the class notation from the midterm review: `σ/b` writes b and `σ/→`, `σ/←` move. Every rule on an arrow is stacked as its own line.
+- **Diagrams** use compact notation: DFA/NFA states are small dots with the name underneath and a ring for final states, and a start arrow comes in from the left. PDA and TM states are labelled circles. The canvas is infinite: scroll to zoom at the cursor, drag empty space to pan, and use the zoom bar to fit the diagram. Shapes can be dragged in from the palette, and a selected state's `+` handle can be dragged to another state to add a transition.
+- **TM arrow labels** follow this notation: `σ/b` writes b and `σ/→`, `σ/←` move. Every rule on an arrow is stacked as its own line.
 - **Regex** accepts `∪`, `+` or `|` for union, `e` for the empty string and `∅` for the empty language.
 - **CFG** variables are A–Z and the first left-hand side is the start symbol. Membership is decided with an Earley parser.
 
@@ -104,7 +104,7 @@ Features/
   Quizzes/                  Quiz list/editor/solve pages, QuizGrader.EvaluateTestCases, repositories
   StudyArea/                Study page, TheoryNotes, GeminiClient, ProblemVerifier, ApiKeyVault
   Dashboard/  Home/         Dashboard and landing pages
-Shared/                     Layouts, nav bar, icons, palettes, toasts, browser storage, Supabase REST client
+Shared/                     Layouts, nav bar, icons, toasts, browser storage, Supabase REST client
 supabase/                   Schema migration with RLS, seed data
 tests/ProfAlan.Tests/       xUnit tests for the domain layer
 ```
@@ -113,7 +113,7 @@ Each slice keeps its own `Pages/`, `Components/`, `Services/` and `Models/` fold
 
 ## Design
 
-- Palettes, switchable from the palette button: Platinum / French Gray / Gunmetal (default), Blue / Butter / Chocopie, Wine / Milk / Heavenly, and Link Water / Gull Grey / Blue Jay.
+- One color scheme: white cards on a light gray surface, black ink, gray borders and muted text, and red for errors and highlights. Accepted results stay green.
 - Type: Cooper BT for display headings, Inter for UI text, Fira Code for alphabets, tuples, states and tapes. Cooper BT is a commercial font and is used when it is installed locally; otherwise headings fall back to Cooper Black, then Fraunces.
 - All icons are inline SVG.
 
