@@ -1,0 +1,72 @@
+@* A class's quizzes as a winding path of levels. Students unlock levels in order; instructors can open any. *@
+
+<ol class="relative mx-auto flex max-w-md flex-col items-center gap-9 py-4">
+    @for (var i = 0; i < Levels.Count; i++)
+    {
+        var level = Levels[i];
+        var state = StateOf(i);
+        <li data-reveal class="flex flex-col items-center" style="@($"transform: translateX({Offsets[i % Offsets.Length]}px)")">
+            @if (state == LevelState.Current)
+            {
+                <span class="level-bubble">@(Completed.Count == 0 ? "Start" : "Next")</span>
+            }
+            @if (state == LevelState.Locked)
+            {
+                <span class="level-node is-locked" title="Finish the level before this one to unlock it"><Icon Name="lock" Class="size-7" /></span>
+            }
+            else
+            {
+                <a href="@($"quizzes/{level.Id}/solve")" class="@($"level-node {(state == LevelState.Done ? "is-done" : state == LevelState.Current ? "is-current" : "")}")"
+                   aria-label="@($"Level {i + 1}: {level.Title}")">
+                    <Icon Name="@(state == LevelState.Done ? "check" : IconFor(level.AnswerKind))" Class="size-8" StrokeWidth="@(state == LevelState.Done ? 3 : 2)" />
+                </a>
+            }
+            <p class="mt-3 max-w-[12rem] text-center text-sm font-semibold leading-snug">@level.Title</p>
+            <p class="mt-0.5 flex items-center gap-1.5 text-xs text-muted">
+                <span>Level @(i + 1) · @level.AnswerKind.Label()</span>
+                @if (!level.IsPublished)
+                {
+                    <span class="badge-muted px-1.5 py-0">Draft</span>
+                }
+            </p>
+        </li>
+    }
+
+    @if (AddHref is not null)
+    {
+        <li class="flex flex-col items-center" style="@($"transform: translateX({Offsets[Levels.Count % Offsets.Length]}px)")">
+            <a href="@AddHref" class="level-node is-add" aria-label="Add a level"><Icon Name="plus" Class="size-8" /></a>
+            <p class="mt-3 text-sm font-semibold">Add a level</p>
+        </li>
+    }
+</ol>
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<Quiz> Levels { get; set; } = [];
+    [Parameter] public IReadOnlySet<Guid> Completed { get; set; } = new HashSet<Guid>();
+    [Parameter] public bool OpenAll { get; set; }
+    [Parameter] public string? AddHref { get; set; }
+
+    private enum LevelState { Done, Current, Open, Locked }
+
+    // Horizontal offsets that make the column of levels wind left and right.
+    private static readonly int[] Offsets = [0, 56, 84, 56, 0, -56, -84, -56];
+
+    private LevelState StateOf(int index)
+    {
+        if (Completed.Contains(Levels[index].Id)) return LevelState.Done;
+        if (OpenAll) return LevelState.Open;
+        var firstOpen = Enumerable.Range(0, Levels.Count).FirstOrDefault(i => !Completed.Contains(Levels[i].Id), -1);
+        return index == firstOpen ? LevelState.Current : LevelState.Locked;
+    }
+
+    private static string IconFor(AnswerKind kind) => kind switch
+    {
+        AnswerKind.Pda => "stack",
+        AnswerKind.Turing => "tape",
+        AnswerKind.Regex => "regex",
+        AnswerKind.Grammar => "grammar",
+        AnswerKind.Nfa => "split",
+        _ => "graph"
+    };
+}

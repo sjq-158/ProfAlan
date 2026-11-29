@@ -2,7 +2,7 @@ using ProfAlan.Features.Quizzes.Models;
 
 namespace ProfAlan.Features.Quizzes.Services;
 
-/// <summary>Hands a generated problem from the Study Area to the quiz editor without a round trip.</summary>
+/// <summary>Hands a generated problem from Tutorials to the quiz editor without a round trip.</summary>
 public sealed class PendingQuizDraft
 {
     private (Quiz Quiz, List<TestCase> Cases)? pending;

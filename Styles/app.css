@@ -550,6 +550,75 @@
   .reel-push-pop { animation: none; opacity: 1; }
 }
 
+/* Quizzes: a class banner and a Duolingo-style path of round, raised level buttons. */
+.unit-banner {
+  @apply flex items-center gap-4 rounded-2xl bg-ink px-6 py-5 text-surface;
+  box-shadow: 0 6px 0 color-mix(in oklab, var(--pa-ink) 70%, black);
+}
+
+.level-node {
+  @apply grid size-20 place-items-center rounded-full bg-ink text-surface transition;
+  box-shadow: 0 7px 0 color-mix(in oklab, var(--pa-ink) 60%, black);
+}
+
+.level-node:hover { transform: translateY(-2px); }
+.level-node:active { transform: translateY(5px); box-shadow: 0 2px 0 color-mix(in oklab, var(--pa-ink) 60%, black); }
+.level-node.is-done { background: var(--pa-ink); }
+.level-node.is-current { background: var(--pa-highlight); color: #fff; box-shadow: 0 7px 0 color-mix(in oklab, var(--pa-highlight) 65%, black); animation: level-glow 2s ease-in-out infinite; }
+.level-node.is-locked { background: var(--pa-soft); color: var(--pa-muted); box-shadow: 0 7px 0 var(--pa-line); cursor: not-allowed; }
+.level-node.is-add { background: var(--pa-card); color: var(--pa-muted); border: 2px dashed var(--pa-line); box-shadow: none; }
+.level-node.is-add:hover { color: var(--pa-highlight); border-color: var(--pa-highlight); }
+
+@keyframes level-glow {
+  0%, 100% { outline: 0 solid color-mix(in oklab, var(--pa-highlight) 30%, transparent); }
+  50% { outline: 10px solid color-mix(in oklab, var(--pa-highlight) 0%, transparent); }
+}
+
+.level-bubble {
+  @apply relative mb-3 rounded-xl border-2 border-line bg-card px-3 py-1 text-xs font-bold uppercase tracking-[0.14em] text-highlight;
+  animation: bubble-float 2.4s ease-in-out infinite;
+}
+
+.level-bubble::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  bottom: -7px;
+  width: 12px;
+  height: 12px;
+  background: var(--pa-card);
+  border-right: 2px solid var(--pa-line);
+  border-bottom: 2px solid var(--pa-line);
+  transform: translateX(-50%) rotate(45deg);
+}
+
+/* A lesson: a progress bar on top and a feedback sheet that slides up from the bottom. */
+.lesson-progress { @apply h-4 flex-1 overflow-hidden rounded-full bg-soft; }
+.lesson-progress > span { @apply block h-full rounded-full bg-highlight; transition: width 0.5s cubic-bezier(0.2, 0.7, 0.2, 1); }
+
+@keyframes sheet-up { from { transform: translateY(100%); } to { transform: none; } }
+
+.lesson-sheet { animation: sheet-up 0.35s cubic-bezier(0.2, 0.7, 0.2, 1); }
+.lesson-sheet.is-right { background: color-mix(in oklab, var(--color-pass) 12%, var(--pa-card)); color: var(--color-pass); }
+.lesson-sheet.is-wrong { background: color-mix(in oklab, var(--color-fail) 10%, var(--pa-card)); color: var(--color-fail); }
+
+.lesson-button {
+  @apply inline-flex min-w-40 items-center justify-center gap-2 rounded-2xl bg-ink px-8 py-3.5 text-sm font-bold uppercase tracking-[0.12em] text-surface transition disabled:cursor-not-allowed disabled:opacity-40;
+  box-shadow: 0 5px 0 color-mix(in oklab, var(--pa-ink) 60%, black);
+}
+
+.lesson-button:not(:disabled):active { transform: translateY(4px); box-shadow: 0 1px 0 color-mix(in oklab, var(--pa-ink) 60%, black); }
+.lesson-button.is-right { background: var(--color-pass); color: #fff; box-shadow: 0 5px 0 color-mix(in oklab, var(--color-pass) 60%, black); }
+.lesson-button.is-wrong { background: var(--color-fail); color: #fff; box-shadow: 0 5px 0 color-mix(in oklab, var(--color-fail) 60%, black); }
+
+.answer-choice {
+  @apply flex flex-col items-center gap-2 rounded-2xl border-2 border-line bg-card px-6 py-5 text-lg font-semibold transition;
+  box-shadow: 0 4px 0 var(--pa-line);
+}
+
+.answer-choice:hover { transform: translateY(-1px); }
+.answer-choice.is-picked { border-color: var(--pa-ink); box-shadow: 0 4px 0 var(--pa-ink); }
+
 /* Tutorials: topic tiles with red icons; hovering or the last-opened topic gets a red outline. */
 .topic-tile {
   @apply flex items-center gap-4 rounded-2xl border-2 border-ink/80 bg-card px-5 py-5 transition;

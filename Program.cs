@@ -37,11 +37,13 @@ if (supabase.IsConfigured)
     builder.Services.AddScoped<IAuthGateway, SupabaseAuthGateway>();
     builder.Services.AddScoped<IAutomatonLibrary, SupabaseAutomatonLibrary>();
     builder.Services.AddScoped<IQuizRepository, SupabaseQuizRepository>();
+    builder.Services.AddScoped<IClassroomRepository, SupabaseClassroomRepository>();
 }
 else
 {
     builder.Services.AddScoped<IAuthGateway, DemoAuthGateway>();
     builder.Services.AddScoped<IAutomatonLibrary, DemoAutomatonLibrary>();
+    builder.Services.AddScoped<IClassroomRepository, DemoClassroomRepository>();
     builder.Services.AddScoped<IQuizRepository, DemoQuizRepository>();
 }
 

@@ -6,12 +6,13 @@
 @inject Notifier Notifier
 @inject NavigationManager Navigation
 @inject PendingQuizDraft Pending
+@inject IClassroomRepository Classes
 
-<PageTitle>@(Id is null ? "Create problem" : "Edit problem") · ProfAlan</PageTitle>
+<PageTitle>@(Id is null ? "New level" : "Edit level") · ProfAlan</PageTitle>
 
 <div class="mx-auto max-w-5xl px-4 py-6 sm:px-6">
-    <PageHeader BackHref="quizzes" BackLabel="All problems" Eyebrow="Problem creator"
-                Title="@(Id is null ? "Create a problem" : "Edit problem")"
+    <PageHeader BackHref="quizzes" BackLabel="Quizzes" Eyebrow="@(CanPublish ? "Level creator" : "Practice problem")"
+                Title="@(Id is null ? (CanPublish ? "Add a level" : "Create a practice problem") : "Edit")"
                 Subtitle="Describe a formal language, choose what solvers must build, and give the test cases that define correct behaviour." />
 
     @if (loading)
@@ -20,8 +21,8 @@
     }
     else if (forbidden)
     {
-        <EmptyState IconName="lock" Title="Only the author can edit this problem" Message="You can still solve it from the Quiz Arena.">
-            <a href="quizzes" class="btn">Back to problems</a>
+        <EmptyState IconName="lock" Title="Only the author can edit this" Message="You can still open it from your quiz path.">
+            <a href="quizzes" class="btn">Back to quizzes</a>
         </EmptyState>
     }
     else
@@ -31,7 +32,7 @@
             {
                 <p class="flex items-start gap-2 rounded-lg border border-line bg-soft px-4 py-3 text-sm">
                     <Icon Name="wand" Class="mt-0.5 size-4" />
-                    Drafted by the AI assistant in the Study Area. Review the prompt and every expected verdict before publishing.
+                    Drafted by the AI practice generator in Tutorials. Review the prompt and every expected verdict before publishing.
                 </p>
             }
 
@@ -60,18 +61,38 @@
                         <input id="quiz-sigma" class="field field-mono" value="@string.Join(", ", quiz.Alphabet.ToCharArray())" placeholder="a, b"
                                @onchange="e => quiz.Alphabet = new string((e.Value?.ToString() ?? string.Empty).Where(c => !char.IsWhiteSpace(c) && c != ',').Distinct().ToArray())" />
                     </div>
-                    <div>
-                        <p class="label">Visibility</p>
-                        <label class="@($"flex h-[38px] items-center gap-2.5 rounded-lg border border-line px-3 text-sm {(CanPublish ? "" : "opacity-60")}")">
-                            <input type="checkbox" class="size-4 accent-[var(--pa-ink)]" @bind="quiz.IsPublished" disabled="@(!CanPublish)" />
-                            Published to everyone
-                        </label>
-                        @if (!CanPublish)
-                        {
-                            <p class="mt-1 text-xs text-muted">Students create private practice problems; instructors publish.</p>
-                        }
-                    </div>
+                    @if (CanPublish)
+                    {
+                        <div>
+                            <label class="label" for="quiz-class">Class</label>
+                            <select id="quiz-class" class="field" value="@(quiz.ClassId?.ToString() ?? "")" @onchange="e => SetClass(e.Value?.ToString())">
+                                @foreach (var c in myClasses)
+                                {
+                                    <option value="@c.Id">@c.Name</option>
+                                }
+                                <option value="">No class (private draft)</option>
+                            </select>
+                        </div>
+                    }
+                    else
+                    {
+                        <div>
+                            <p class="label">Visibility</p>
+                            <p class="flex h-[38px] items-center gap-2 rounded-lg border border-line px-3 text-sm text-muted"><Icon Name="lock" Class="size-3.5" /> Private to you</p>
+                        </div>
+                    }
                 </div>
+                @if (CanPublish)
+                {
+                    <label class="@($"flex items-center gap-2.5 text-sm {(quiz.ClassId is null ? "opacity-50" : "")}")">
+                        <input type="checkbox" class="size-4 accent-[var(--pa-ink)]" @bind="quiz.IsPublished" disabled="@(quiz.ClassId is null)" />
+                        Published, so students in the class can open this level
+                    </label>
+                    @if (myClasses.Count == 0)
+                    {
+                        <p class="text-xs text-muted">You have no classes yet. <a href="quizzes" class="font-semibold text-ink underline-offset-4 hover:underline">Create one</a> to publish levels.</p>
+                    }
+                }
             </section>
 
             <TestCaseEditor Cases="cases" Alphabet="@quiz.Alphabet" OnChanged="StateHasChanged" />
@@ -97,7 +118,7 @@
                     {
                         <Icon Name="save" />
                     }
-                    @(Id is null ? "Create problem" : "Save changes")
+                    @(Id is null ? (CanPublish && quiz.ClassId is not null ? "Add level" : "Create") : "Save changes")
                 </button>
             </div>
         </div>
@@ -106,10 +127,12 @@
 
 @code {
     [Parameter] public Guid? Id { get; set; }
+    [SupplyParameterFromQuery(Name = "class")] public Guid? ClassQuery { get; set; }
 
     private Quiz quiz = new();
     private List<TestCase> cases = [];
     private List<string> problems = [];
+    private List<Classroom> myClasses = [];
     private bool loading = true;
     private bool forbidden;
     private bool saving;
@@ -117,9 +140,20 @@
 
     private bool CanPublish => Auth.Current?.Role == UserRole.Instructor;
 
+    private void SetClass(string? value)
+    {
+        quiz.ClassId = Guid.TryParse(value, out var id) ? id : null;
+        if (quiz.ClassId is null) quiz.IsPublished = false;
+    }
+
     protected override async Task OnParametersSetAsync()
     {
         loading = true;
+        if (CanPublish)
+        {
+            var me = Auth.Current?.UserId;
+            myClasses = (await Classes.MyClassesAsync()).Where(c => c.InstructorId == me).ToList();
+        }
         if (Id is { } id)
         {
             var existing = await Quizzes.GetAsync(id);
@@ -147,13 +181,21 @@
                 new TestCase { Input = "a", ShouldAccept = false }
             ];
         }
+
+        // A new level goes into the class from the link, or the instructor's first class, published by default.
+        if (Id is null && CanPublish)
+        {
+            quiz.ClassId = myClasses.FirstOrDefault(c => c.Id == ClassQuery)?.Id ?? myClasses.FirstOrDefault()?.Id;
+            quiz.IsPublished = quiz.ClassId is not null;
+        }
         loading = false;
     }
 
     private List<string> Validate()
     {
         var list = new List<string>();
-        if (string.IsNullOrWhiteSpace(quiz.Title)) list.Add("Give the problem a title.");
+        if (string.IsNullOrWhiteSpace(quiz.Title)) list.Add("Give it a title.");
+        if (quiz.IsPublished && quiz.ClassId is null) list.Add("Choose the class to publish this level to.");
         if (string.IsNullOrWhiteSpace(quiz.Prompt)) list.Add("Describe the language solvers must recognise.");
         if (quiz.Alphabet.Length == 0) list.Add("Declare the alphabet Σ.");
         if (quiz.Alphabet.Any(Symbols.IsReserved)) list.Add("Σ cannot contain e, ε, ⊔ or ▷.");
@@ -178,7 +220,16 @@
         {
             quiz.AuthorId ??= Auth.Current?.UserId;
             if (string.IsNullOrEmpty(quiz.AuthorName)) quiz.AuthorName = Auth.Current?.DisplayName ?? "";
-            if (!CanPublish) quiz.IsPublished = false;
+            if (!CanPublish)
+            {
+                quiz.IsPublished = false;
+                quiz.ClassId = null;
+            }
+            if (Id is null && quiz.ClassId is { } classId)
+            {
+                var existing = await Quizzes.ListAsync();
+                quiz.Position = existing.Where(q => q.ClassId == classId).Select(q => q.Position + 1).DefaultIfEmpty(0).Max();
+            }
 
             var saved = await Quizzes.SaveAsync(quiz, cases);
             Notifier.Success(Id is null ? $"Created \"{saved.Title}\"." : "Changes saved.");

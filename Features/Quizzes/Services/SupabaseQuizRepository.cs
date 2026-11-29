@@ -11,11 +11,13 @@ namespace ProfAlan.Features.Quizzes.Services;
 /// </summary>
 public sealed class SupabaseQuizRepository(SupabaseRest db, AuthSession auth) : IQuizRepository
 {
-    private const string QuizColumns = "id,author_id,author_name,title,prompt,answer_kind,alphabet,is_published,visible_count,hidden_count,created_at";
+    private const string QuizColumns = "id,author_id,class_id,position,author_name,title,prompt,answer_kind,alphabet,is_published,visible_count,hidden_count,created_at";
 
     private sealed record QuizRow(
         [property: JsonPropertyName("id")] Guid Id,
         [property: JsonPropertyName("author_id")] string? AuthorId,
+        [property: JsonPropertyName("class_id")] Guid? ClassId,
+        [property: JsonPropertyName("position")] int Position,
         [property: JsonPropertyName("author_name")] string AuthorName,
         [property: JsonPropertyName("title")] string Title,
         [property: JsonPropertyName("prompt")] string Prompt,
@@ -28,6 +30,8 @@ public sealed class SupabaseQuizRepository(SupabaseRest db, AuthSession auth) : 
 
     private sealed record QuizWrite(
         [property: JsonPropertyName("id")] Guid Id,
+        [property: JsonPropertyName("class_id")] Guid? ClassId,
+        [property: JsonPropertyName("position")] int Position,
         [property: JsonPropertyName("author_name")] string AuthorName,
         [property: JsonPropertyName("title")] string Title,
         [property: JsonPropertyName("prompt")] string Prompt,
@@ -59,7 +63,7 @@ public sealed class SupabaseQuizRepository(SupabaseRest db, AuthSession auth) : 
     {
         var me = auth.Current?.UserId;
         var filter = me is null ? "is_published=eq.true" : $"or=(is_published.eq.true,author_id.eq.{me})";
-        var rows = await db.SelectAsync<QuizRow>($"quizzes?select={QuizColumns}&{filter}&order=created_at.desc");
+        var rows = await db.SelectAsync<QuizRow>($"quizzes?select={QuizColumns}&{filter}&order=position,created_at");
         return rows.Select(ToModel).ToList();
     }
 
@@ -85,7 +89,7 @@ public sealed class SupabaseQuizRepository(SupabaseRest db, AuthSession auth) : 
     public async Task<Quiz> SaveAsync(Quiz quiz, IReadOnlyList<TestCase> cases)
     {
         var row = await db.UpsertAsync<QuizRow>($"quizzes?select={QuizColumns}", new QuizWrite(
-            quiz.Id, quiz.AuthorName, quiz.Title, quiz.Prompt, quiz.AnswerKind.ToString().ToLowerInvariant(), quiz.Alphabet,
+            quiz.Id, quiz.ClassId, quiz.Position, quiz.AuthorName, quiz.Title, quiz.Prompt, quiz.AnswerKind.ToString().ToLowerInvariant(), quiz.Alphabet,
             quiz.IsPublished, cases.Count(c => !c.IsHidden), cases.Count(c => c.IsHidden)));
 
         await db.DeleteAsync($"quiz_test_cases?quiz_id=eq.{quiz.Id}");
@@ -122,6 +126,8 @@ public sealed class SupabaseQuizRepository(SupabaseRest db, AuthSession auth) : 
     {
         Id = r.Id,
         AuthorId = r.AuthorId,
+        ClassId = r.ClassId,
+        Position = r.Position,
         AuthorName = r.AuthorName,
         Title = r.Title,
         Prompt = r.Prompt,

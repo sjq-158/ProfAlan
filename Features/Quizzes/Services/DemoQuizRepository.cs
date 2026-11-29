@@ -7,8 +7,9 @@ namespace ProfAlan.Features.Quizzes.Services;
 /// <summary>
 /// Browser-only quiz storage for demo mode. It is shared by every demo account in this browser,
 /// so an instructor account and a student account can try the full publish-and-solve loop.
+/// Like the database policies, students only see published quizzes of classes they have joined.
 /// </summary>
-public sealed class DemoQuizRepository(BrowserStorage storage, AuthSession auth) : IQuizRepository
+public sealed class DemoQuizRepository(BrowserStorage storage, AuthSession auth, IClassroomRepository classes) : IQuizRepository
 {
     private const string QuizzesKey = "profalan.demo.quizzes";
     private const string CasesKey = "profalan.demo.cases";
@@ -24,7 +25,11 @@ public sealed class DemoQuizRepository(BrowserStorage storage, AuthSession auth)
     {
         var store = await LoadAsync();
         var me = auth.Current?.UserId;
-        return store.Quizzes.Where(q => q.IsPublished || q.AuthorId == me).OrderByDescending(q => q.CreatedAt).ToList();
+        var joined = (await classes.MyClassesAsync()).Select(c => c.Id).ToHashSet();
+        return store.Quizzes
+            .Where(q => q.AuthorId == me || (q.IsPublished && q.ClassId is { } classId && joined.Contains(classId)))
+            .OrderBy(q => q.Position).ThenBy(q => q.CreatedAt)
+            .ToList();
     }
 
     public async Task<Quiz?> GetAsync(Guid id) => (await LoadAsync()).Quizzes.FirstOrDefault(q => q.Id == id);
@@ -84,21 +89,11 @@ public sealed class DemoQuizRepository(BrowserStorage storage, AuthSession auth)
         return all.Where(s => s.StudentId == me).ToList();
     }
 
-    private async Task<Store> LoadAsync()
+    private async Task<Store> LoadAsync() => new()
     {
-        var quizzes = await storage.GetJsonAsync<List<Quiz>>(QuizzesKey);
-        var cases = await storage.GetJsonAsync<Dictionary<Guid, List<TestCase>>>(CasesKey);
-        if (quizzes is not null && cases is not null) return new Store { Quizzes = quizzes, Cases = cases };
-
-        var seeded = new Store();
-        foreach (var (quiz, seedCases) in SeedQuizzes.Build())
-        {
-            seeded.Quizzes.Add(quiz);
-            seeded.Cases[quiz.Id] = seedCases;
-        }
-        await PersistAsync(seeded);
-        return seeded;
-    }
+        Quizzes = await storage.GetJsonAsync<List<Quiz>>(QuizzesKey) ?? [],
+        Cases = await storage.GetJsonAsync<Dictionary<Guid, List<TestCase>>>(CasesKey) ?? []
+    };
 
     private async Task PersistAsync(Store store)
     {

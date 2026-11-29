@@ -40,6 +40,13 @@ public sealed class Quiz
 {
     public Guid Id { get; set; } = Guid.NewGuid();
     public string? AuthorId { get; set; }
+
+    /// <summary>The class whose path this quiz is a level of; null for a student's private practice problem.</summary>
+    public Guid? ClassId { get; set; }
+
+    /// <summary>Order on the class path, lowest first.</summary>
+    public int Position { get; set; }
+
     public string AuthorName { get; set; } = "";
     public string Title { get; set; } = "";
     public string Prompt { get; set; } = "";
