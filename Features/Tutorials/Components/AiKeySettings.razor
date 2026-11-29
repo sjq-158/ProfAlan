@@ -1,0 +1,69 @@
+@* Bring your own Gemini key. The key stays in this browser's localStorage and is never saved to the database. *@
+@using ProfAlan.Features.Tutorials.Services
+@implements IDisposable
+@inject GeminiClient Gemini
+
+<div class="space-y-2 text-sm">
+    <p class="flex items-center gap-2">
+        <Icon Name="key" Class="size-4 text-highlight" />
+        @if (Gemini.HasUserKey)
+        {
+            <span>Using <strong>your own</strong> Gemini key</span>
+        }
+        else if (Gemini.HasProjectAssistant)
+        {
+            <span>Using ProfAlan's free key</span>
+        }
+        else
+        {
+            <span>Add a Gemini key to turn the assistant on</span>
+        }
+        <button type="button" class="ml-auto text-xs font-semibold underline-offset-4 hover:underline" @onclick="() => editing = !editing">
+            @(editing ? "Close" : Gemini.HasUserKey ? "Change" : "Use my own key")
+        </button>
+    </p>
+
+    @if (editing)
+    {
+        <div class="flex gap-2">
+            <input type="password" class="field field-mono flex-1 text-xs" placeholder="Paste a Gemini API key" autocomplete="off" @bind="draft" aria-label="Gemini API key" />
+            <button type="button" class="btn btn-primary px-3 text-xs" disabled="@string.IsNullOrWhiteSpace(draft)" @onclick="SaveAsync">Save</button>
+        </div>
+        <p class="text-xs text-muted">
+            Kept only in this browser and sent straight to Google, never to ProfAlan's database.
+            Get a free key from <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener" class="underline underline-offset-2">Google AI Studio</a>.
+        </p>
+        @if (Gemini.HasUserKey)
+        {
+            <button type="button" class="text-xs font-semibold text-fail underline-offset-4 hover:underline" @onclick="RemoveAsync">Remove my key</button>
+        }
+    }
+</div>
+
+@code {
+    private bool editing;
+    private string draft = "";
+
+    protected override async Task OnInitializedAsync()
+    {
+        Gemini.KeyChanged += OnKeyChanged;
+        await Gemini.LoadKeyAsync();
+    }
+
+    private async Task SaveAsync()
+    {
+        await Gemini.SetUserKeyAsync(draft);
+        draft = "";
+        editing = false;
+    }
+
+    private async Task RemoveAsync()
+    {
+        await Gemini.SetUserKeyAsync(null);
+        editing = false;
+    }
+
+    private void OnKeyChanged() => InvokeAsync(StateHasChanged);
+
+    public void Dispose() => Gemini.KeyChanged -= OnKeyChanged;
+}

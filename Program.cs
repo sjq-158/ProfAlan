@@ -5,7 +5,7 @@ using ProfAlan;
 using ProfAlan.Features.Auth.Services;
 using ProfAlan.Features.Automata.Services;
 using ProfAlan.Features.Quizzes.Services;
-using ProfAlan.Features.StudyArea.Services;
+using ProfAlan.Features.Tutorials.Services;
 using ProfAlan.Shared.Services;
 using ProfAlan.Shared.Supabase;
 
@@ -29,6 +29,7 @@ builder.Services.AddScoped<IAccessTokenSource>(sp => sp.GetRequiredService<AuthS
 builder.Services.AddScoped<SandboxDrafts>();
 builder.Services.AddScoped<PendingQuizDraft>();
 builder.Services.AddScoped<GeminiClient>();
+builder.Services.AddScoped<TutorialProgress>();
 
 if (supabase.IsConfigured)
 {

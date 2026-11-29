@@ -1,0 +1,129 @@
+@* The "Ask ProfAlan" chatbot docked on every tutorial page. *@
+@using ProfAlan.Features.Tutorials.Services
+@implements IDisposable
+@inject GeminiClient Gemini
+@inject IJSRuntime JS
+
+@if (open)
+{
+    <section class="chat-panel pop-in fixed bottom-24 right-4 z-40 flex w-[min(24rem,calc(100vw-2rem))] flex-col overflow-hidden rounded-2xl border border-line bg-card shadow-2xl sm:right-6"
+             role="dialog" aria-label="Ask ProfAlan">
+        <header class="flex items-center gap-3 bg-ink px-4 py-3 text-surface">
+            <span class="grid size-8 place-items-center rounded-full bg-surface text-ink"><BrandMark Class="size-5" /></span>
+            <div class="min-w-0 flex-1">
+                <p class="font-display text-lg leading-none">Ask ProfAlan</p>
+                <p class="mt-1 truncate text-xs opacity-70">About @Topic</p>
+            </div>
+            <button type="button" class="grid size-8 place-items-center rounded-full hover:bg-surface/15" aria-label="Close chat" @onclick="() => open = false"><Icon Name="x" /></button>
+        </header>
+
+        <div @ref="log" class="h-80 space-y-3 overflow-y-auto px-4 py-4">
+            @if (turns.Count == 0)
+            {
+                <p class="text-sm text-muted">Ask anything about this topic. For example:</p>
+                <div class="flex flex-col items-start gap-2">
+                    @foreach (var suggestion in Suggestions)
+                    {
+                        <button type="button" class="rounded-full border border-line px-3 py-1.5 text-left text-xs transition hover:border-highlight hover:text-highlight"
+                                @onclick="() => SendAsync(suggestion)">@suggestion</button>
+                    }
+                </div>
+            }
+            @foreach (var turn in turns)
+            {
+                <div class="@($"flex {(turn.FromUser ? "justify-end" : "justify-start")}")">
+                    <p class="@($"max-w-[85%] whitespace-pre-line rounded-2xl px-3.5 py-2 text-sm leading-relaxed {(turn.FromUser ? "rounded-br-md bg-ink text-surface" : "rounded-bl-md bg-soft")}")">@turn.Text</p>
+                </div>
+            }
+            @if (busy)
+            {
+                <div class="flex gap-1 px-1 py-2" aria-label="ProfAlan is typing">
+                    <span class="chat-dot"></span><span class="chat-dot" style="animation-delay:.15s"></span><span class="chat-dot" style="animation-delay:.3s"></span>
+                </div>
+            }
+            @if (error is not null)
+            {
+                <p class="flex items-start gap-2 rounded-lg bg-fail/10 px-3 py-2 text-xs text-fail"><Icon Name="alert" Class="mt-0.5 size-3.5" /> @error</p>
+            }
+        </div>
+
+        <form class="flex gap-2 border-t border-line p-3" @onsubmit="() => SendAsync(draft)" @onsubmit:preventDefault="true">
+            <label class="sr-only" for="chat-input">Your question</label>
+            <input id="chat-input" class="field flex-1" placeholder="@(Gemini.Ready ? "Type a question" : "Add a key below to chat")" @bind="draft" @bind:event="oninput" autocomplete="off" disabled="@(!Gemini.Ready)" />
+            <button type="submit" class="btn btn-primary px-3" disabled="@(busy || !Gemini.Ready || string.IsNullOrWhiteSpace(draft))" aria-label="Send"><Icon Name="send" /></button>
+        </form>
+        <div class="border-t border-line bg-soft/60 px-4 py-3"><AiKeySettings /></div>
+    </section>
+}
+
+<button type="button" class="chat-launcher fixed bottom-6 right-4 z-40 flex items-center gap-2 rounded-full bg-ink py-3 pl-4 pr-5 text-sm font-semibold text-surface shadow-xl transition hover:-translate-y-0.5 sm:right-6"
+        aria-expanded="@open" @onclick="() => open = !open">
+    <Icon Name="@(open ? "x" : "chat")" Class="size-5 text-highlight" /> @(open ? "Close" : "Ask ProfAlan")
+</button>
+
+@code {
+    [Parameter, EditorRequired] public string Topic { get; set; } = "";
+    [Parameter] public IReadOnlyList<string> Suggestions { get; set; } = [];
+
+    private readonly List<ChatTurn> turns = [];
+    private readonly CancellationTokenSource cancel = new();
+    private ElementReference log;
+    private bool open;
+    private bool busy;
+    private string draft = "";
+    private string? error;
+
+    protected override async Task OnInitializedAsync()
+    {
+        Gemini.KeyChanged += OnKeyChanged;
+        await Gemini.LoadKeyAsync();
+    }
+
+    private async Task SendAsync(string text)
+    {
+        if (busy || string.IsNullOrWhiteSpace(text)) return;
+        turns.Add(new ChatTurn(true, text.Trim()));
+        draft = "";
+        error = null;
+        busy = true;
+        await ScrollAsync();
+        try
+        {
+            turns.Add(new ChatTurn(false, await Gemini.ChatAsync(turns, Topic, cancel.Token)));
+        }
+        catch (GeminiException ex)
+        {
+            error = ex.Message;
+        }
+        catch (OperationCanceledException)
+        {
+            return;
+        }
+        finally
+        {
+            busy = false;
+        }
+        await ScrollAsync();
+    }
+
+    private async Task ScrollAsync()
+    {
+        StateHasChanged();
+        try
+        {
+            await JS.InvokeVoidAsync("profAlan.scrollToOffset", log, 1_000_000);
+        }
+        catch (JSException)
+        {
+        }
+    }
+
+    private void OnKeyChanged() => InvokeAsync(StateHasChanged);
+
+    public void Dispose()
+    {
+        Gemini.KeyChanged -= OnKeyChanged;
+        cancel.Cancel();
+        cancel.Dispose();
+    }
+}

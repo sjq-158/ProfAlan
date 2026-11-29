@@ -1,9 +1,9 @@
 using ProfAlan.Domain.Automata;
 using ProfAlan.Features.Quizzes.Models;
 using ProfAlan.Features.Quizzes.Services;
-using ProfAlan.Features.StudyArea.Models;
+using ProfAlan.Features.Tutorials.Models;
 
-namespace ProfAlan.Features.StudyArea.Services;
+namespace ProfAlan.Features.Tutorials.Services;
 
 public sealed record VerifiedProblem(
     Quiz Quiz,

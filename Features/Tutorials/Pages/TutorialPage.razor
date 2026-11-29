@@ -1,0 +1,118 @@
+@page "/tutorials/{Slug}"
+@using ProfAlan.Features.Tutorials.Components
+@using ProfAlan.Features.Tutorials.Models
+@using ProfAlan.Features.Tutorials.Services
+@inject TutorialProgress Progress
+@inject Notifier Notifier
+
+<PageTitle>@(tutorial?.Title ?? "Tutorial") · ProfAlan</PageTitle>
+
+@if (tutorial is null)
+{
+    <div class="mx-auto max-w-3xl px-4 py-12 sm:px-6">
+        <EmptyState IconName="book" Title="Tutorial not found" Message="It may have been renamed.">
+            <a href="tutorials" class="btn">All tutorials</a>
+        </EmptyState>
+    </div>
+}
+else
+{
+    <div class="sticky top-16 z-20 border-b border-line bg-surface/90 backdrop-blur">
+        <div class="mx-auto flex h-12 max-w-4xl items-center gap-3 px-4 sm:px-6">
+            <a href="tutorials" class="grid size-8 place-items-center rounded-full transition hover:bg-soft" aria-label="All tutorials"><Icon Name="arrow-left" /></a>
+            <span class="truncate text-sm font-semibold">@tutorial.Title</span>
+            <span class="ml-auto font-mono text-xs text-muted">Topic @tutorial.Number of @TutorialLibrary.All.Count</span>
+        </div>
+    </div>
+
+    <article @key="tutorial.Slug" class="mx-auto max-w-4xl px-4 pb-28 pt-8 sm:px-6">
+        <header class="fade-up text-center">
+            <p class="eyebrow">Topic @tutorial.Number</p>
+            <h1 class="mt-2 font-display text-4xl sm:text-5xl">@tutorial.Title</h1>
+        </header>
+        <p class="fade-up mt-6 text-lg leading-relaxed" style="animation-delay:.08s">@tutorial.Intro</p>
+
+        <h2 class="lesson-heading">Illustration</h2>
+        <TutorialIllustration Slug="@tutorial.Slug" />
+
+        @foreach (var lesson in tutorial.Lessons)
+        {
+            <section data-reveal>
+                <h2 class="lesson-heading">@lesson.Heading</h2>
+                @foreach (var paragraph in lesson.Paragraphs)
+                {
+                    <p class="mt-3 leading-relaxed">@paragraph</p>
+                }
+                @if (lesson.Example is { } example)
+                {
+                    <figure class="mt-5 overflow-hidden rounded-2xl border border-line bg-card">
+                        <figcaption class="border-b border-line px-5 py-2.5 text-xs font-semibold uppercase tracking-[0.12em] text-muted">@example.Caption</figcaption>
+                        <ol class="py-3 font-mono text-[14px]">
+                            @for (var i = 0; i < example.Lines.Count; i++)
+                            {
+                                <li class="flex gap-4 px-5 py-0.5">
+                                    <span class="w-5 shrink-0 select-none text-right text-highlight/80">@(i + 1)</span>
+                                    <span class="whitespace-pre-wrap">@example.Lines[i]</span>
+                                </li>
+                            }
+                        </ol>
+                    </figure>
+                }
+            </section>
+        }
+
+        <h2 class="lesson-heading">Check yourself</h2>
+        <TutorialCheck Questions="tutorial.Questions" OnPassed="MarkPassedAsync" />
+
+        <div class="mt-10 flex flex-wrap items-center justify-between gap-3 border-t border-line pt-6">
+            @if (Previous is { } previous)
+            {
+                <a href="@($"tutorials/{previous.Slug}")" class="btn"><Icon Name="arrow-left" /> @previous.Title</a>
+            }
+            else
+            {
+                <a href="tutorials" class="btn"><Icon Name="arrow-left" /> All tutorials</a>
+            }
+            <a href="@($"playground?kind={tutorial.PlaygroundKind}")" class="btn"><Icon Name="flask" /> Try it in the playground</a>
+            @if (Next is { } next)
+            {
+                <a href="@($"tutorials/{next.Slug}")" class="btn btn-primary">@next.Title <Icon Name="arrow-right" /></a>
+            }
+            else
+            {
+                <a href="quizzes" class="btn btn-primary">Go to quizzes <Icon Name="arrow-right" /></a>
+            }
+        </div>
+    </article>
+
+    <TutorChat @key="@($"chat-{tutorial.Slug}")" Topic="@tutorial.Title" Suggestions="Suggestions" />
+}
+
+@code {
+    [Parameter] public string Slug { get; set; } = "";
+
+    private Tutorial? tutorial;
+
+    private Tutorial? Previous => tutorial is null ? null : TutorialLibrary.All.FirstOrDefault(t => t.Number == tutorial.Number - 1);
+    private Tutorial? Next => tutorial is null ? null : TutorialLibrary.All.FirstOrDefault(t => t.Number == tutorial.Number + 1);
+
+    private string[] Suggestions => tutorial is null ? [] :
+    [
+        $"Explain {tutorial.Title.ToLowerInvariant()} in one paragraph.",
+        "Give me another example over {a, b}.",
+        "What is a common mistake on this topic?"
+    ];
+
+    protected override async Task OnParametersSetAsync()
+    {
+        tutorial = TutorialLibrary.Find(Slug);
+        if (tutorial is not null) await Progress.MarkOpenedAsync(tutorial.Slug);
+    }
+
+    private async Task MarkPassedAsync()
+    {
+        if (tutorial is null) return;
+        await Progress.MarkCompletedAsync(tutorial.Slug);
+        Notifier.Success($"{tutorial.Title} complete.");
+    }
+}

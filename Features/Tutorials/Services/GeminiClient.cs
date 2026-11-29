@@ -1,22 +1,81 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
-using ProfAlan.Features.StudyArea.Models;
+using ProfAlan.Features.Tutorials.Models;
+using ProfAlan.Shared.Services;
 using ProfAlan.Shared.Supabase;
 
-namespace ProfAlan.Features.StudyArea.Services;
+namespace ProfAlan.Features.Tutorials.Services;
 
 public sealed class GeminiException(string message) : Exception(message);
 
+public sealed record ChatTurn(bool FromUser, string Text);
+
 /// <summary>
-/// Asks Gemini for JSON that matches a response schema, so the output can be checked by
-/// ProfAlan's engines. Every request goes through the project's gemini Edge Function, which
-/// holds the free-tier key as a server secret, so users never need a key of their own.
+/// Talks to Google Gemini. By default requests go through the project's gemini Edge Function,
+/// which holds a free-tier key as a server secret. A user may instead bring their own key; it is
+/// kept only in this browser's localStorage and sent straight to Google, never to our database.
 /// </summary>
-public sealed class GeminiClient(HttpClient http, SupabaseOptions supabase, IAccessTokenSource tokens)
+public sealed class GeminiClient(HttpClient http, SupabaseOptions supabase, IAccessTokenSource tokens, BrowserStorage storage)
 {
+    private const string KeyStorage = "profalan.gemini.key";
+    private static readonly string[] Models = ["gemini-flash-lite-latest", "gemini-flash-latest"];
+
+    private string? userKey;
+    private bool keyLoaded;
+
     /// <summary>True when the project-hosted assistant can be used (a Supabase project is configured).</summary>
     public bool HasProjectAssistant => supabase.IsConfigured;
+
+    public bool HasUserKey => !string.IsNullOrWhiteSpace(userKey);
+
+    public bool Ready => HasProjectAssistant || HasUserKey;
+
+    public event Action? KeyChanged;
+
+    public async Task LoadKeyAsync()
+    {
+        if (keyLoaded) return;
+        userKey = await storage.GetAsync(KeyStorage);
+        keyLoaded = true;
+        KeyChanged?.Invoke();
+    }
+
+    public async Task SetUserKeyAsync(string? key)
+    {
+        userKey = string.IsNullOrWhiteSpace(key) ? null : key.Trim();
+        if (userKey is null) await storage.RemoveAsync(KeyStorage);
+        else await storage.SetAsync(KeyStorage, userKey);
+        KeyChanged?.Invoke();
+    }
+
+    /// <summary>Answers a tutorial question, keeping the reply in the textbook's notation.</summary>
+    public async Task<string> ChatAsync(IReadOnlyList<ChatTurn> turns, string topic, CancellationToken cancel = default)
+    {
+        // The Edge Function accepts a single prompt, so the recent conversation is folded into it.
+        var transcript = string.Join("\n", turns.TakeLast(8).Select(t => $"{(t.FromUser ? "Student" : "Tutor")}: {t.Text}"));
+        if (transcript.Length > 4200) transcript = transcript[^4200..];
+
+        var prompt = $"""
+            You are ProfAlan, a friendly tutor for automata theory and formal languages. The student is reading the tutorial "{topic}".
+            {Notation}
+            Answer the student's last message in at most 150 words, in plain sentences. Use short examples over {"{a, b}"} when they help.
+            If the question is unrelated to automata, languages, grammars or computation, say briefly that you can only help with this course material.
+
+            Conversation so far:
+            {transcript}
+            Tutor:
+            """;
+
+        var body = new
+        {
+            contents = new[] { new { role = "user", parts = new[] { new { text = prompt } } } },
+            generationConfig = new { temperature = 0.5 }
+        };
+
+        var text = await SendAsync(body, cancel);
+        return ReadText(text).Trim();
+    }
 
     private const string Notation =
         "Use the notation of Lewis and Papadimitriou, Elements of the Theory of Computation (2nd ed.): " +
@@ -105,8 +164,51 @@ public sealed class GeminiClient(HttpClient http, SupabaseOptions supabase, IAcc
             generationConfig = new { responseMimeType = "application/json", responseSchema = schema, temperature }
         };
 
-        using var request = await ProjectRequestAsync(body);
+        var text = await SendAsync(body, cancel);
+        try
+        {
+            return JsonSerializer.Deserialize<T>(ReadText(text), Json) ?? throw new GeminiException("Gemini returned an empty answer.");
+        }
+        catch (JsonException)
+        {
+            throw new GeminiException("Gemini returned something that was not the expected JSON. Try again.");
+        }
+    }
 
+    private async Task<string> SendAsync(object body, CancellationToken cancel)
+    {
+        await LoadKeyAsync();
+        if (HasUserKey) return await SendWithUserKeyAsync(body, cancel);
+
+        using var request = await ProjectRequestAsync(body);
+        return await ReadResponseAsync(request, cancel);
+    }
+
+    // Tries each free-tier model in turn, moving on when one is retired or overloaded.
+    private async Task<string> SendWithUserKeyAsync(object body, CancellationToken cancel)
+    {
+        GeminiException? last = null;
+        foreach (var model in Models)
+        {
+            using var request = new HttpRequestMessage(HttpMethod.Post, $"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent")
+            {
+                Content = JsonContent.Create(body)
+            };
+            request.Headers.Add("x-goog-api-key", userKey);
+            try
+            {
+                return await ReadResponseAsync(request, cancel, ownKey: true);
+            }
+            catch (GeminiRetryException ex)
+            {
+                last = new GeminiException(ex.Message);
+            }
+        }
+        throw last ?? new GeminiException("Gemini did not answer. Try again.");
+    }
+
+    private async Task<string> ReadResponseAsync(HttpRequestMessage request, CancellationToken cancel, bool ownKey = false)
+    {
         HttpResponseMessage response;
         try
         {
@@ -120,20 +222,31 @@ public sealed class GeminiClient(HttpClient http, SupabaseOptions supabase, IAcc
         using (response)
         {
             var text = await response.Content.ReadAsStringAsync(cancel);
-            if (!response.IsSuccessStatusCode) throw new GeminiException(Describe(response.StatusCode, text));
+            if (response.IsSuccessStatusCode) return text;
 
-            try
+            var message = Describe(response.StatusCode, text, ownKey);
+            if (ownKey && response.StatusCode is HttpStatusCode.NotFound or HttpStatusCode.TooManyRequests or HttpStatusCode.ServiceUnavailable or HttpStatusCode.InternalServerError)
             {
-                using var doc = JsonDocument.Parse(text);
-                var json = doc.RootElement.GetProperty("candidates")[0].GetProperty("content").GetProperty("parts")[0].GetProperty("text").GetString();
-                return JsonSerializer.Deserialize<T>(json ?? "", Json) ?? throw new GeminiException("Gemini returned an empty answer.");
+                throw new GeminiRetryException(message);
             }
-            catch (Exception ex) when (ex is JsonException or KeyNotFoundException or IndexOutOfRangeException or InvalidOperationException)
-            {
-                throw new GeminiException("Gemini returned something that was not the expected JSON. Try again.");
-            }
+            throw new GeminiException(message);
         }
     }
+
+    private static string ReadText(string response)
+    {
+        try
+        {
+            using var doc = JsonDocument.Parse(response);
+            return doc.RootElement.GetProperty("candidates")[0].GetProperty("content").GetProperty("parts")[0].GetProperty("text").GetString() ?? "";
+        }
+        catch (Exception ex) when (ex is JsonException or KeyNotFoundException or IndexOutOfRangeException or InvalidOperationException)
+        {
+            throw new GeminiException("Gemini returned an unexpected answer. Try again.");
+        }
+    }
+
+    private sealed class GeminiRetryException(string message) : Exception(message);
 
     private async Task<HttpRequestMessage> ProjectRequestAsync(object body)
     {
@@ -148,8 +261,13 @@ public sealed class GeminiClient(HttpClient http, SupabaseOptions supabase, IAcc
         return request;
     }
 
-    private static string Describe(HttpStatusCode status, string body)
+    private static string Describe(HttpStatusCode status, string body, bool ownKey = false)
     {
+        if (ownKey && status is HttpStatusCode.BadRequest or HttpStatusCode.Forbidden or HttpStatusCode.Unauthorized)
+        {
+            return "Google rejected your Gemini key. Check it, or remove it to use ProfAlan's free key.";
+        }
+
         string? message = null;
         try
         {

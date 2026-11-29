@@ -1,4 +1,4 @@
-namespace ProfAlan.Features.StudyArea.Models;
+namespace ProfAlan.Features.Tutorials.Models;
 
 public sealed record GeneratedCase(string Input, bool Accept, bool Hidden);
 

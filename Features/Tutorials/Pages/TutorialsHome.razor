@@ -1,0 +1,66 @@
+@page "/tutorials"
+@page "/study"
+@using ProfAlan.Features.Tutorials.Components
+@using ProfAlan.Features.Tutorials.Services
+@inject TutorialProgress Progress
+
+<PageTitle>Tutorials · ProfAlan</PageTitle>
+
+<div class="mx-auto max-w-6xl px-4 py-8 sm:px-6">
+    <p class="eyebrow">Tutorials</p>
+    <h1 class="mt-2 font-display text-4xl sm:text-5xl">What's for today?</h1>
+    <p class="mt-3 max-w-2xl text-muted">Short lessons with animated explanations, worked examples and a quick check at the end.</p>
+
+    <div data-reveal class="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        @foreach (var tutorial in TutorialLibrary.All)
+        {
+            var done = completed.Contains(tutorial.Slug);
+            <a href="@($"tutorials/{tutorial.Slug}")" class="@($"topic-tile {(tutorial.Slug == last ? "is-chosen" : "")}")"
+               aria-current="@(tutorial.Slug == last ? "true" : null)">
+                <span class="topic-icon"><Icon Name="@tutorial.Icon" Class="size-6" /></span>
+                <span class="min-w-0 flex-1">
+                    <span class="block font-mono text-xs text-muted">Topic @tutorial.Number</span>
+                    <span class="block font-semibold uppercase tracking-[0.12em]">@tutorial.Title</span>
+                </span>
+                @if (done)
+                {
+                    <span class="grid size-6 shrink-0 place-items-center rounded-full bg-pass text-white" title="Check passed"><Icon Name="check" Class="size-3.5" StrokeWidth="3" /></span>
+                }
+            </a>
+        }
+        <a href="tutorials/practice" class="topic-tile">
+            <span class="topic-icon"><Icon Name="wand" Class="size-6" /></span>
+            <span class="min-w-0 flex-1">
+                <span class="block font-mono text-xs text-muted">With AI</span>
+                <span class="block font-semibold uppercase tracking-[0.12em]">Practice generator</span>
+            </span>
+        </a>
+        <a href="playground" class="topic-tile">
+            <span class="topic-icon"><Icon Name="flask" Class="size-6" /></span>
+            <span class="min-w-0 flex-1">
+                <span class="block font-mono text-xs text-muted">Hands on</span>
+                <span class="block font-semibold uppercase tracking-[0.12em]">Open the playground</span>
+            </span>
+        </a>
+    </div>
+</div>
+
+<TutorChat Topic="automata theory" Suggestions="Suggestions" />
+
+@code {
+    private static readonly string[] Suggestions =
+    [
+        "What is the difference between a DFA and an NFA?",
+        "Why does a PDA need an empty stack to accept?",
+        "Which topic should I start with?"
+    ];
+
+    private string? last;
+    private IReadOnlySet<string> completed = new HashSet<string>();
+
+    protected override async Task OnInitializedAsync()
+    {
+        last = await Progress.LastOpenedAsync();
+        completed = await Progress.CompletedAsync();
+    }
+}

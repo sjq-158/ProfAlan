@@ -1,6 +1,6 @@
 @using ProfAlan.Domain.Regular
-@using ProfAlan.Features.StudyArea.Models
-@using ProfAlan.Features.StudyArea.Services
+@using ProfAlan.Features.Tutorials.Models
+@using ProfAlan.Features.Tutorials.Services
 @implements IDisposable
 @inject GeminiClient Gemini
 @inject PendingQuizDraft Pending
@@ -22,15 +22,8 @@
                 }
             </div>
             <div class="space-y-3 p-5 text-sm">
-                <p class="leading-relaxed">Powered by Google Gemini on the free tier and hosted by ProfAlan, so you can use it right away without an API key.</p>
-                <p class="flex gap-2 text-xs text-muted">
-                    <Icon Name="shield" Class="mt-0.5 size-3.5" />
-                    <span>Requests go through ProfAlan's server, which keeps the project key secret. Your prompt is sent to Google to generate the answer.</span>
-                </p>
-                @if (!Ready)
-                {
-                    <p class="text-xs text-warn">The assistant needs the Supabase connection, which is not configured in this copy of the app.</p>
-                }
+                <p class="leading-relaxed">Powered by Google Gemini on the free tier. It works right away with ProfAlan's key, or with your own.</p>
+                <AiKeySettings />
             </div>
         </section>
 
@@ -157,7 +150,7 @@
                     </div>
 
                     <div class="flex flex-wrap gap-2">
-                        <a href="@SandboxHref" class="btn"><Icon Name="flask" /> Practice in the sandbox</a>
+                        <a href="@PlaygroundHref" class="btn"><Icon Name="flask" /> Open in the playground</a>
                         <button type="button" class="btn btn-primary" @onclick="SaveAsQuiz"><Icon Name="save" /> Turn into a quiz</button>
                     </div>
                 </div>
@@ -220,15 +213,22 @@
     private const int MaxAttempts = 3;
     private int attemptsUsed;
 
-    private bool Ready => Gemini.HasProjectAssistant;
+    private bool Ready => Gemini.Ready;
 
-
-    private string SandboxHref => problem?.Quiz.AnswerKind switch
+    protected override async Task OnInitializedAsync()
     {
-        AnswerKind.Regex => "sandbox?kind=regex",
-        AnswerKind.Grammar => "sandbox?kind=cfg",
-        { } kind => $"sandbox?kind={kind.Machine()!.Value.Slug()}",
-        _ => "sandbox"
+        Gemini.KeyChanged += OnKeyChanged;
+        await Gemini.LoadKeyAsync();
+    }
+
+    private void OnKeyChanged() => InvokeAsync(StateHasChanged);
+
+    private string PlaygroundHref => problem?.Quiz.AnswerKind switch
+    {
+        AnswerKind.Regex => "playground?kind=regex",
+        AnswerKind.Grammar => "playground?kind=cfg",
+        { } kind => $"playground?kind={kind.Machine()!.Value.Slug()}",
+        _ => "playground"
     };
 
     private async Task GenerateAsync()
@@ -311,6 +311,7 @@
 
     public void Dispose()
     {
+        Gemini.KeyChanged -= OnKeyChanged;
         cancel.Cancel();
         cancel.Dispose();
     }

@@ -1,0 +1,63 @@
+@* A short multiple-choice check at the end of a tutorial; answers are revealed as soon as one is picked. *@
+@using ProfAlan.Features.Tutorials.Models
+
+<div class="space-y-4">
+    @for (var q = 0; q < Questions.Count; q++)
+    {
+        var index = q;
+        var question = Questions[index];
+        var picked = picks[index];
+        <section class="rounded-2xl border border-line bg-card p-5">
+            <p class="font-medium"><span class="mr-2 font-mono text-highlight">@(index + 1).</span>@question.Prompt</p>
+            <div class="mt-4 grid gap-2 sm:grid-cols-3">
+                @for (var o = 0; o < question.Options.Count; o++)
+                {
+                    var option = o;
+                    var state = picked is null ? "" : option == question.Answer ? "is-right" : option == picked ? "is-wrong" : "is-dim";
+                    <button type="button" class="@($"check-option {state}")" disabled="@(picked is not null)" @onclick="() => PickAsync(index, option)">
+                        @question.Options[option]
+                    </button>
+                }
+            </div>
+            @if (picked is not null)
+            {
+                <p class="@($"pop-in mt-3 flex items-start gap-2 text-sm {(picked == question.Answer ? "text-pass" : "text-fail")}")">
+                    <Icon Name="@(picked == question.Answer ? "check" : "x")" Class="mt-0.5 size-4 shrink-0" />
+                    <span><strong>@(picked == question.Answer ? "Correct." : "Not quite.")</strong> @question.Why</span>
+                </p>
+            }
+        </section>
+    }
+
+    @if (Answered == Questions.Count)
+    {
+        <div class="pop-in flex flex-wrap items-center gap-3 rounded-2xl bg-ink px-5 py-4 text-surface">
+            <Icon Name="@(Score == Questions.Count ? "star" : "info")" Class="size-5 text-highlight" />
+            <p class="flex-1 font-semibold">@Score of @Questions.Count correct. @(Score == Questions.Count ? "Topic complete." : "Read the lesson again and retry.")</p>
+            <button type="button" class="rounded-full border border-surface/60 px-4 py-1.5 text-sm font-semibold transition hover:bg-surface hover:text-ink" @onclick="Reset">Try again</button>
+        </div>
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<CheckQuestion> Questions { get; set; } = [];
+    [Parameter] public EventCallback OnPassed { get; set; }
+
+    private int?[] picks = [];
+
+    private int Answered => picks.Count(p => p is not null);
+    private int Score => picks.Where((p, i) => p == Questions[i].Answer).Count();
+
+    protected override void OnParametersSet()
+    {
+        if (picks.Length != Questions.Count) picks = new int?[Questions.Count];
+    }
+
+    private async Task PickAsync(int question, int option)
+    {
+        picks[question] = option;
+        if (Answered == Questions.Count && Score == Questions.Count) await OnPassed.InvokeAsync();
+    }
+
+    private void Reset() => picks = new int?[Questions.Count];
+}
