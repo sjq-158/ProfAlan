@@ -1,0 +1,115 @@
+@page "/login"
+@page "/register"
+@layout BareLayout
+@implements IDisposable
+@inject AuthSession Auth
+@inject NavigationManager Navigation
+
+<PageTitle>@(signingIn ? "Sign in" : "Create account") · ProfAlan</PageTitle>
+
+<div class="grid-paper-soft flex min-h-screen flex-col px-4 py-6 sm:px-8">
+    <a href="" class="inline-flex items-center gap-1.5 self-start text-sm text-muted transition hover:text-ink">
+        <Icon Name="arrow-left" /> Back to home
+    </a>
+
+    <div class="flex flex-1 items-center justify-center py-6">
+        <div class="auth-card fade-up relative w-full max-w-5xl overflow-hidden rounded-[2rem] border border-line bg-card shadow-xl">
+            <section class="@($"auth-pane auth-pane-left {(signingIn ? "is-active" : "")}")" aria-hidden="@(!signingIn)">
+                <div class="mx-auto w-full max-w-sm">
+                    <a href="" class="auth-brand flex items-center gap-2"><BrandMark Class="size-7 text-ink" /><span class="font-display text-xl">ProfAlan</span></a>
+                    <h1 class="mt-6 font-display text-4xl lg:mt-0">Sign in</h1>
+                    <p class="mt-2 text-sm text-muted">Welcome back to your machines and quizzes.</p>
+                    @DemoNotice
+                    <div class="mt-6"><SignInForm ReturnUrl="@ReturnUrl" /></div>
+                    <p class="mt-5 text-center text-sm text-muted">
+                        New to ProfAlan? <a href="@RegisterHref" class="font-semibold text-ink underline-offset-4 hover:underline">Create an account</a>
+                    </p>
+                </div>
+            </section>
+
+            <section class="@($"auth-pane auth-pane-right {(signingIn ? "" : "is-active")}")" aria-hidden="@signingIn">
+                <div class="mx-auto w-full max-w-sm">
+                    <a href="" class="auth-brand flex items-center gap-2"><BrandMark Class="size-7 text-ink" /><span class="font-display text-xl">ProfAlan</span></a>
+                    <h1 class="mt-6 font-display text-4xl lg:mt-0">Create account</h1>
+                    <p class="mt-2 text-sm text-muted">Students practise and submit. Instructors also publish quizzes.</p>
+                    @DemoNotice
+                    <div class="mt-5"><SignUpForm ReturnUrl="@ReturnUrl" /></div>
+                    <p class="mt-5 text-center text-sm text-muted">
+                        Already have an account? <a href="@LoginHref" class="font-semibold text-ink underline-offset-4 hover:underline">Sign in</a>
+                    </p>
+                </div>
+            </section>
+
+            @foreach (var (size, left, top, delay) in CardBubbles)
+            {
+                <span class="auth-bubble auth-bubble-soft hidden lg:block" style="@Bubble(size, left, top, delay)" aria-hidden="true"></span>
+            }
+
+            <aside class="@($"auth-overlay {(signingIn ? "" : "is-left")}")">
+                <svg class="auth-wave" viewBox="0 0 500 700" preserveAspectRatio="none" aria-hidden="true">
+                    <path d="M118 0 C40 70 132 150 84 236 C36 322 0 380 58 470 C116 560 30 620 96 700 H500 V0 Z" />
+                </svg>
+                @foreach (var (size, left, top, delay) in PanelBubbles)
+                {
+                    <span class="auth-bubble" style="@Bubble(size, left, top, delay)" aria-hidden="true"></span>
+                }
+
+                <div class="auth-overlay-content">
+                    <div class="relative grid place-items-center">
+                        <span class="auth-blob auth-blob-outer" aria-hidden="true"></span>
+                        <span class="auth-blob auth-blob-inner" aria-hidden="true"></span>
+                        <div class="relative"><FeatureReel /></div>
+                    </div>
+                </div>
+            </aside>
+        </div>
+    </div>
+</div>
+
+@code {
+    [SupplyParameterFromQuery] public string? ReturnUrl { get; set; }
+
+    // (size in rem, left %, top %, float delay in s)
+    private static readonly (double, int, int, double)[] PanelBubbles =
+        [(4.5, 70, 8, 0), (2.2, 86, 30, 1.2), (3.2, 78, 78, 0.6), (1.6, 36, 88, 1.8), (2.6, 24, 14, 2.4)];
+
+    private static readonly (double, int, int, double)[] CardBubbles =
+        [(3.6, 5, 78, 0.4), (2, 40, 88, 1.4), (1.4, 44, 6, 2.2)];
+
+    private static string Bubble(double size, int left, int top, double delay) =>
+        string.Create(System.Globalization.CultureInfo.InvariantCulture, $"--size:{size}rem; --x:{left}%; top:{top}%; animation-delay:{delay}s");
+
+    private bool signingIn = true;
+
+    private string Suffix => string.IsNullOrEmpty(ReturnUrl) ? "" : $"?returnUrl={Uri.EscapeDataString(ReturnUrl)}";
+    private string LoginHref => $"login{Suffix}";
+    private string RegisterHref => $"register{Suffix}";
+
+    protected override void OnInitialized()
+    {
+        signingIn = IsLoginRoute(Navigation.Uri);
+        Navigation.LocationChanged += OnLocationChanged;
+    }
+
+    // /login and /register share this page, so switching between them slides the panel instead of reloading.
+    private void OnLocationChanged(object? sender, Microsoft.AspNetCore.Components.Routing.LocationChangedEventArgs e)
+    {
+        signingIn = IsLoginRoute(e.Location);
+        InvokeAsync(StateHasChanged);
+    }
+
+    private bool IsLoginRoute(string uri) =>
+        !Navigation.ToBaseRelativePath(uri).StartsWith("register", StringComparison.OrdinalIgnoreCase);
+
+    private RenderFragment DemoNotice => __builder =>
+    {
+        @if (Auth.IsDemo)
+        {
+            <p class="mt-4 flex gap-2 rounded-lg border border-line bg-soft px-3 py-2 text-xs text-muted">
+                <Icon Name="info" Class="mt-0.5 size-3.5 text-ink" /> Demo mode: accounts and work are stored in this browser only.
+            </p>
+        }
+    };
+
+    public void Dispose() => Navigation.LocationChanged -= OnLocationChanged;
+}
