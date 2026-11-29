@@ -17,14 +17,14 @@
 
     @if (Issues.Count == 0)
     {
-        <p class="px-4 py-3 text-sm text-muted">The definition satisfies every condition of a @Machine.Kind.FullName().ToLowerInvariant().</p>
+        <p class="px-5 py-4 text-sm text-muted">The definition satisfies every condition of a @Machine.Kind.FullName().ToLowerInvariant().</p>
     }
     else
     {
         <ul class="divide-y divide-line">
             @foreach (var issue in Issues)
             {
-                <li class="flex items-start gap-2.5 px-4 py-2.5 text-sm">
+                <li class="flex items-start gap-3 px-5 py-3.5 text-sm leading-relaxed">
                     <span class="@($"mt-0.5 {(issue.Severity == IssueSeverity.Error ? "text-fail" : "text-warn")}")">
                         <Icon Name="@(issue.Severity == IssueSeverity.Error ? "x" : "alert")" />
                     </span>

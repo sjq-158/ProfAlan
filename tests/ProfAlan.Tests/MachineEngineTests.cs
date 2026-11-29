@@ -27,6 +27,15 @@ public class DfaEngineTests
     }
 
     [Fact]
+    public void Missing_transitions_are_named_per_state()
+    {
+        var m = Machines.Build(MachineKind.Dfa, "ab", "q0", ["q1"], ("q0", "a", "q1"));
+        var issue = Assert.Single(new DfaEngine(m).Validate(), i => i.Fix == IssueFix.AddTrapState);
+        Assert.Contains("q0 has no arrow for b", issue.Message);
+        Assert.Contains("q1 has no arrows for a and b", issue.Message);
+    }
+
+    [Fact]
     public void Rejects_symbols_outside_sigma()
     {
         var result = new DfaEngine(Machines.StartsWithAEndsWithBb()).Run("abc");
