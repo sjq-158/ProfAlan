@@ -16,10 +16,9 @@ Built with Blazor WebAssembly (.NET 10), Tailwind CSS v4 and Supabase (PostgreSQ
 | --- | --- | --- |
 | Landing | `/` | Introduction, a live DFA preview, links into every area |
 | Auth | `/login`, `/register` | Supabase email/password auth with Student and Instructor roles |
-| Dashboard | `/dashboard` | Saved machines, problems to solve or authored, recent simulation runs |
-| Sandbox | `/sandbox` | Graphical and tabular builders, step-by-step visualizer, DFA/NFA/PDA/TM/CFG/Regex checkers |
-| Quiz Arena | `/quizzes`, `/quizzes/create`, `/quizzes/{id}/solve` | Problems with visible and hidden test cases and automatic grading |
-| Study Area | `/study`, `/study/practice` | Theory notes with runnable examples, plus a bring-your-own-key Gemini practice generator |
+| Playground | `/playground` (also `/sandbox`) | Empty-by-default graphical and tabular builders, runtime tests, a video-style step player, DFA/NFA/PDA/TM/CFG/Regex checkers, saved machines and recent runs |
+| Quizzes | `/quizzes` (also `/dashboard`), `/quizzes/create`, `/quizzes/{id}/solve` | Home after sign-in. Instructors create classes with a join code and add levels; students join a class and work through its Duolingo-style path. Each level has a warm-up and a build step graded on visible and hidden test cases |
+| Tutorials | `/tutorials` (also `/study`), `/tutorials/{topic}`, `/tutorials/practice` | Animated lessons with worked examples and a quick check per topic, an "Ask ProfAlan" chatbot, and the Gemini practice generator |
 
 Formal conventions in the engines:
 
@@ -47,7 +46,7 @@ In VS Code, press **F5** (configuration "ProfAlan (run and open browser)") or ru
 task **ProfAlan: run with hot reload** (Ctrl+Shift+B).
 
 Without Supabase settings the app runs in **demo mode**: accounts, saved machines, quizzes and
-submissions are kept in the browser's localStorage, and five starter problems are seeded.
+submissions are kept in the browser's localStorage. Demo accounts in the same browser share classes, so you can register an instructor, create a class, then register a student and join it with the code.
 
 ### Connecting Supabase
 
@@ -55,25 +54,25 @@ Settings are never committed. Each build runs `scripts/write-config.mjs`, which 
 git-ignored `wwwroot/appsettings.json` from environment variables or from a local `.env` file.
 
 1. Copy `.env.example` to `.env`, then fill in `SUPABASE_URL` and `SUPABASE_ANON_KEY`. Find both in the dashboard under **Project Settings → API Keys**. Either the legacy anon key or the newer publishable key works. On a host such as Vercel or Netlify, set the same two variables in the build environment instead.
-2. Open **SQL Editor** in the dashboard and run [`supabase/migrations/20261127000000_profalan_schema.sql`](supabase/migrations/20261127000000_profalan_schema.sql). Then run [`supabase/seed.sql`](supabase/seed.sql) for the starter problems. With the Supabase CLI you can instead run `npx supabase link --project-ref <ref>` and then `npx supabase db push`.
+2. Open **SQL Editor** in the dashboard and run the migrations in order: [`20261127000000_profalan_schema.sql`](supabase/migrations/20261127000000_profalan_schema.sql), then [`20261130000000_classes.sql`](supabase/migrations/20261130000000_classes.sql). With the Supabase CLI you can instead run `npx supabase link --project-ref <ref>` and then `npx supabase db push`.
 3. Under **Authentication → URL Configuration**, add your app origins (for example `http://localhost:5039/**` and your deployed URL) to the Redirect URLs. Confirmation emails link back to `/login`, which signs the user in automatically.
 4. Run `dotnet watch`. The build log prints which mode was configured.
 
 The anon key is public by design. Row level security protects the data:
 
 - Users only see their own machines and runs.
-- Only instructors can publish quizzes. Students' problems stay private.
-- Hidden test cases can be read only by the quiz author. Solvers receive them only through the `grading_cases` function at submit time.
+- Only instructors create classes and publish levels to them. Students join through the `join_class` function and can only read their own classes and those classes' published levels. Students' practice problems stay private.
+- Hidden test cases can be read only by the quiz author. Class members receive them only through the `grading_cases` function at submit time.
 - Students see their own submissions. Authors see every submission to their quizzes.
 
-### AI assistant (Study Area)
+### AI assistant (Tutorials)
 
-The Study Area uses **Google Gemini** on the free tier for two things. It calls the rolling aliases `gemini-flash-lite-latest` and `gemini-flash-latest`, so a model retirement does not break the app.
+Tutorials use **Google Gemini** on the free tier for the "Ask ProfAlan" chatbot and for two practice tools. It calls the rolling aliases `gemini-flash-lite-latest` and `gemini-flash-latest`, so a model retirement does not break the app.
 
 - **Practice problem generator:** Gemini drafts a formal-language problem in textbook notation, a reference regular expression or grammar, a hint, and a suite of visible and hidden test cases. ProfAlan does not trust the AI. It drops test strings outside Σ and duplicates, then checks every expected accept/reject against the reference answer with its own regex and Earley engines. If the two disagree, ProfAlan asks again, up to three times. A problem that still disagrees is marked **Needs review** with the disputed rows highlighted, instead of being shown as verified.
 - **Language explainer:** given a regex, grammar or set-builder description, Gemini summarises the language and lists short members and non-members. ProfAlan re-checks each example and strikes out any the AI got wrong.
 
-The assistant works for every visitor without asking for an API key. The project's key is never shipped to the browser and never committed: it is stored as a Supabase secret and used only by the [`gemini` Edge Function](supabase/functions/gemini/index.ts), which forwards requests to Google.
+The assistant works for every visitor without asking for an API key. Users may also bring their own Gemini key: it is kept only in their browser's localStorage and sent straight to Google, never to the database. The project's key is never shipped to the browser and never committed: it is stored as a Supabase secret and used only by the [`gemini` Edge Function](supabase/functions/gemini/index.ts), which forwards requests to Google.
 
 To set it up, add `GEMINI_API_KEY` (a free key from Google AI Studio) to your local `.env`, then run:
 
@@ -100,12 +99,12 @@ Domain/                     Pure C#: no Blazor, no I/O
   Grammars/                 ContextFreeGrammar, EarleyRecognizer, DerivationTracer, GrammarToPda
 Features/
   Auth/                     Pages, AuthSession (AuthenticationStateProvider), Supabase and demo gateways
-  Automata/                 Sandbox page, StateDiagram, TransitionGrid, ExecutionPanel, checkers, library storage
-  Quizzes/                  Quiz list/editor/solve pages, QuizGrader.EvaluateTestCases, repositories
-  StudyArea/                Study page, TheoryNotes, GeminiClient, ProblemVerifier, ApiKeyVault
-  Dashboard/  Home/         Dashboard and landing pages
+  Automata/                 Playground page, StateDiagram, TransitionGrid, ExecutionPanel, RuntimeTests, checkers, library storage
+  Quizzes/                  Class path, lesson and editor pages, QuizGrader.EvaluateTestCases, classroom and quiz repositories
+  Tutorials/                Tutorial pages, TutorialLibrary, illustrations, TutorChat, GeminiClient, ProblemVerifier
+  Home/                     Landing, features and about pages
 Shared/                     Layouts, nav bar, icons, toasts, browser storage, Supabase REST client
-supabase/                   Schema migration with RLS, seed data
+supabase/                   Migrations with RLS (schema, classes), the gemini Edge Function
 tests/ProfAlan.Tests/       xUnit tests for the domain layer
 ```
 

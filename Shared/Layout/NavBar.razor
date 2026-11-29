@@ -9,14 +9,9 @@
         </a>
 
         <nav class="hidden items-center gap-1 md:flex">
-            <AuthorizeView>
-                <Authorized>
-                    <NavLink class="tab" ActiveClass="tab-active" href="dashboard">Dashboard</NavLink>
-                </Authorized>
-            </AuthorizeView>
-            <NavLink class="tab" ActiveClass="tab-active" href="sandbox">Sandbox</NavLink>
+            <NavLink class="tab" ActiveClass="tab-active" href="playground">Playground</NavLink>
             <NavLink class="tab" ActiveClass="tab-active" href="quizzes">Quizzes</NavLink>
-            <NavLink class="tab" ActiveClass="tab-active" href="study">Study Area</NavLink>
+            <NavLink class="tab" ActiveClass="tab-active" href="tutorials">Tutorials</NavLink>
         </nav>
 
         <div class="ml-auto flex items-center gap-2">
@@ -42,8 +37,8 @@
                                     <span class="badge-muted mt-2">@Auth.Current?.Role</span>
                                 </div>
                                 <div class="my-1 border-t border-line"></div>
-                                <a href="dashboard" class="flex items-center gap-2 rounded-md px-2.5 py-2 text-sm hover:bg-soft" @onclick="() => menuOpen = false">
-                                    <Icon Name="dashboard" /> Dashboard
+                                <a href="quizzes" class="flex items-center gap-2 rounded-md px-2.5 py-2 text-sm hover:bg-soft" @onclick="() => menuOpen = false">
+                                    <Icon Name="users" /> My classes
                                 </a>
                                 <button type="button" class="flex w-full items-center gap-2 rounded-md px-2.5 py-2 text-left text-sm hover:bg-soft" @onclick="SignOutAsync">
                                     <Icon Name="logout" /> Sign out
@@ -66,17 +61,14 @@
     @if (mobileOpen)
     {
         <nav class="flex flex-col gap-1 border-t border-line px-4 py-3 md:hidden" @onclick="() => mobileOpen = false">
+            <NavLink class="tab" ActiveClass="tab-active" href="playground">Playground</NavLink>
+            <NavLink class="tab" ActiveClass="tab-active" href="quizzes">Quizzes</NavLink>
+            <NavLink class="tab" ActiveClass="tab-active" href="tutorials">Tutorials</NavLink>
             <AuthorizeView>
-                <Authorized>
-                    <NavLink class="tab" ActiveClass="tab-active" href="dashboard">Dashboard</NavLink>
-                </Authorized>
                 <NotAuthorized>
                     <NavLink class="tab" ActiveClass="tab-active" href="login">Sign in</NavLink>
                 </NotAuthorized>
             </AuthorizeView>
-            <NavLink class="tab" ActiveClass="tab-active" href="sandbox">Sandbox</NavLink>
-            <NavLink class="tab" ActiveClass="tab-active" href="quizzes">Quizzes</NavLink>
-            <NavLink class="tab" ActiveClass="tab-active" href="study">Study Area</NavLink>
         </nav>
     }
 </header>
