@@ -8,7 +8,7 @@
     <PublicHeader />
 
     <main class="relative flex-1">
-        <section class="relative mx-auto max-w-7xl px-4 pb-24 pt-16 text-center sm:px-8 sm:pt-24">
+        <section class="relative mx-auto max-w-7xl px-4 pb-14 pt-10 text-center sm:px-8 sm:pt-14">
             @foreach (var tile in Tiles)
             {
                 <span class="@($"float-tile absolute hidden place-items-center rounded-2xl bg-card font-mono font-semibold shadow-lg lg:grid {tile.Position}")"
@@ -31,17 +31,17 @@
                 Studio<br class="hidden sm:block" /> for Automata Theory<br class="hidden sm:block" /> and Formal Languages
             </h1>
 
-            <p class="fade-up mx-auto mt-8 max-w-2xl text-lg leading-relaxed text-muted" style="animation-delay:.1s">
+            <p class="fade-up mx-auto mt-6 max-w-2xl text-lg leading-relaxed text-muted" style="animation-delay:.1s">
                 Build DFAs, PDAs and Turing machines, trace every configuration step by step,
                 and get graded on hidden test cases, all faithful to Lewis &amp; Papadimitriou.
             </p>
 
             <AuthorizeView>
                 <Authorized>
-                    <a href="dashboard" class="raised-button fade-up mt-12" style="animation-delay:.2s">Go to dashboard</a>
+                    <a href="dashboard" class="raised-button fade-up mt-10" style="animation-delay:.2s">Go to dashboard</a>
                 </Authorized>
                 <NotAuthorized>
-                    <a href="login" class="raised-button fade-up mt-12" style="animation-delay:.2s">Sign in</a>
+                    <a href="login" class="raised-button fade-up mt-10" style="animation-delay:.2s">Sign in</a>
                     <p class="fade-up mt-6 text-sm text-muted" style="animation-delay:.25s">
                         New here? <a href="register" class="font-semibold text-ink underline underline-offset-4">Create a free account</a>
                     </p>
@@ -49,14 +49,14 @@
             </AuthorizeView>
         </section>
 
-        <div class="mx-auto flex max-w-6xl items-center gap-6 px-4 sm:px-8" aria-hidden="true">
+        <div class="mx-auto flex max-w-7xl items-center gap-6 px-4 sm:px-8" aria-hidden="true">
             <span class="h-px flex-1 border-t-4 border-dotted border-line"></span>
             <span class="font-display text-2xl text-muted sm:text-3xl">Grounded in the textbook</span>
             <span class="h-px flex-1 border-t-4 border-dotted border-line"></span>
         </div>
         <p class="mt-4 text-center font-mono text-sm text-muted">Lewis &amp; Papadimitriou, <em>Elements of the Theory of Computation</em>, 2nd edition</p>
 
-        <section id="features" class="mx-auto mt-20 grid max-w-6xl scroll-mt-8 gap-6 px-4 sm:px-8 md:grid-cols-2 lg:grid-cols-3" aria-label="Features">
+        <section id="features" class="mx-auto mt-10 grid max-w-7xl scroll-mt-8 gap-6 px-4 sm:px-8 md:grid-cols-2 lg:grid-cols-3" aria-label="Features">
             @foreach (var card in Cards)
             {
                 <article class="rounded-3xl border border-line bg-card p-8 shadow-sm">
@@ -69,17 +69,12 @@
             }
         </section>
 
-        <div class="mt-10 text-center">
-            <a href="features" class="btn-pill bg-card">See every feature in detail <Icon Name="arrow-right" /></a>
-        </div>
-
-        <section id="about" class="mx-auto mt-24 max-w-3xl scroll-mt-8 px-4 text-center sm:px-8">
+        <section id="about" class="mx-auto mt-14 max-w-3xl scroll-mt-8 px-4 text-center sm:px-8">
             <p class="eyebrow">About us</p>
-            <h2 class="mt-3 font-display text-3xl sm:text-4xl">Built for the automata theory classroom</h2>
+            <h2 class="mt-3 font-display text-3xl sm:text-4xl">Built for learning automata theory</h2>
             <p class="mt-5 leading-relaxed text-muted">
-                ProfAlan is a final project for CSIT321, Applications Development and Emerging Technologies.
-                It gives students one place to learn, simulate and be assessed on formal languages, and gives
-                instructors CodeChum-style problems with hidden test cases.
+                ProfAlan gives students one place to learn, simulate and be assessed on formal languages, and gives
+                instructors automatically graded problems with hidden test cases.
             </p>
             <a href="about" class="btn-pill mt-8 bg-card">More about ProfAlan <Icon Name="arrow-right" /></a>
         </section>
