@@ -13,7 +13,7 @@
                 <span class="badge-fail">Syntax error</span>
             }
         </div>
-        <div class="space-y-3 p-4">
+        <div class="space-y-3 p-5">
             <label class="label" for="grammar-rules">Rules R, one variable per line. The first left-hand side is S.</label>
             <textarea id="grammar-rules" rows="7" class="field field-mono text-[14px] leading-relaxed" spellcheck="false"
                       value="@Rules" @oninput="e => SetRulesAsync(e.Value?.ToString())"></textarea>
@@ -25,7 +25,7 @@
             }
             else if (grammar is not null)
             {
-                <p class="font-mono text-[13px]">@grammar.FormalDefinition()</p>
+                <p class="font-mono text-[14px]">@grammar.FormalDefinition()</p>
                 @foreach (var v in grammar.UndefinedVariables())
                 {
                     <p class="flex items-center gap-2 text-xs text-warn"><Icon Name="alert" /> @v appears on a right-hand side but has no rules, so it derives nothing.</p>
@@ -43,7 +43,7 @@
                 <VerdictBadge Verdict="m ? Verdict.Accepted : Verdict.Rejected" />
             }
         </div>
-        <div class="space-y-4 p-4">
+        <div class="space-y-4 p-5">
             <form class="flex gap-2" @onsubmit="Check" @onsubmit:preventDefault="true">
                 <div class="relative flex-1">
                     <span class="pointer-events-none absolute inset-y-0 left-3 grid place-items-center font-mono text-sm text-muted">w =</span>
@@ -65,7 +65,7 @@
             {
                 <div>
                     <p class="mb-1.5 text-xs text-muted">Leftmost derivation · @(derivation.Steps.Count - 1) steps</p>
-                    <ol class="max-h-56 space-y-1 overflow-y-auto rounded-lg border border-line bg-card p-3 font-mono text-[13px]">
+                    <ol class="max-h-56 space-y-1 overflow-y-auto rounded-lg border border-line bg-card p-3 font-mono text-[14px]">
                         @for (var i = 0; i < derivation.Steps.Count; i++)
                         {
                             var step = derivation.Steps[i];

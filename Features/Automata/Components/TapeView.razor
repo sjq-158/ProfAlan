@@ -5,7 +5,7 @@
         {
             var scanned = i == Head;
             <div class="flex flex-col items-center gap-1">
-                <span class="text-[10px] text-muted">@i</span>
+                <span class="text-xs text-muted">@i</span>
                 <span class="@($"grid size-9 place-items-center rounded-md border text-sm transition {(scanned ? "border-ink bg-ink text-surface" : "border-line bg-card")}")">@Cells[i]</span>
                 <svg viewBox="0 0 10 8" class="@($"h-2 w-3 {(scanned ? "text-ink" : "text-transparent")}")" aria-hidden="true"><path d="M5 0 10 8H0z" fill="currentColor" /></svg>
             </div>

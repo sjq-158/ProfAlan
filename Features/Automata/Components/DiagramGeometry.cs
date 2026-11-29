@@ -17,7 +17,7 @@ public sealed record EdgeShape(
 /// Lays out arrows the way state diagrams are drawn by hand: forward arrows straight with
 /// the label above, a reverse arrow arcing below, self-loops on the free side of the state,
 /// and every rule on an arrow stacked as its own line. Finite automata use the small-dot
-/// notation from the midterm review; PDAs and TMs keep labelled circles.
+/// notation; PDAs and TMs keep labelled circles.
 /// </summary>
 public static class DiagramGeometry
 {
@@ -25,7 +25,7 @@ public static class DiagramGeometry
     public const double DotRadius = 7;
     public const double Width = 900;
     public const double Height = 520;
-    private const double LineHeight = 15;
+    private const double LineHeight = 17;
 
     public static string F(double v) => v.ToString("0.#", CultureInfo.InvariantCulture);
 

@@ -11,22 +11,22 @@
             @switch (block.Kind)
             {
                 case NoteKind.Definition:
-                    <section class="rounded-lg border border-line bg-surface/60 p-4">
+                    <section class="rounded-lg border border-line bg-surface/60 p-5">
                         <p class="eyebrow mb-2">Definition · @block.Title</p>
                         <p class="leading-relaxed">@block.Text</p>
                         @if (block.Formal is not null)
                         {
-                            <p class="mt-3 overflow-x-auto rounded-md bg-card px-3 py-2 font-mono text-[13px]">@block.Formal</p>
+                            <p class="mt-3 overflow-x-auto rounded-md bg-card px-3 py-2 font-mono text-[14px]">@block.Formal</p>
                         }
                     </section>
                     break;
                 case NoteKind.Example:
-                    <section class="rounded-lg border border-line p-4">
+                    <section class="rounded-lg border border-line p-5">
                         <p class="eyebrow mb-2">Worked example · @block.Title</p>
                         <p class="leading-relaxed">@block.Text</p>
                         @if (block.Formal is not null)
                         {
-                            <p class="mt-3 overflow-x-auto rounded-md bg-soft px-3 py-2 font-mono text-[13px]">@block.Formal</p>
+                            <p class="mt-3 overflow-x-auto rounded-md bg-soft px-3 py-2 font-mono text-[14px]">@block.Formal</p>
                         }
                     </section>
                     break;

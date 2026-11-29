@@ -5,6 +5,11 @@
   --font-mono: "Fira Code", ui-monospace, "Cascadia Code", monospace;
   --font-display: "Cooper BT", "Cooper Lt BT", "Cooper Md BT", "Cooper Black", "Fraunces", Georgia, serif;
 
+  --text-xs: 0.8125rem;
+  --text-xs--line-height: 1.25rem;
+  --text-sm: 0.9375rem;
+  --text-sm--line-height: 1.4rem;
+
   --color-surface: var(--pa-surface);
   --color-panel: var(--pa-panel);
   --color-ink: var(--pa-ink);
@@ -14,7 +19,7 @@
   --color-muted: var(--pa-muted);
   --color-highlight: var(--pa-highlight);
   --color-pass: #1f7a3f;
-  --color-fail: #b42318;
+  --color-fail: #c1121f;
   --color-warn: #a15c07;
 }
 
@@ -25,37 +30,15 @@
   font-display: swap;
 }
 
-:root,
-[data-palette="platinum"] {
-  --pa-surface: #d8d5db;
-  --pa-panel: #adacb5;
-  --pa-ink: #2d3142;
-}
-
-[data-palette="butter"] {
-  --pa-surface: #c4dae8;
-  --pa-panel: #feefb8;
-  --pa-ink: #432f2e;
-}
-
-[data-palette="milk"] {
-  --pa-surface: #fff7e6;
-  --pa-panel: #95baeb;
-  --pa-ink: #930400;
-}
-
-[data-palette="linkwater"] {
-  --pa-surface: #dce4ef;
-  --pa-panel: #a0adc2;
-  --pa-ink: #394e6e;
-}
-
 :root {
-  --pa-card: color-mix(in oklab, var(--pa-surface) 38%, white);
-  --pa-soft: color-mix(in oklab, var(--pa-panel) 32%, var(--pa-surface));
-  --pa-line: color-mix(in oklab, var(--pa-ink) 20%, transparent);
-  --pa-muted: color-mix(in oklab, var(--pa-ink) 68%, var(--pa-surface));
-  --pa-highlight: color-mix(in oklab, var(--pa-panel) 80%, var(--pa-ink));
+  --pa-surface: #f5f5f5;
+  --pa-panel: #d4d4d4;
+  --pa-ink: #111111;
+  --pa-card: #ffffff;
+  --pa-soft: #ebebeb;
+  --pa-line: #d9d9d9;
+  --pa-muted: #5c5c5c;
+  --pa-highlight: #c1121f;
 }
 
 @layer base {
@@ -91,11 +74,11 @@
   }
 
   .card-header {
-    @apply flex items-center justify-between gap-3 border-b border-line px-4 py-3;
+    @apply flex items-center justify-between gap-3 border-b border-line px-5 py-3.5;
   }
 
   .eyebrow {
-    @apply text-[11px] font-semibold uppercase tracking-[0.14em] text-muted;
+    @apply text-xs font-semibold uppercase tracking-[0.12em] text-muted;
   }
 
   .btn {

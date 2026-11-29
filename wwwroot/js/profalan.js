@@ -1,14 +1,4 @@
 window.profAlan = {
-    palette: {
-        get: function () {
-            return document.documentElement.getAttribute("data-palette") || "platinum";
-        },
-        set: function (name) {
-            document.documentElement.setAttribute("data-palette", name);
-            try { localStorage.setItem("profalan.palette", name); } catch (e) { }
-        }
-    },
-
     storage: {
         area: function (session) { return session ? window.sessionStorage : window.localStorage; },
         get: function (key, session) {

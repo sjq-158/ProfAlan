@@ -20,7 +20,6 @@ var supabase = new SupabaseOptions(
 builder.Services.AddSingleton(supabase);
 builder.Services.AddScoped(_ => new HttpClient { BaseAddress = new Uri(builder.HostEnvironment.BaseAddress) });
 builder.Services.AddScoped<BrowserStorage>();
-builder.Services.AddScoped<PaletteService>();
 builder.Services.AddScoped<Notifier>();
 
 builder.Services.AddAuthorizationCore();

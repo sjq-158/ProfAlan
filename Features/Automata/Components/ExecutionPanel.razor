@@ -14,7 +14,7 @@
         }
     </div>
 
-    <div class="space-y-4 p-4">
+    <div class="space-y-4 p-5">
         <form class="flex gap-2" @onsubmit="RunAsync" @onsubmit:preventDefault="true">
             <label class="sr-only" for="@($"{id}-input")">Input string w</label>
             <div class="relative flex-1">
@@ -109,11 +109,11 @@
 
             <div>
                 <p class="mb-1.5 text-xs text-muted">Configurations</p>
-                <div @ref="historyBox" class="h-48 overflow-y-auto rounded-lg border border-line bg-card font-mono text-[13px]">
+                <div @ref="historyBox" class="h-48 overflow-y-auto rounded-lg border border-line bg-card font-mono text-[14px]">
                     <Virtualize Items="indices" ItemSize="RowHeight" Context="i" OverscanCount="12">
                         <button type="button" style="height:@(RowHeight)px" @onclick="() => JumpAsync(i)"
                                 class="@($"flex w-full items-center gap-2 px-3 text-left transition {(i == index ? "bg-ink text-surface" : "hover:bg-soft")}")">
-                            <span class="w-5 shrink-0 text-right text-[11px] opacity-60">@(i == 0 ? "" : "⊢")</span>
+                            <span class="w-5 shrink-0 text-right text-xs opacity-60">@(i == 0 ? "" : "⊢")</span>
                             @if (Machine.Kind == MachineKind.Turing)
                             {
                                 var tc = result!.Path[i];

@@ -69,7 +69,7 @@
                             var lineActive = active && (line.RuleId == ActiveRuleId || line.RuleId is null);
                             <g>
                                 <text x="@F(line.X)" y="@F(line.Y)" text-anchor="@edge.Anchor"
-                                      class="@($"fill-current font-mono text-[13px] {(lineActive ? "font-semibold" : "")}")"
+                                      class="@($"fill-current font-mono {LabelSize} {(lineActive ? "font-semibold" : "")}")"
                                       paint-order="stroke" stroke="var(--pa-card)" stroke-width="4" stroke-linejoin="round">@line.Text</text>
                             </g>
                         }
@@ -115,7 +115,7 @@
         @if (!ReadOnly)
         {
             <div class="absolute left-3 top-3 flex flex-col gap-1 rounded-xl border border-line bg-card/95 p-1.5 shadow-sm" role="group" aria-label="Shapes">
-                <p class="px-1.5 pb-1 pt-0.5 text-[10px] font-semibold uppercase tracking-[0.12em] text-muted">Shapes</p>
+                <p class="px-1.5 pb-1 pt-0.5 text-xs font-semibold uppercase tracking-[0.12em] text-muted">Shapes</p>
                 @foreach (var item in Palette)
                 {
                     <button type="button" title="@($"Drag onto the canvas to add {item.Label.ToLowerInvariant()}")"
@@ -132,7 +132,7 @@
                 <button type="button" class="grid size-7 place-items-center rounded-full hover:bg-soft" title="Zoom out" aria-label="Zoom out" @onclick="() => ZoomAroundCenter(1 / 1.25)">
                     <Icon Name="minus" Class="size-3.5" />
                 </button>
-                <button type="button" class="min-w-12 rounded-full px-1 font-mono text-[11px] hover:bg-soft" title="Reset to 100%" @onclick="ResetZoom">@(Math.Round(zoom * 100))%</button>
+                <button type="button" class="min-w-12 rounded-full px-1 font-mono text-xs hover:bg-soft" title="Reset to 100%" @onclick="ResetZoom">@(Math.Round(zoom * 100))%</button>
                 <button type="button" class="grid size-7 place-items-center rounded-full hover:bg-soft" title="Zoom in" aria-label="Zoom in" @onclick="() => ZoomAroundCenter(1.25)">
                     <Icon Name="plus" Class="size-3.5" />
                 </button>
@@ -229,6 +229,9 @@
         }
     }
 
+    // Read-only previews are scaled down to fit their card, so their labels start larger.
+    private string LabelSize => ReadOnly ? "text-[20px]" : "text-[14px]";
+
     private string CanvasCursor => ReadOnly ? "" : placing is not null ? "cursor-copy"
         : panning ? "cursor-grabbing" : tool == DiagramTool.State ? "cursor-crosshair" : "";
 
@@ -284,7 +287,7 @@
                     stroke="@(isActive ? OutcomeColor : "currentColor")" stroke-width="1.8" class="@(isActive && Outcome is null ? "state-active" : "")" />
             <g>
                 <text x="@F(s.X)" y="@F(s.Y + DotRadius + 20)" text-anchor="middle"
-                      class="@($"fill-current font-mono text-[13px] {(isActive ? "font-semibold" : "")}")"
+                      class="@($"fill-current font-mono {LabelSize} {(isActive ? "font-semibold" : "")}")"
                       paint-order="stroke" stroke="var(--pa-card)" stroke-width="4" stroke-linejoin="round">@s.Name</text>
             </g>
         }
@@ -305,7 +308,7 @@
             }
             <g>
                 <text x="@F(s.X)" y="@F(s.Y + 4.5)" text-anchor="middle"
-                      class="font-mono text-[13px] font-medium" fill="@(isActive ? "var(--pa-surface)" : "currentColor")">@s.Name</text>
+                      class="font-mono text-[14px] font-medium" fill="@(isActive ? "var(--pa-surface)" : "currentColor")">@s.Name</text>
             </g>
         }
     };
