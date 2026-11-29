@@ -9,14 +9,15 @@ namespace ProfAlan.Features.Automata.Services;
 /// </summary>
 public sealed class SandboxDrafts(BrowserStorage storage)
 {
-    private const string Key = "profalan.sandbox";
+    // v2: drafts now start empty instead of from a worked example.
+    private const string Key = "profalan.sandbox.v2";
 
     public sealed class Snapshot
     {
         public Dictionary<MachineKind, Automaton> Machines { get; set; } = [];
         public Dictionary<MachineKind, Guid> SavedIds { get; set; } = [];
-        public string Grammar { get; set; } = "S → aSb | e";
-        public string Regex { get; set; } = "a(a ∪ b)*bb";
+        public string Grammar { get; set; } = "";
+        public string Regex { get; set; } = "";
     }
 
     private Snapshot? current;
@@ -29,7 +30,7 @@ public sealed class SandboxDrafts(BrowserStorage storage)
         {
             if (!current.Machines.ContainsKey(kind))
             {
-                current.Machines[kind] = SampleLibrary.For(kind).FirstOrDefault()?.Build() ?? Automaton.Blank(kind);
+                current.Machines[kind] = Automaton.Blank(kind);
             }
         }
         return current;

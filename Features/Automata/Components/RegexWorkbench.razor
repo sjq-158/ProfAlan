@@ -58,7 +58,6 @@
             <div class="space-y-2 p-5">
                 <label class="label" for="regex-word">Is w ∈ L(R)?</label>
                 <input id="regex-word" class="field field-mono" @bind="word" @bind:event="oninput" @bind:after="CheckMembership" placeholder="e (empty string)" spellcheck="false" />
-                <p class="text-xs text-muted">Checked live by simulating the e-NFA built from R.</p>
             </div>
         </section>
     </div>
@@ -164,7 +163,14 @@
 
     private void Parse()
     {
-        if (RegexParser.TryParse(Expression, out var node, out var message))
+        if (string.IsNullOrWhiteSpace(Expression))
+        {
+            parsed = null;
+            nfa = null;
+            error = null;
+            samples = [];
+        }
+        else if (RegexParser.TryParse(Expression, out var node, out var message))
         {
             parsed = node;
             error = null;

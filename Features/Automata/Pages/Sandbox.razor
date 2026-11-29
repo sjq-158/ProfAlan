@@ -24,24 +24,6 @@
         @if (machine is not null)
         {
             <div class="ml-auto flex flex-wrap items-center gap-2">
-                <div class="relative">
-                    <button type="button" class="btn" @onclick="() => examplesOpen = !examplesOpen">
-                        <Icon Name="book" /> Examples <Icon Name="chevron-down" Class="size-3.5" />
-                    </button>
-                    @if (examplesOpen)
-                    {
-                        <div class="fixed inset-0 z-40" @onclick="() => examplesOpen = false"></div>
-                        <div class="card absolute right-0 z-50 mt-2 w-80 p-1.5 shadow-lg">
-                            @foreach (var sample in SampleLibrary.For(machine.Kind))
-                            {
-                                <button type="button" class="flex w-full flex-col items-start rounded-md px-3 py-2 text-left hover:bg-soft" @onclick="() => AskReplace(sample.Build, sample.Title)">
-                                    <span class="text-sm font-medium">@sample.Title</span>
-                                    <span class="font-mono text-xs text-muted">@sample.Language</span>
-                                </button>
-                            }
-                        </div>
-                    }
-                </div>
                 <button type="button" class="btn" @onclick="() => AskReplace(() => Automaton.Blank(machine.Kind), null)"><Icon Name="plus" /> New</button>
                 <button type="button" class="btn" title="Download the definition as JSON" @onclick="ExportAsync"><Icon Name="download" /> <span class="hidden sm:inline">Export</span></button>
                 <button type="button" class="btn btn-primary" disabled="@saving" @onclick="SaveAsync">
@@ -75,12 +57,12 @@
     }
     else if (mode == "cfg")
     {
-        <Intro Title="Grammar checker" Text="Decide w ∈ L(G) with an Earley parser, then read off a leftmost derivation and its parse tree." />
+        <Intro Title="Grammar checker" />
         <GrammarWorkbench Rules="@snapshot.Grammar" RulesChanged="SaveGrammarAsync" OnOpenMachine="OpenMachineAsync" />
     }
     else if (mode == "regex")
     {
-        <Intro Title="Regular expression checker" Text="Validate a regular expression, test membership, and compare its language with another expression or with a finite automaton." />
+        <Intro Title="Regular expression checker" />
         <RegexWorkbench Expression="@snapshot.Regex" ExpressionChanged="SaveRegexAsync" FiniteMachines="Drafts.FiniteMachines" OnOpenMachine="OpenMachineAsync" />
     }
     else if (machine is not null)
@@ -103,13 +85,13 @@
 
         <div class="grid gap-5 xl:grid-cols-[minmax(0,1fr)_25rem]">
             <div class="min-w-0 space-y-5">
-                <MachineWorkbench Machine="machine" ActiveState="@active?.State" ActiveRuleId="@active?.RuleId" Outcome="outcome" OnChanged="OnMachineChangedAsync" />
+                <MachineWorkbench Machine="machine" ActiveState="@active?.State" ActiveRuleId="@active?.RuleId" Outcome="outcome" Step="step" OnChanged="OnMachineChangedAsync" />
                 <DefinitionIssues Machine="machine" OnChanged="OnMachineChangedAsync" />
             </div>
             <aside class="min-w-0 space-y-5">
                 <FormalDefinition Machine="machine" OnChanged="OnMachineChangedAsync" />
                 <ExecutionPanel Machine="machine" Revision="revision"
-                                OnConfigurationChanged="c => active = c" OnOutcomeChanged="v => outcome = v" OnRunCompleted="RecordRunAsync" />
+                                OnConfigurationChanged="c => active = c" OnOutcomeChanged="v => outcome = v" OnStepChanged="n => step = n" OnRunCompleted="RecordRunAsync" />
                 <BatchTester Machine="machine" />
             </aside>
         </div>
@@ -118,7 +100,6 @@
 
 @code {
     [SupplyParameterFromQuery(Name = "kind")] public string? KindQuery { get; set; }
-    [SupplyParameterFromQuery(Name = "sample")] public string? SampleQuery { get; set; }
     [SupplyParameterFromQuery(Name = "id")] public Guid? SavedQuery { get; set; }
 
     private static readonly (string Slug, string Label, string Icon)[] Modes =
@@ -132,9 +113,9 @@
     private Automaton? machine;
     private Configuration? active;
     private Verdict? outcome;
+    private StepNote? step;
     private int revision;
     private bool saving;
-    private bool examplesOpen;
     private Func<Automaton>? pendingReplace;
     private string? pendingReplaceTitle;
     private string? handledQuery;
@@ -145,23 +126,13 @@
     {
         snapshot ??= await Drafts.LoadAsync();
 
-        var query = $"{KindQuery}|{SampleQuery}|{SavedQuery}";
+        var query = $"{KindQuery}|{SavedQuery}";
         if (query == handledQuery) return;
         handledQuery = query;
 
         if (SavedQuery is { } id)
         {
             await OpenSavedAsync(id);
-            return;
-        }
-
-        if (SampleQuery is not null && SampleLibrary.Find(SampleQuery) is { } sample)
-        {
-            var built = sample.Build();
-            snapshot.Machines[built.Kind] = built;
-            snapshot.SavedIds.Remove(built.Kind);
-            await Drafts.SaveAsync();
-            SwitchTo(built.Kind.Slug());
             return;
         }
 
@@ -174,8 +145,8 @@
         machine = MachineKindNames.FromSlug(slug) is { } kind ? snapshot!.Machines[kind] : null;
         active = null;
         outcome = null;
+        step = null;
         pendingReplace = null;
-        examplesOpen = false;
         revision++;
     }
 
@@ -217,7 +188,6 @@
 
     private void AskReplace(Func<Automaton> build, string? title)
     {
-        examplesOpen = false;
         pendingReplace = build;
         pendingReplaceTitle = title is null ? null : $"\"{title}\"";
     }

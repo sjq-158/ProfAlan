@@ -8,8 +8,8 @@
     {
         @for (var i = 0; i < Math.Min(Stack.Length, 12); i++)
         {
-            <div class="flex items-center gap-2">
-                <span class="@($"grid h-8 w-12 place-items-center rounded-md border text-sm {(i == 0 ? "border-ink bg-ink text-surface" : "border-line bg-card")}")">@Stack[i]</span>
+            <div @key="Stack.Length - i" class="flex items-center gap-2">
+                <span class="@($"{(i == 0 ? "stack-in " : "")}grid h-8 w-12 place-items-center rounded-md border text-sm {(i == 0 ? "border-ink bg-ink text-surface" : "border-line bg-card")}")">@Stack[i]</span>
                 @if (i == 0)
                 {
                     <span class="text-xs text-muted">top</span>

@@ -48,7 +48,7 @@
                 {
                     <g class="pointer-events-none">
                         <text x="@F(Width / 2)" y="@F(Height / 2)" text-anchor="middle" class="fill-current font-sans text-[15px] opacity-50">
-                            Drag a shape from the palette, or choose "Add state" and click the canvas.
+                            Drag a shape here to start drawing
                         </text>
                     </g>
                 }
@@ -101,6 +101,24 @@
                             <path d="@($"M {F(hx - 3.5)} {F(s.Y)} H {F(hx + 3.5)} M {F(hx)} {F(s.Y - 3.5)} V {F(s.Y + 3.5)}")" stroke="var(--pa-surface)" stroke-width="1.6" />
                         </g>
                     }
+                }
+
+                @if (!ReadOnly && Callout is { } note && ActiveState is not null && Machine.FindState(ActiveState) is { } at)
+                {
+                    var k = CalloutScale();
+                    var gap = NodeRadius(Machine.Kind) + 16 * k;
+                    var flip = at.X + gap + CalloutWidth * k > pan.X + Width / zoom;
+                    var x = flip ? at.X - gap - CalloutWidth * k : at.X + gap;
+                    var tone = Outcome switch { Verdict.Accepted => "is-accept", Verdict.Rejected or Verdict.DidNotHalt => "is-reject", _ => "" };
+                    <g class="pointer-events-none" transform="@($"translate({F(x)} {F(at.Y - 26 * k)}) scale({F(k)})")">
+                        <foreignObject width="@CalloutWidth" height="240" overflow="visible">
+                            <div @key="note.Step" class="@($"step-callout pop-in {(flip ? "is-flipped" : "")} {tone}")">
+                                <p class="step-callout-meta">Step @note.Step of @note.LastStep</p>
+                                <p class="step-callout-yield">@note.Yield</p>
+                                <p class="step-callout-text">@note.Explanation</p>
+                            </div>
+                        </foreignObject>
+                    </g>
                 }
 
                 @if (placing is { } ghost && placingVisible)
@@ -158,6 +176,7 @@
     [Parameter] public bool ReadOnly { get; set; }
     [Parameter] public string? ActiveState { get; set; }
     [Parameter] public string? ActiveRuleId { get; set; }
+    [Parameter] public StepNote? Callout { get; set; }
     [Parameter] public Verdict? Outcome { get; set; }
     [Parameter] public EventCallback OnChanged { get; set; }
 
@@ -226,6 +245,22 @@
                 return $"{F(x)} {F(y)} {F(w)} {F(h)}";
             }
             return $"{F(pan.X)} {F(pan.Y)} {F(Width / zoom)} {F(Height / zoom)}";
+        }
+    }
+
+    private const double CalloutWidth = 300;
+
+    // World units per screen pixel, so the step callout keeps the same on-screen size at any zoom.
+    private double CalloutScale()
+    {
+        try
+        {
+            var pixels = ((IJSInProcessRuntime)JS).Invoke<double>("profAlan.svgScale", svg);
+            return pixels > 0 ? 1 / pixels : 1 / zoom;
+        }
+        catch (Exception)
+        {
+            return 1 / zoom;
         }
     }
 

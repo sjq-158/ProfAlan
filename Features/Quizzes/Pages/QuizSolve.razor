@@ -125,13 +125,13 @@
 
                 @if (answerMachine is not null)
                 {
-                    <MachineWorkbench Machine="answerMachine" ActiveState="@active?.State" ActiveRuleId="@active?.RuleId" Outcome="outcome" OnChanged="OnAnswerChangedAsync" />
+                    <MachineWorkbench Machine="answerMachine" ActiveState="@active?.State" ActiveRuleId="@active?.RuleId" Outcome="outcome" Step="step" OnChanged="OnAnswerChangedAsync" />
                     <div class="grid gap-5 lg:grid-cols-2">
                         <div class="space-y-5">
                             <FormalDefinition Machine="answerMachine" OnChanged="OnAnswerChangedAsync" />
                             <DefinitionIssues Machine="answerMachine" OnChanged="OnAnswerChangedAsync" />
                         </div>
-                        <ExecutionPanel Machine="answerMachine" Revision="revision" OnConfigurationChanged="c => active = c" OnOutcomeChanged="v => outcome = v" />
+                        <ExecutionPanel Machine="answerMachine" Revision="revision" OnConfigurationChanged="c => active = c" OnOutcomeChanged="v => outcome = v" OnStepChanged="n => step = n" />
                     </div>
                 }
                 else
@@ -187,6 +187,7 @@
     private int revision;
     private Configuration? active;
     private Verdict? outcome;
+    private StepNote? step;
 
     private string DraftKey => $"profalan.answer.{Auth.Current?.UserId}.{Id}";
     private bool IsAuthor => quiz?.AuthorId is not null && quiz.AuthorId == Auth.Current?.UserId;

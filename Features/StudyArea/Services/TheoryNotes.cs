@@ -28,7 +28,7 @@ public static class TheoryNotes
                     "(q0, abb) ⊢ (q1, bb) ⊢ (q2, b) ⊢ (q3, e)    q3 ∈ F", "Starts with a, ends with bb"),
                 new(NoteKind.Tip, "The DFA checker in the sandbox flags a partial δ and can add the trap state for you.")
             ],
-            [new("Open the worked example", "sandbox?sample=dfa-a-bb"), new("Number of b's divisible by 3", "sandbox?sample=dfa-b-mod-3")]),
+            [new("Build a DFA in the sandbox", "sandbox?kind=dfa")]),
 
         new("nfa", "Nondeterministic finite automata", "§2.2",
             "Nondeterminism lets a machine guess; it accepts if any guess works.",
@@ -40,7 +40,7 @@ public static class TheoryNotes
                 new(NoteKind.Example, "L = { w ∈ {a,b}* | w contains bba }. Loop on a and b in q0, take a single arrow labelled bba to q1, and loop on a and b in q1. The machine guesses where bba begins.",
                     "(q0, abbab) ⊢ (q0, bbab) ⊢ (q1, b) ⊢ (q1, e)", "Contains bba")
             ],
-            [new("Open the worked example", "sandbox?sample=nfa-bba"), new("Starts with bab or ends with aba", "sandbox?sample=nfa-bab-or-aba")]),
+            [new("Build an NFA in the sandbox", "sandbox?kind=nfa")]),
 
         new("regex", "Regular expressions", "§1.8 and §2.3",
             "A compact algebra for exactly the languages finite automata accept.",
@@ -75,7 +75,7 @@ public static class TheoryNotes
                     "(s, abcba, e) ⊢ (s, bcba, a) ⊢ (s, cba, ba) ⊢ (f, ba, ba) ⊢ (f, a, a) ⊢ (f, e, e)", "Example 3.3.1"),
                 new(NoteKind.Tip, "Forgetting the empty-stack condition is the most common PDA mistake: a machine in a final state with symbols left on the stack does not accept.")
             ],
-            [new("Open wcwᴿ", "sandbox?sample=pda-wcwr"), new("Open aⁿbⁿ", "sandbox?sample=pda-anbn")]),
+            [new("Build a PDA in the sandbox", "sandbox?kind=pda")]),
 
         new("tm", "Turing machines", "§4.1 and §4.2",
             "A finite control with an unbounded tape: the textbook model of an algorithm.",
@@ -87,6 +87,6 @@ public static class TheoryNotes
                 new(NoteKind.Example, "Graph labels in ProfAlan read σ/b: on scanning σ, write b, or σ/→ and σ/← to move. To decide aⁿbⁿ, repeatedly mark the leftmost a as X and the matching b as Y; accept when only Y's remain, reject on any mismatch.",
                     "(s, ▷[⊔]aabb) ⊢ (q1, ▷⊔[a]abb) ⊢ (m, ▷⊔[X]abb) ⊢ ...", "Deciding aⁿbⁿ")
             ],
-            [new("Open the aⁿbⁿ decider", "sandbox?sample=tm-anbn"), new("Rewrite every a as b", "sandbox?sample=tm-a-to-b")])
+            [new("Build a Turing machine in the sandbox", "sandbox?kind=tm")])
     ];
 }

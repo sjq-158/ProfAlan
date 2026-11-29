@@ -48,7 +48,7 @@
             {
                 <div class="p-5">
                     <EmptyState IconName="folder" Title="No saved machines yet" Message="Build something in the sandbox and press Save to keep it here.">
-                        <a href="sandbox?sample=dfa-a-bb" class="btn">Start from an example</a>
+                        <a href="sandbox" class="btn">Open the sandbox</a>
                     </EmptyState>
                 </div>
             }
@@ -121,7 +121,7 @@
                 <div class="card-header"><p class="eyebrow">Recent simulation runs</p></div>
                 @if (runs is { Count: 0 })
                 {
-                    <p class="px-4 py-5 text-sm text-muted">Runs from the step-by-step visualizer appear here while you are signed in.</p>
+                    <p class="px-4 py-5 text-sm text-muted">No runs yet.</p>
                 }
                 <ul class="divide-y divide-line">
                     @foreach (var r in runs ?? [])

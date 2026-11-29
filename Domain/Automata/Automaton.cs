@@ -157,22 +157,11 @@ public sealed class Automaton
 
     public Automaton Clone() => FromJson(ToJson());
 
-    public static Automaton Blank(MachineKind kind)
+    /// <summary>An empty machine: no states or transitions, ready to be drawn from scratch.</summary>
+    public static Automaton Blank(MachineKind kind) => new()
     {
-        var machine = new Automaton
-        {
-            Kind = kind,
-            Name = $"Untitled {kind.ShortName()}",
-            StackAlphabet = kind == MachineKind.Pda ? ['a', 'b'] : []
-        };
-        var s = machine.AddState(140, 260);
-        if (kind == MachineKind.Turing)
-        {
-            var h = machine.AddState(420, 260);
-            machine.RenameState(h, "h");
-            h.IsHalting = true;
-            machine.Transitions.Add(new TransitionRule { From = s.Name, To = s.Name, Read = Symbols.LeftEnd.ToString(), Action = Symbols.MoveRight });
-        }
-        return machine;
-    }
+        Kind = kind,
+        Name = $"Untitled {kind.ShortName()}",
+        StackAlphabet = kind == MachineKind.Pda ? ['a', 'b'] : []
+    };
 }

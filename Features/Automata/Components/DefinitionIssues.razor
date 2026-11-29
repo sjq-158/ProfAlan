@@ -3,7 +3,7 @@
         <p class="eyebrow">@Machine.Kind.ShortName() checker</p>
         @if (Issues.Count == 0)
         {
-            <span class="badge-pass"><Icon Name="check" Class="size-3" /> Valid @Machine.Kind.ShortName()</span>
+            <span class="badge-pass pop-in"><Icon Name="check" Class="size-3" /> Valid @Machine.Kind.ShortName()</span>
         }
         else if (errors > 0)
         {
@@ -15,11 +15,7 @@
         }
     </div>
 
-    @if (Issues.Count == 0)
-    {
-        <p class="px-5 py-4 text-sm text-muted">The definition satisfies every condition of a @Machine.Kind.FullName().ToLowerInvariant().</p>
-    }
-    else
+    @if (Issues.Count > 0)
     {
         <ul class="divide-y divide-line">
             @foreach (var issue in Issues)

@@ -1,16 +1,16 @@
 @switch (Verdict)
 {
     case Verdict.Accepted:
-        <span class="badge-pass"><Icon Name="check" Class="size-3" /> Accepted</span>
+        <span class="badge-pass pop-in"><Icon Name="check" Class="size-3" /> Accepted</span>
         break;
     case Verdict.Rejected:
-        <span class="badge-fail"><Icon Name="x" Class="size-3" /> Rejected</span>
+        <span class="badge-fail pop-in-shake"><Icon Name="x" Class="size-3" /> Rejected</span>
         break;
     case Verdict.DidNotHalt:
-        <span class="badge-warn"><Icon Name="clock" Class="size-3" /> Did not halt</span>
+        <span class="badge-warn pop-in-shake"><Icon Name="clock" Class="size-3" /> Did not halt</span>
         break;
     case Verdict.InvalidInput:
-        <span class="badge-warn"><Icon Name="alert" Class="size-3" /> Invalid input</span>
+        <span class="badge-warn pop-in"><Icon Name="alert" Class="size-3" /> Invalid input</span>
         break;
 }
 

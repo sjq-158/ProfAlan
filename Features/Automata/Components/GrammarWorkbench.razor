@@ -8,14 +8,14 @@
             {
                 <span class="badge-pass"><Icon Name="check" Class="size-3" /> @grammar.Rules.Count rules</span>
             }
-            else
+            else if (error is not null)
             {
                 <span class="badge-fail">Syntax error</span>
             }
         </div>
         <div class="space-y-3 p-5">
             <label class="label" for="grammar-rules">Rules R, one variable per line. The first left-hand side is S.</label>
-            <textarea id="grammar-rules" rows="7" class="field field-mono text-[14px] leading-relaxed" spellcheck="false"
+            <textarea id="grammar-rules" rows="7" class="field field-mono text-[14px] leading-relaxed" spellcheck="false" placeholder="S → aSb | e"
                       value="@Rules" @oninput="e => SetRulesAsync(e.Value?.ToString())"></textarea>
             <p class="text-xs text-muted">Variables are A–Z, everything else is a terminal. Separate alternatives with |, write e for the empty string.</p>
 
@@ -125,6 +125,12 @@
 
     private void Parse()
     {
+        if (string.IsNullOrWhiteSpace(Rules))
+        {
+            grammar = null;
+            error = null;
+            return;
+        }
         try
         {
             grammar = ContextFreeGrammar.Parse(Rules);

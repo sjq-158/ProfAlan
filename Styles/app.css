@@ -240,8 +240,115 @@
   animation: twinkle 3.2s ease-in-out infinite;
 }
 
+/* Step-by-step visualizer: a video-style timeline and a callout beside the active state. */
+@property --progress {
+  syntax: "<percentage>";
+  inherits: false;
+  initial-value: 0%;
+}
+
+.player-track {
+  appearance: none;
+  display: block;
+  width: 100%;
+  height: 6px;
+  border-radius: 999px;
+  cursor: pointer;
+  background: linear-gradient(to right, var(--pa-ink) var(--progress), var(--pa-line) var(--progress));
+  transition: --progress 0.35s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+.player-track::-webkit-slider-thumb {
+  appearance: none;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--pa-ink);
+  border: 3px solid var(--pa-card);
+  box-shadow: 0 0 0 1px var(--pa-ink);
+  transition: transform 0.15s;
+}
+
+.player-track::-moz-range-thumb {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--pa-ink);
+  border: 3px solid var(--pa-card);
+  box-shadow: 0 0 0 1px var(--pa-ink);
+}
+
+.player-track:hover::-webkit-slider-thumb,
+.player-track:focus-visible::-webkit-slider-thumb { transform: scale(1.25); }
+
+.player-play {
+  @apply mx-1 grid size-11 place-items-center rounded-full bg-ink text-surface shadow-md transition hover:scale-105 active:scale-95;
+}
+
+.step-callout {
+  position: relative;
+  width: max-content;
+  max-width: 300px;
+  padding: 10px 14px 12px;
+  border-radius: 12px;
+  background: var(--pa-ink);
+  color: var(--pa-surface);
+  font-family: var(--font-sans);
+  box-shadow: 0 14px 30px -14px rgb(0 0 0 / 0.55);
+  transform-origin: 0 26px;
+}
+
+.step-callout::before {
+  content: "";
+  position: absolute;
+  top: 20px;
+  left: -6px;
+  border: 6px solid transparent;
+  border-left: 0;
+  border-right-color: var(--callout-bg, var(--pa-ink));
+}
+
+.step-callout.is-flipped { margin-left: auto; transform-origin: 100% 26px; }
+.step-callout.is-flipped::before { left: auto; right: -6px; border-right: 0; border-left: 6px solid var(--callout-bg, var(--pa-ink)); border-top-color: transparent; border-bottom-color: transparent; }
+.step-callout.is-accept { --callout-bg: var(--color-pass); background: var(--color-pass); color: #fff; }
+.step-callout.is-reject { --callout-bg: var(--color-fail); background: var(--color-fail); color: #fff; }
+
+.step-callout-meta { font-size: 11px; font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase; opacity: 0.6; }
+.step-callout-yield { margin-top: 4px; font-family: var(--font-mono); font-size: 14px; white-space: nowrap; }
+.step-callout-text { margin-top: 6px; font-size: 13px; line-height: 1.45; opacity: 0.88; }
+
+/* Simulator micro-interactions: each plays once when its element or class appears. */
+@keyframes pop-in {
+  0% { opacity: 0; transform: scale(0.6); }
+  60% { opacity: 1; transform: scale(1.08); }
+  100% { transform: scale(1); }
+}
+
+@keyframes nudge {
+  0%, 100% { translate: 0; }
+  25% { translate: -4px; }
+  50% { translate: 4px; }
+  75% { translate: -2px; }
+}
+
+@keyframes settle {
+  from { transform: scale(0.82); }
+  to { transform: scale(1); }
+}
+
+@keyframes drop-in {
+  from { opacity: 0; transform: translateY(-12px); }
+  to { opacity: 1; transform: none; }
+}
+
+.pop-in { animation: pop-in 0.45s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+.pop-in-shake { animation: pop-in 0.45s cubic-bezier(0.2, 0.7, 0.2, 1) both, nudge 0.4s ease-in-out 0.4s; }
+.cell-scan { animation: settle 0.3s cubic-bezier(0.34, 1.56, 0.64, 1); }
+.stack-in { animation: drop-in 0.3s cubic-bezier(0.2, 0.7, 0.2, 1); }
+
 @media (prefers-reduced-motion: reduce) {
-  .float-tile, .sparkle, .fade-up, .state-active { animation: none; }
+  .float-tile, .sparkle, .fade-up, .state-active,
+  .pop-in, .pop-in-shake, .cell-scan, .stack-in { animation: none; }
 }
 
 @keyframes spin {
