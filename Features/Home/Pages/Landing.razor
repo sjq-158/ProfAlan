@@ -23,8 +23,8 @@
 
             <h1 class="fade-up relative mx-auto max-w-5xl font-display text-5xl leading-[1.15] sm:text-7xl">
                 <span class="relative inline-block">
-                    <svg viewBox="0 0 40 40" class="absolute -left-10 -top-9 size-12 text-highlight sm:-left-12 sm:-top-11 sm:size-14" aria-hidden="true">
-                        <path d="M6 30 16 24M10 14l12 8M22 4l6 14" stroke="currentColor" stroke-width="4.5" stroke-linecap="round" />
+                    <svg viewBox="0 0 40 40" class="absolute -left-8 -top-8 size-11 text-highlight sm:-left-10 sm:-top-10 sm:size-14" aria-hidden="true">
+                        <path d="M3 25 H15 M8 9 L18 18 M23 3 V15" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" />
                     </svg>
                     <span class="marker">Interactive</span>
                 </span>
@@ -33,20 +33,17 @@
 
             <p class="fade-up mx-auto mt-6 max-w-2xl text-lg leading-relaxed text-muted" style="animation-delay:.1s">
                 Build DFAs, PDAs and Turing machines, trace every configuration step by step,
-                and get graded on hidden test cases, all faithful to Lewis &amp; Papadimitriou.
+                and get graded on hidden test cases.
             </p>
 
-            <AuthorizeView>
-                <Authorized>
-                    <a href="dashboard" class="raised-button fade-up mt-10" style="animation-delay:.2s">Go to dashboard</a>
-                </Authorized>
-                <NotAuthorized>
-                    <a href="login" class="raised-button fade-up mt-10" style="animation-delay:.2s">Sign in</a>
-                    <p class="fade-up mt-6 text-sm text-muted" style="animation-delay:.25s">
-                        New here? <a href="register" class="font-semibold text-ink underline underline-offset-4">Create a free account</a>
-                    </p>
-                </NotAuthorized>
-            </AuthorizeView>
+            <a href="register" class="raised-button fade-up mt-10" style="animation-delay:.2s">Sign up</a>
+            <p class="fade-up mt-6 text-sm text-muted" style="animation-delay:.25s">
+                Already have an account? <a href="login" class="font-semibold text-ink underline underline-offset-4">Sign in</a>
+            </p>
+        </section>
+
+        <section class="fade-up mx-auto mb-14 max-w-3xl px-4 sm:px-8" style="animation-delay:.3s" aria-label="A machine running on sample strings">
+            <LiveMachine />
         </section>
 
         <div class="mx-auto flex max-w-7xl items-center gap-6 px-4 sm:px-8" aria-hidden="true">
@@ -56,7 +53,7 @@
         </div>
         <p class="mt-4 text-center font-mono text-sm text-muted">Lewis &amp; Papadimitriou, <em>Elements of the Theory of Computation</em>, 2nd edition</p>
 
-        <section id="features" class="mx-auto mt-10 grid max-w-7xl scroll-mt-8 gap-6 px-4 sm:px-8 md:grid-cols-2 lg:grid-cols-3" aria-label="Features">
+        <section id="features" data-reveal class="mx-auto mt-10 grid max-w-7xl scroll-mt-8 gap-6 px-4 sm:px-8 md:grid-cols-2 lg:grid-cols-3" aria-label="Features">
             @foreach (var card in Cards)
             {
                 <article class="rounded-3xl border border-line bg-card p-8 shadow-sm">

@@ -1,0 +1,86 @@
+@* A small DFA for "ends in bb" that runs sample strings on its own; the motion lives in profAlan.motion.liveMachine. *@
+@implements IAsyncDisposable
+@inject IJSRuntime JS
+
+<figure @ref="root" class="live-machine rounded-2xl border border-line bg-card px-6 pb-6 pt-5 shadow-sm"
+        data-delta="@Delta" data-words="@Words" data-final="q2" aria-label="A DFA for strings ending in bb reading sample inputs">
+    <div class="flex flex-wrap items-center justify-between gap-3">
+        <p class="font-mono text-sm">L = { w ∈ {a, b}* | w ends in bb }</p>
+        <span data-verdict class="lm-verdict"></span>
+    </div>
+
+    <svg viewBox="0 0 560 226" class="mt-2 w-full" role="img" aria-hidden="true">
+        <defs>
+            <marker id="lm-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+                <path d="M0 0 10 5 0 10z" fill="currentColor" />
+            </marker>
+        </defs>
+
+        <g class="text-ink" fill="none" stroke="currentColor" stroke-width="1.6" marker-end="url(#lm-arrow)">
+            <path data-start d="M36 120 H89" />
+            <path data-edge="q0-a" d="M95 112 C78 66 122 66 105 112" />
+            <path data-edge="q0-b" d="M107 115 Q190 84 271 115" />
+            <path data-edge="q1-a" d="M273 125 Q190 148 109 125" />
+            <path data-edge="q1-b" d="M287 115 Q370 84 447 115" />
+            <path data-edge="q2-a" d="M452 129 Q282 254 107 129" />
+            <path data-edge="q2-b" d="M455 109 C440 62 480 62 465 109" />
+        </g>
+
+        <g class="fill-current font-mono text-[17px] text-muted" text-anchor="middle">
+            <text data-label x="100" y="62">a</text>
+            <text data-label x="190" y="88">b</text>
+            <text data-label x="190" y="157">a</text>
+            <text data-label x="370" y="88">b</text>
+            <text data-label x="282" y="214">a</text>
+            <text data-label x="460" y="58">b</text>
+        </g>
+
+        @foreach (var (name, x) in States)
+        {
+            <g data-state="@name" class="lm-state">
+                @if (name == "q2")
+                {
+                    <circle cx="@x" cy="120" r="11.5" class="lm-ring" />
+                }
+                <circle cx="@x" cy="120" r="7" class="lm-dot" />
+                <text x="@x" y="146" text-anchor="middle" class="font-mono text-[16px]"
+                      paint-order="stroke" stroke="var(--pa-card)" stroke-width="5" stroke-linejoin="round">@name</text>
+            </g>
+        }
+
+        <circle data-token r="5" cx="100" cy="120" class="lm-token" />
+    </svg>
+
+    <div class="mt-1 flex items-center gap-3">
+        <span class="font-mono text-sm text-muted">w =</span>
+        <div data-chips class="flex min-h-10 gap-1.5"></div>
+    </div>
+</figure>
+
+@code {
+    private static readonly (string Name, int X)[] States = [("q0", 100), ("q1", 280), ("q2", 460)];
+
+    private const string Delta = """{"q0":{"a":["q0-a","q0"],"b":["q0-b","q1"]},"q1":{"a":["q1-a","q0"],"b":["q1-b","q2"]},"q2":{"a":["q2-a","q0"],"b":["q2-b","q2"]}}""";
+    private const string Words = """["abb","bab","aabbb","abba"]""";
+
+    private ElementReference root;
+    private IJSObjectReference? run;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender) run = await JS.InvokeAsync<IJSObjectReference>("profAlan.motion.liveMachine", root);
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        if (run is null) return;
+        try
+        {
+            await run.InvokeVoidAsync("dispose");
+            await run.DisposeAsync();
+        }
+        catch (JSDisconnectedException)
+        {
+        }
+    }
+}

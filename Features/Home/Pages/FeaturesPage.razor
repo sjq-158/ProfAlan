@@ -16,7 +16,7 @@
             </h1>
             <p class="fade-up mx-auto mt-5 max-w-2xl text-lg leading-relaxed text-muted" style="animation-delay:.12s">
                 Build machines, watch them compute and check your definitions against the textbook,
-                all in one place. Here is a look at what you will use.
+                all in one place.
             </p>
         </section>
 
@@ -46,14 +46,7 @@
         <section class="mx-auto mt-14 max-w-3xl px-4 text-center sm:px-8">
             <h2 class="font-display text-4xl">Ready to try it?</h2>
             <p class="mt-4 text-muted">Create a free account to save your machines and take quizzes.</p>
-            <AuthorizeView>
-                <Authorized>
-                    <a href="dashboard" class="raised-button mt-8">Go to dashboard</a>
-                </Authorized>
-                <NotAuthorized>
-                    <a href="register" class="raised-button mt-8">Sign up free</a>
-                </NotAuthorized>
-            </AuthorizeView>
+            <a href="register" class="raised-button mt-8">Sign up</a>
         </section>
     </main>
 
@@ -90,7 +83,7 @@
 
     private RenderFragment Row(string id, string title, string text, string[] points, RenderFragment snap, bool flip) => __builder =>
     {
-        <section id="@id" class="grid scroll-mt-10 items-center gap-10 lg:grid-cols-2 lg:gap-12">
+        <section id="@id" data-reveal class="grid scroll-mt-10 items-center gap-10 lg:grid-cols-2 lg:gap-12">
             <div class="@(flip ? "lg:order-2" : "")">
                 <h2 class="font-display text-4xl leading-tight">@title</h2>
                 <p class="mt-5 text-lg leading-relaxed text-muted">@text</p>

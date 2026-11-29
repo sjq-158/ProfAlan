@@ -69,5 +69,163 @@ window.profAlan = {
         a.download = filename;
         a.click();
         URL.revokeObjectURL(url);
+    },
+
+    motion: {
+        reduced: function () {
+            return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+        },
+
+        // Reveals the children of every [data-reveal] container with a stagger once it scrolls into view.
+        watchReveals: function () {
+            if (profAlan.motion.reduced() || !("IntersectionObserver" in window)) return;
+            document.documentElement.classList.add("motion-ok");
+
+            var io = new IntersectionObserver(function (entries) {
+                entries.forEach(function (entry) {
+                    if (!entry.isIntersecting) return;
+                    entry.target.setAttribute("data-revealed", "");
+                    io.unobserve(entry.target);
+                });
+            }, { threshold: 0.12, rootMargin: "0px 0px -40px 0px" });
+
+            var bind = function () {
+                document.querySelectorAll("[data-reveal]:not([data-reveal-bound])").forEach(function (el) {
+                    el.setAttribute("data-reveal-bound", "");
+                    Array.prototype.forEach.call(el.children, function (child, i) { child.style.setProperty("--i", i); });
+                    io.observe(el);
+                });
+            };
+            bind();
+            new MutationObserver(bind).observe(document.body, { childList: true, subtree: true });
+        },
+
+        // Runs input strings through the landing page's machine: the diagram draws itself, then a token
+        // travels each transition while the input is read, and the run ends in an accept or reject verdict.
+        liveMachine: function (root) {
+            var svg = root.querySelector("svg");
+            var delta = JSON.parse(root.getAttribute("data-delta"));
+            var words = JSON.parse(root.getAttribute("data-words"));
+            var finals = root.getAttribute("data-final").split(",");
+            var token = svg.querySelector("[data-token]");
+            var chips = root.querySelector("[data-chips]");
+            var verdict = root.querySelector("[data-verdict]");
+            var alive = true;
+            var visible = true;
+            var ease = function (t) { return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2; };
+            var state = function (name) { return svg.querySelector('[data-state="' + name + '"]'); };
+            var edge = function (id) { return svg.querySelector('[data-edge="' + id + '"]'); };
+
+            var io = new IntersectionObserver(function (entries) { visible = entries[0].isIntersecting; });
+            io.observe(root);
+
+            // A clock that only advances while the machine is on screen and the tab is visible.
+            var run = function (ms, onFrame) {
+                return new Promise(function (resolve) {
+                    var elapsed = 0;
+                    var last = performance.now();
+                    var tick = function (now) {
+                        if (!alive) return resolve();
+                        if (visible && !document.hidden) elapsed += now - last;
+                        last = now;
+                        var t = Math.min(elapsed / ms, 1);
+                        if (onFrame) onFrame(t);
+                        if (t >= 1) resolve(); else requestAnimationFrame(tick);
+                    };
+                    requestAnimationFrame(tick);
+                });
+            };
+
+            var travel = function (path) {
+                var length = path.getTotalLength();
+                token.style.opacity = "1";
+                return run(760, function (t) {
+                    var p = path.getPointAtLength(ease(t) * length);
+                    token.setAttribute("cx", p.x);
+                    token.setAttribute("cy", p.y);
+                }).then(function () { token.style.opacity = "0"; });
+            };
+
+            var reset = function () {
+                svg.querySelectorAll("[data-state]").forEach(function (s) { s.classList.remove("is-active", "is-accept", "is-reject"); });
+                verdict.className = "lm-verdict";
+                verdict.textContent = "";
+            };
+
+            var intro = function () {
+                svg.querySelectorAll("[data-edge]").forEach(function (path, i) {
+                    var length = path.getTotalLength();
+                    path.style.strokeDasharray = length;
+                    path.animate([{ strokeDashoffset: length }, { strokeDashoffset: 0 }],
+                        { duration: 800, delay: 250 + i * 110, easing: "cubic-bezier(.2,.7,.2,1)", fill: "both" })
+                        .finished.then(function () { path.style.strokeDasharray = ""; });
+                });
+                svg.querySelectorAll("[data-state], [data-start]").forEach(function (g, i) {
+                    g.animate([{ opacity: 0, transform: "scale(.3)" }, { opacity: 1, transform: "scale(1)" }],
+                        { duration: 650, delay: i * 140, easing: "cubic-bezier(.34,1.56,.64,1)", fill: "backwards" });
+                });
+                svg.querySelectorAll("[data-label]").forEach(function (el, i) {
+                    el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 400, delay: 900 + i * 60, fill: "backwards" });
+                });
+                return run(1700);
+            };
+
+            var play = async function (word) {
+                reset();
+                chips.innerHTML = word.split("").map(function (c) { return '<span class="lm-chip">' + c + "</span>"; }).join("");
+                var cells = chips.children;
+                Array.prototype.forEach.call(cells, function (cell, i) {
+                    cell.animate([{ opacity: 0, transform: "translateY(8px)" }, { opacity: 1, transform: "none" }],
+                        { duration: 350, delay: i * 70, easing: "cubic-bezier(.2,.7,.2,1)", fill: "backwards" });
+                });
+                var current = "q0";
+                state(current).classList.add("is-active");
+                await run(700);
+
+                for (var i = 0; i < word.length && alive; i++) {
+                    cells[i].classList.add("is-next");
+                    await run(300);
+                    var move = delta[current][word[i]];
+                    var path = edge(move[0]);
+                    path.classList.add("is-hot");
+                    state(current).classList.remove("is-active");
+                    await travel(path);
+                    path.classList.remove("is-hot");
+                    cells[i].classList.remove("is-next");
+                    cells[i].classList.add("is-read");
+                    current = move[1];
+                    state(current).classList.add("is-active");
+                    state(current).animate([{ transform: "scale(1.18)" }, { transform: "scale(1)" }],
+                        { duration: 420, easing: "cubic-bezier(.34,1.56,.64,1)" });
+                }
+                if (!alive) return;
+
+                var accepted = finals.indexOf(current) >= 0;
+                state(current).classList.add(accepted ? "is-accept" : "is-reject");
+                verdict.textContent = accepted ? "Accepted" : "Rejected";
+                verdict.className = "lm-verdict " + (accepted ? "is-accept" : "is-reject");
+                verdict.animate([{ opacity: 0, transform: "scale(.6)" }, { opacity: 1, transform: "scale(1.08)", offset: 0.6 }, { transform: "scale(1)" }],
+                    { duration: 500, easing: "cubic-bezier(.2,.7,.2,1)" });
+                if (!accepted) {
+                    state(current).animate([{ translate: "0" }, { translate: "-5px" }, { translate: "5px" }, { translate: "-3px" }, { translate: "0" }],
+                        { duration: 420, delay: 150 });
+                }
+                await run(2200);
+                await chips.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 300, fill: "forwards" }).finished;
+                chips.getAnimations().forEach(function (a) { a.cancel(); });
+            };
+
+            var loop = async function () {
+                await intro();
+                for (var n = 0; alive; n++) await play(words[n % words.length]);
+            };
+
+            if (!profAlan.motion.reduced()) loop();
+            else state("q0").classList.add("is-active");
+
+            return { dispose: function () { alive = false; io.disconnect(); } };
+        }
     }
 };
+
+document.addEventListener("DOMContentLoaded", function () { profAlan.motion.watchReveals(); });

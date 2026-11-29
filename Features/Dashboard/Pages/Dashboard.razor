@@ -15,7 +15,7 @@
         </Actions>
     </PageHeader>
 
-    <section class="mb-8 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+    <section data-reveal class="mb-8 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
         @foreach (var (slug, label, icon, caption) in QuickStarts)
         {
             <a href="@($"sandbox?kind={slug}")" class="card group flex flex-col gap-3 p-5 transition hover:-translate-y-0.5 hover:shadow-md">
