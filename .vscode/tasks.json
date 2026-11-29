@@ -5,7 +5,7 @@
       "label": "ProfAlan: run with hot reload",
       "type": "process",
       "command": "dotnet",
-      "args": ["watch", "--project", "${workspaceFolder}/ProfAlan.csproj"],
+      "args": ["watch", "--non-interactive", "--project", "${workspaceFolder}/ProfAlan.csproj"],
       "isBackground": true,
       "problemMatcher": [],
       "group": { "kind": "build", "isDefault": true }
