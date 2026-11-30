@@ -5,6 +5,10 @@
     <main class="flex-1">
         @Body
     </main>
-    <SiteFooter />
+    <AuthorizeView>
+        <NotAuthorized>
+            <SiteFooter />
+        </NotAuthorized>
+    </AuthorizeView>
     <ToastHost />
 </div>
