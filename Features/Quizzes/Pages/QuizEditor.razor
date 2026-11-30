@@ -13,7 +13,14 @@
 <div class="mx-auto max-w-5xl px-4 py-6 sm:px-6">
     <PageHeader BackHref="quizzes" BackLabel="Quizzes" Eyebrow="@(CanPublish ? "Level creator" : "Practice problem")"
                 Title="@(Id is null ? (CanPublish ? "Add a level" : "Create a practice problem") : "Edit")"
-                Subtitle="Describe a formal language, choose what solvers must build, and give the test cases that define correct behaviour." />
+                Subtitle="Describe a formal language, choose what solvers must build, and give the test cases that define correct behaviour.">
+        <Actions>
+            @if (Id is null && !fromGenerator)
+            {
+                <a href="tutorials/practice" class="btn"><Icon Name="wand" /> Draft with AI</a>
+            }
+        </Actions>
+    </PageHeader>
 
     @if (loading)
     {

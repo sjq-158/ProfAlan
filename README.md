@@ -18,7 +18,7 @@ Built with Blazor WebAssembly (.NET 10), Tailwind CSS v4 and Supabase (PostgreSQ
 | Auth | `/login`, `/register` | Supabase email/password auth with Student and Instructor roles |
 | Playground | `/playground` (also `/sandbox`) | Empty-by-default graphical and tabular builders, runtime tests, a video-style step player, DFA/NFA/PDA/TM/CFG/Regex checkers, saved machines and recent runs |
 | Quizzes | `/quizzes` (also `/dashboard`), `/quizzes/create`, `/quizzes/{id}/solve` | Home after sign-in. Instructors create classes with a join code and add levels; students join a class and work through its Duolingo-style path. Each level has a warm-up and a build step graded on visible and hidden test cases |
-| Tutorials | `/tutorials` (also `/study`), `/tutorials/{topic}`, `/tutorials/practice` | Animated lessons with worked examples and a quick check per topic, an "Ask ProfAlan" chatbot, and the Gemini practice generator |
+| Tutorials | `/tutorials` (also `/study`), `/tutorials/{topic}` | Animated lessons with worked examples, a quick check per topic, and the "Ask ProfAlan" helper chatbot beside every lesson |
 
 Formal conventions in the engines:
 
@@ -67,7 +67,7 @@ The anon key is public by design. Row level security protects the data:
 
 ### AI assistant (Tutorials)
 
-Tutorials use **Google Gemini** on the free tier for the "Ask ProfAlan" chatbot and for two practice tools. It calls the rolling aliases `gemini-flash-lite-latest` and `gemini-flash-latest`, so a model retirement does not break the app.
+ProfAlan uses **Google Gemini** on the free tier for the "Ask ProfAlan" helper beside every tutorial, and for **Draft with AI** in the level creator, which offers two tools. It calls the rolling aliases `gemini-flash-lite-latest` and `gemini-flash-latest`, so a model retirement does not break the app.
 
 - **Practice problem generator:** Gemini drafts a formal-language problem in textbook notation, a reference regular expression or grammar, a hint, and a suite of visible and hidden test cases. ProfAlan does not trust the AI. It drops test strings outside Σ and duplicates, then checks every expected accept/reject against the reference answer with its own regex and Earley engines. If the two disagree, ProfAlan asks again, up to three times. A problem that still disagrees is marked **Needs review** with the disputed rows highlighted, instead of being shown as verified.
 - **Language explainer:** given a regex, grammar or set-builder description, Gemini summarises the language and lists short members and non-members. ProfAlan re-checks each example and strikes out any the AI got wrong.

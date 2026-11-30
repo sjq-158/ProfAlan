@@ -1,21 +1,12 @@
 @page "/tutorials/practice"
 @page "/study/practice"
+@attribute [Authorize]
 @using ProfAlan.Features.Tutorials.Components
 
-<PageTitle>Practice generator · ProfAlan</PageTitle>
+<PageTitle>Draft with AI · ProfAlan</PageTitle>
 
 <div class="mx-auto max-w-[88rem] px-4 py-6 sm:px-6">
-    <PageHeader BackHref="tutorials" BackLabel="All tutorials" Eyebrow="Tutorials" Title="Practice generator"
-                Subtitle="Gemini drafts a problem and ProfAlan checks every expected answer before you see it." />
+    <PageHeader BackHref="quizzes/create" BackLabel="Back to the level creator" Eyebrow="Quizzes" Title="Draft with AI"
+                Subtitle="Gemini drafts a problem and ProfAlan checks every expected answer. Send it to the level creator to review and publish." />
     <PracticeGenerator />
 </div>
-
-<TutorChat Topic="practice problems" Suggestions="Suggestions" />
-
-@code {
-    private static readonly string[] Suggestions =
-    [
-        "How do I start designing a DFA for a new language?",
-        "How can I tell if a language is not regular?"
-    ];
-}

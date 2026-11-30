@@ -2,8 +2,8 @@
 
 <form class="flex flex-col gap-2 sm:flex-row" @onsubmit="JoinAsync" @onsubmit:preventDefault="true">
     <label class="sr-only" for="@($"{id}-code")">Class code</label>
-    <input id="@($"{id}-code")" class="field field-mono flex-1 text-center text-lg uppercase tracking-[0.3em] sm:text-left" maxlength="7"
-           placeholder="K7Q2MD" autocomplete="off" spellcheck="false" @bind="code" @bind:event="oninput" />
+    <input id="@($"{id}-code")" class="field field-mono flex-1 text-center text-lg tracking-[0.3em] placeholder:font-sans placeholder:tracking-normal [&:not(:placeholder-shown)]:uppercase sm:text-left" maxlength="7"
+           placeholder="Enter code" autocomplete="off" spellcheck="false" @bind="code" @bind:event="oninput" />
     <button type="submit" class="btn btn-primary justify-center px-6" disabled="@(busy || !JoinCodes.IsWellFormed(code))">
         @if (busy)
         {
