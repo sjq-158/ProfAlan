@@ -490,3 +490,9 @@ wwwroot/appsettings.json
 
 # Supabase CLI cache
 supabase/.temp/
+
+# Release output and Vercel CLI link data
+publish/
+.vercel/
+.env.local
+.env.*.local

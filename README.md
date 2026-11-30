@@ -80,6 +80,16 @@ To set it up, add `GEMINI_API_KEY` (a free key from Google AI Studio) to your lo
 npm run ai:deploy   # logs in to Supabase if needed, stores the key as a secret, deploys the function
 ```
 
+## Deploying to Vercel
+
+[`vercel.json`](vercel.json) builds the app with [`scripts/vercel-build.sh`](scripts/vercel-build.sh), which installs the .NET 10 SDK (Vercel's build image only has Node), writes `appsettings.json` from the environment, and publishes to `publish/wwwroot`. Every route falls back to `index.html` so deep links work.
+
+1. In Vercel, **Add New → Project** and import this GitHub repository. Leave the framework preset as **Other**; `vercel.json` supplies the commands.
+2. Under **Settings → Environment Variables**, add `SUPABASE_URL` and `SUPABASE_ANON_KEY` (the same values as your local `.env`). Without them the deployment runs in demo mode.
+3. In Supabase, under **Authentication → URL Configuration**, add the Vercel domain (for example `https://your-app.vercel.app/**`) to the Redirect URLs so confirmation emails return to the deployed app.
+
+Every push to `main` redeploys automatically, and pull requests get preview deployments. Locally, `dotnet watch` reloads the app as you save, so a change shows up locally right away and on Vercel once it is pushed.
+
 ## Tests
 
 ```bash
