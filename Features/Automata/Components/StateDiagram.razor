@@ -94,7 +94,7 @@
                     </g>
                     @if (!ReadOnly && isSelected && tool == DiagramTool.Select)
                     {
-                        var hx = s.X + NodeRadius(Machine.Kind) + 16;
+                        var hx = s.X + NodeRadius + 16;
                         <g class="cursor-crosshair" @onpointerdown="e => StartConnector(e, s)" @onpointerdown:stopPropagation="true">
                             <title>Drag to another state to add a transition</title>
                             <circle cx="@F(hx)" cy="@F(s.Y)" r="8" fill="var(--pa-ink)" />
@@ -106,7 +106,7 @@
                 @if (!ReadOnly && Callout is { } note && ActiveState is not null && Machine.FindState(ActiveState) is { } at)
                 {
                     var k = CalloutScale();
-                    var gap = NodeRadius(Machine.Kind) + 16 * k;
+                    var gap = NodeRadius + 16 * k;
                     var flip = at.X + gap + CalloutWidth * k > pan.X + Width / zoom;
                     var x = flip ? at.X - gap - CalloutWidth * k : at.X + gap;
                     var tone = Outcome switch { Verdict.Accepted => "is-accept", Verdict.Rejected or Verdict.DidNotHalt => "is-reject", _ => "" };
@@ -300,71 +300,49 @@
 
     private RenderFragment StateShape(StateNode s, bool isActive, bool isSelected) => __builder =>
     {
-        var r = NodeRadius(Machine.Kind);
+        // The start state is marked with a ">" just left of its dot, as in the class notes.
         if (s.IsInitial)
         {
-            <line x1="@F(s.X - r - 40)" y1="@F(s.Y)" x2="@F(s.X - r - 1)" y2="@F(s.Y)"
-                  stroke="currentColor" stroke-width="1.6" marker-end="url(#@($"{id}-arrow"))" />
+            var tip = s.X - NodeRadius - 4;
+            <path d="@($"M {F(tip - 11)} {F(s.Y - 8)} L {F(tip)} {F(s.Y)} L {F(tip - 11)} {F(s.Y + 8)}")"
+                  fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" />
         }
 
-        if (UsesDots(Machine.Kind))
+        <circle cx="@F(s.X)" cy="@F(s.Y)" r="18" fill="transparent" />
+        if (isSelected)
         {
-            <circle cx="@F(s.X)" cy="@F(s.Y)" r="18" fill="transparent" />
-            if (isSelected)
-            {
-                <circle cx="@F(s.X)" cy="@F(s.Y)" r="@F(DotRadius + 10)" fill="none" stroke="currentColor" stroke-width="1" stroke-dasharray="3 3" opacity="0.7" />
-            }
-            if (s.IsFinal)
-            {
-                <circle cx="@F(s.X)" cy="@F(s.Y)" r="@F(DotRadius + 4)" fill="none" stroke="@(isActive ? OutcomeColor : "currentColor")" stroke-width="1.5" />
-            }
-            <circle cx="@F(s.X)" cy="@F(s.Y)" r="@F(DotRadius)" fill="@(isActive ? OutcomeColor : "var(--pa-card)")"
-                    stroke="@(isActive ? OutcomeColor : "currentColor")" stroke-width="1.8" class="@(isActive && Outcome is null ? "state-active" : "")" />
-            <g>
-                <text x="@F(s.X)" y="@F(s.Y + DotRadius + 20)" text-anchor="middle"
-                      class="@($"fill-current font-mono {LabelSize} {(isActive ? "font-semibold" : "")}")"
-                      paint-order="stroke" stroke="var(--pa-card)" stroke-width="4" stroke-linejoin="round">@s.Name</text>
-            </g>
+            <circle cx="@F(s.X)" cy="@F(s.Y)" r="@F(DotRadius + 10)" fill="none" stroke="currentColor" stroke-width="1" stroke-dasharray="3 3" opacity="0.7" />
         }
-        else
+        if (s.IsFinal || (Machine.Kind == MachineKind.Turing && s.IsHalting))
         {
-            if (isSelected)
-            {
-                <circle cx="@F(s.X)" cy="@F(s.Y)" r="@F(Radius + 7)" fill="none" stroke="currentColor" stroke-width="1" stroke-dasharray="4 3" opacity="0.7" />
-            }
-            <circle cx="@F(s.X)" cy="@F(s.Y)" r="@F(Radius)"
-                    fill="@(isActive ? OutcomeColor : "var(--pa-card)")" stroke="@(isActive ? OutcomeColor : "currentColor")"
-                    stroke-width="@(isActive ? 3 : 1.8)" class="@(isActive && Outcome is null ? "state-active" : "")" />
-            if (s.IsFinal || (Machine.Kind == MachineKind.Turing && s.IsHalting))
-            {
-                <circle cx="@F(s.X)" cy="@F(s.Y)" r="@F(Radius - 5)" fill="none"
-                        stroke="@(isActive ? "var(--pa-surface)" : "currentColor")" stroke-width="1.4"
-                        stroke-dasharray="@(Machine.Kind == MachineKind.Turing && !s.IsFinal ? "3 2" : null)" />
-            }
-            <g>
-                <text x="@F(s.X)" y="@F(s.Y + 4.5)" text-anchor="middle"
-                      class="font-mono text-[14px] font-medium" fill="@(isActive ? "var(--pa-surface)" : "currentColor")">@s.Name</text>
-            </g>
+            // Final states get a ring; a Turing machine's other halting states get a dashed ring.
+            <circle cx="@F(s.X)" cy="@F(s.Y)" r="@F(DotRadius + 4)" fill="none" stroke="@(isActive ? OutcomeColor : "currentColor")" stroke-width="1.5"
+                    stroke-dasharray="@(s.IsFinal ? null : "3 2")" />
         }
+        <circle cx="@F(s.X)" cy="@F(s.Y)" r="@F(DotRadius)" fill="@(isActive ? OutcomeColor : "var(--pa-card)")"
+                stroke="@(isActive ? OutcomeColor : "currentColor")" stroke-width="1.8" class="@(isActive && Outcome is null ? "state-active" : "")" />
+        <g>
+            <text x="@F(s.X)" y="@F(s.Y + DotRadius + 20)" text-anchor="middle"
+                  class="@($"fill-current font-mono {LabelSize} {(isActive ? "font-semibold" : "")}")"
+                  paint-order="stroke" stroke="var(--pa-card)" stroke-width="4" stroke-linejoin="round">@s.Name</text>
+        </g>
     };
 
     private RenderFragment PaletteIcon(PaletteItem item) => __builder =>
     {
-        var dots = UsesDots(Machine.Kind);
-        var r = dots ? 4.5 : 9;
+        const double r = 4.5;
         if (item.Initial)
         {
-            <path d="@($"M -19 0 H {F(-r - 2)}")" stroke="currentColor" stroke-width="1.6" />
-            <path d="@($"M {F(-r - 6)} -3.5 L {F(-r - 1.5)} 0 L {F(-r - 6)} 3.5 Z")" fill="currentColor" />
+            <path d="M -15 -5 L -9 0 L -15 5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
         }
         <circle cx="0" cy="0" r="@F(r)" fill="var(--pa-card)" stroke="currentColor" stroke-width="1.6" />
         if (item.Final)
         {
-            <circle cx="0" cy="0" r="@F(dots ? r + 3 : r - 3)" fill="none" stroke="currentColor" stroke-width="1.3" />
+            <circle cx="0" cy="0" r="@F(r + 3)" fill="none" stroke="currentColor" stroke-width="1.3" />
         }
         else if (item.Halting)
         {
-            <circle cx="0" cy="0" r="@F(r - 3)" fill="none" stroke="currentColor" stroke-width="1.3" stroke-dasharray="2 1.5" />
+            <circle cx="0" cy="0" r="@F(r + 3)" fill="none" stroke="currentColor" stroke-width="1.3" stroke-dasharray="2 1.5" />
         }
     };
 

@@ -16,12 +16,11 @@ public sealed record EdgeShape(
 /// <summary>
 /// Lays out arrows the way state diagrams are drawn by hand: forward arrows straight with
 /// the label above, a reverse arrow arcing below, self-loops on the free side of the state,
-/// and every rule on an arrow stacked as its own line. Finite automata use the small-dot
-/// notation; PDAs and TMs keep labelled circles.
+/// and every rule on an arrow stacked as its own line. Every machine uses the dot
+/// notation from class: a small dot per state, its name underneath, a ring for final states.
 /// </summary>
 public static class DiagramGeometry
 {
-    public const double Radius = 26;
     public const double DotRadius = 7;
     public const double Width = 900;
     public const double Height = 520;
@@ -29,16 +28,14 @@ public static class DiagramGeometry
 
     public static string F(double v) => v.ToString("0.#", CultureInfo.InvariantCulture);
 
-    public static bool UsesDots(MachineKind kind) => kind is MachineKind.Dfa or MachineKind.Nfa;
-
     /// <summary>How far from a state's centre arrows start and end.</summary>
-    public static double NodeRadius(MachineKind kind) => UsesDots(kind) ? DotRadius + 4 : Radius;
+    public const double NodeRadius = DotRadius + 4;
 
     /// <summary>World-space box around every state, with room for loops and labels.</summary>
     public static (double X, double Y, double W, double H) Bounds(Automaton machine)
     {
         if (machine.States.Count == 0) return (0, 0, Width, Height);
-        var r = NodeRadius(machine.Kind);
+        var r = NodeRadius;
         var minX = machine.States.Min(s => s.X) - r - 70;
         var maxX = machine.States.Max(s => s.X) + r + 60;
         var minY = machine.States.Min(s => s.Y) - r - 90;
@@ -68,7 +65,7 @@ public static class DiagramGeometry
             }
 
             var hasReverse = groups.Any(g => g.Key.From == b.Name && g.Key.To == a.Name);
-            var r = NodeRadius(machine.Kind);
+            var r = NodeRadius;
             var blocked = machine.States.Any(c => c != a && c != b && DistanceToSegment(c, a, b) < r + 12);
             var bend = blocked ? 58 : hasReverse ? 30 : 0;
             yield return Arc(a, b, rules, labels, bend, r);
@@ -88,10 +85,9 @@ public static class DiagramGeometry
     {
         var angle = FreeDirection(machine, s);
         var (ux, uy) = (Math.Cos(angle), Math.Sin(angle));
-        var dots = UsesDots(machine.Kind);
-        var r = NodeRadius(machine.Kind);
-        var reach = dots ? 48 : 70;
-        var labelDistance = dots ? 46 : 62;
+        var r = NodeRadius;
+        const double reach = 48;
+        const double labelDistance = 46;
 
         (double X, double Y) At(double offset, double distance) =>
             (s.X + Math.Cos(angle + offset) * distance, s.Y + Math.Sin(angle + offset) * distance);
@@ -133,7 +129,7 @@ public static class DiagramGeometry
             .Select(n => Math.Atan2(n.Y - s.Y, n.X - s.X))
             .ToList();
         if (s.IsInitial) neighbourAngles.Add(Math.PI);
-        if (UsesDots(machine.Kind)) neighbourAngles.Add(Math.PI / 2);
+        neighbourAngles.Add(Math.PI / 2); // the state name sits underneath the dot
 
         double[] candidates = [-Math.PI / 2, Math.PI / 2, 0, Math.PI];
         if (neighbourAngles.Count == 0) return candidates[0];
