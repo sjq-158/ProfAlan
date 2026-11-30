@@ -18,74 +18,78 @@
 else
 {
     <div class="sticky top-16 z-20 border-b border-line bg-surface/90 backdrop-blur">
-        <div class="mx-auto flex h-12 max-w-4xl items-center gap-3 px-4 sm:px-6">
+        <div class="mx-auto flex h-12 max-w-7xl items-center gap-3 px-4 sm:px-6">
             <a href="tutorials" class="grid size-8 place-items-center rounded-full transition hover:bg-soft" aria-label="All tutorials"><Icon Name="arrow-left" /></a>
             <span class="truncate text-sm font-semibold">@tutorial.Title</span>
             <span class="ml-auto font-mono text-xs text-muted">Topic @tutorial.Number of @TutorialLibrary.All.Count</span>
         </div>
     </div>
 
-    <article @key="tutorial.Slug" class="mx-auto max-w-4xl px-4 pb-28 pt-8 sm:px-6">
-        <header class="fade-up text-center">
-            <p class="eyebrow">Topic @tutorial.Number</p>
-            <h1 class="mt-2 font-display text-4xl sm:text-5xl">@tutorial.Title</h1>
-        </header>
-        <p class="fade-up mt-6 text-lg leading-relaxed" style="animation-delay:.08s">@tutorial.Intro</p>
+    <div class="mx-auto grid max-w-7xl gap-10 px-4 pb-28 pt-8 sm:px-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
+        <article @key="tutorial.Slug" class="min-w-0">
+            <header class="fade-up text-center">
+                <p class="eyebrow">Topic @tutorial.Number</p>
+                <h1 class="mt-2 font-display text-4xl sm:text-5xl">@tutorial.Title</h1>
+            </header>
+            <p class="fade-up mt-6 text-lg leading-relaxed" style="animation-delay:.08s">@tutorial.Intro</p>
 
-        <h2 class="lesson-heading">Illustration</h2>
-        <TutorialIllustration Slug="@tutorial.Slug" />
+            <h2 class="lesson-heading">Illustration</h2>
+            <TutorialIllustration Slug="@tutorial.Slug" />
 
-        @foreach (var lesson in tutorial.Lessons)
-        {
-            <section data-reveal>
-                <h2 class="lesson-heading">@lesson.Heading</h2>
-                @foreach (var paragraph in lesson.Paragraphs)
+            @foreach (var lesson in tutorial.Lessons)
+            {
+                <section data-reveal>
+                    <h2 class="lesson-heading">@lesson.Heading</h2>
+                    @foreach (var paragraph in lesson.Paragraphs)
+                    {
+                        <p class="mt-3 leading-relaxed">@paragraph</p>
+                    }
+                    @if (lesson.Example is { } example)
+                    {
+                        <figure class="mt-5 overflow-hidden rounded-2xl border border-line bg-card">
+                            <figcaption class="border-b border-line px-5 py-2.5 text-xs font-semibold uppercase tracking-[0.12em] text-muted">@example.Caption</figcaption>
+                            <ol class="py-3 font-mono text-[14px]">
+                                @for (var i = 0; i < example.Lines.Count; i++)
+                                {
+                                    <li class="flex gap-4 px-5 py-0.5">
+                                        <span class="w-5 shrink-0 select-none text-right text-highlight/80">@(i + 1)</span>
+                                        <span class="whitespace-pre-wrap">@example.Lines[i]</span>
+                                    </li>
+                                }
+                            </ol>
+                        </figure>
+                    }
+                </section>
+            }
+
+            <h2 class="lesson-heading">Check yourself</h2>
+            <TutorialCheck Questions="tutorial.Questions" OnPassed="MarkPassedAsync" />
+
+            <div class="mt-10 flex flex-wrap items-center justify-between gap-3 border-t border-line pt-6">
+                @if (Previous is { } previous)
                 {
-                    <p class="mt-3 leading-relaxed">@paragraph</p>
+                    <a href="@($"tutorials/{previous.Slug}")" class="btn"><Icon Name="arrow-left" /> @previous.Title</a>
                 }
-                @if (lesson.Example is { } example)
+                else
                 {
-                    <figure class="mt-5 overflow-hidden rounded-2xl border border-line bg-card">
-                        <figcaption class="border-b border-line px-5 py-2.5 text-xs font-semibold uppercase tracking-[0.12em] text-muted">@example.Caption</figcaption>
-                        <ol class="py-3 font-mono text-[14px]">
-                            @for (var i = 0; i < example.Lines.Count; i++)
-                            {
-                                <li class="flex gap-4 px-5 py-0.5">
-                                    <span class="w-5 shrink-0 select-none text-right text-highlight/80">@(i + 1)</span>
-                                    <span class="whitespace-pre-wrap">@example.Lines[i]</span>
-                                </li>
-                            }
-                        </ol>
-                    </figure>
+                    <a href="tutorials" class="btn"><Icon Name="arrow-left" /> All tutorials</a>
                 }
-            </section>
-        }
+                <a href="@($"playground?kind={tutorial.PlaygroundKind}")" class="btn"><Icon Name="flask" /> Try it in the playground</a>
+                @if (Next is { } next)
+                {
+                    <a href="@($"tutorials/{next.Slug}")" class="btn btn-primary">@next.Title <Icon Name="arrow-right" /></a>
+                }
+                else
+                {
+                    <a href="quizzes" class="btn btn-primary">Go to quizzes <Icon Name="arrow-right" /></a>
+                }
+            </div>
+        </article>
 
-        <h2 class="lesson-heading">Check yourself</h2>
-        <TutorialCheck Questions="tutorial.Questions" OnPassed="MarkPassedAsync" />
-
-        <div class="mt-10 flex flex-wrap items-center justify-between gap-3 border-t border-line pt-6">
-            @if (Previous is { } previous)
-            {
-                <a href="@($"tutorials/{previous.Slug}")" class="btn"><Icon Name="arrow-left" /> @previous.Title</a>
-            }
-            else
-            {
-                <a href="tutorials" class="btn"><Icon Name="arrow-left" /> All tutorials</a>
-            }
-            <a href="@($"playground?kind={tutorial.PlaygroundKind}")" class="btn"><Icon Name="flask" /> Try it in the playground</a>
-            @if (Next is { } next)
-            {
-                <a href="@($"tutorials/{next.Slug}")" class="btn btn-primary">@next.Title <Icon Name="arrow-right" /></a>
-            }
-            else
-            {
-                <a href="quizzes" class="btn btn-primary">Go to quizzes <Icon Name="arrow-right" /></a>
-            }
-        </div>
-    </article>
-
-    <TutorChat @key="@($"chat-{tutorial.Slug}")" Topic="@tutorial.Title" Suggestions="Suggestions" />
+        <aside class="min-w-0">
+            <TutorChat @key="@($"chat-{tutorial.Slug}")" Topic="@tutorial.Title" Suggestions="Suggestions" />
+        </aside>
+    </div>
 }
 
 @code {

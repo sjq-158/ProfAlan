@@ -1,31 +1,57 @@
-@* The "Ask ProfAlan" chatbot docked on every tutorial page. *@
+@* "Ask ProfAlan", the helper chatbot on tutorial pages. Docked beside the lesson on wide screens, a floating button on small ones. *@
 @using ProfAlan.Features.Tutorials.Services
 @implements IDisposable
 @inject GeminiClient Gemini
 @inject IJSRuntime JS
 
+<section class="hidden h-[calc(100vh-9rem)] min-h-[28rem] flex-col overflow-hidden rounded-2xl border border-line bg-card shadow-sm lg:sticky lg:top-32 lg:flex" aria-label="Ask ProfAlan">
+    @Panel(() => { })
+</section>
+
 @if (open)
 {
-    <section class="chat-panel pop-in fixed bottom-24 right-4 z-40 flex w-[min(24rem,calc(100vw-2rem))] flex-col overflow-hidden rounded-2xl border border-line bg-card shadow-2xl sm:right-6"
+    <section class="pop-in fixed inset-x-4 bottom-24 z-40 flex h-[min(34rem,calc(100vh-8rem))] flex-col overflow-hidden rounded-2xl border border-line bg-card shadow-2xl sm:left-auto sm:right-6 sm:w-96 lg:hidden"
              role="dialog" aria-label="Ask ProfAlan">
+        @Panel(() => open = false)
+    </section>
+}
+
+<button type="button" class="fixed bottom-6 right-4 z-40 flex items-center gap-2 rounded-full bg-ink py-3 pl-4 pr-5 text-sm font-semibold text-surface shadow-xl transition hover:-translate-y-0.5 sm:right-6 lg:hidden"
+        aria-expanded="@open" @onclick="() => open = !open">
+    <Icon Name="@(open ? "x" : "chat")" Class="size-5 text-highlight" /> @(open ? "Close" : "Ask ProfAlan")
+</button>
+
+@code {
+    [Parameter, EditorRequired] public string Topic { get; set; } = "";
+    [Parameter] public IReadOnlyList<string> Suggestions { get; set; } = [];
+
+    private readonly List<ChatTurn> turns = [];
+    private readonly CancellationTokenSource cancel = new();
+    private bool open;
+    private bool busy;
+    private string draft = "";
+    private string? error;
+
+    private RenderFragment Panel(Action close) => __builder =>
+    {
         <header class="flex items-center gap-3 bg-ink px-4 py-3 text-surface">
-            <span class="grid size-8 place-items-center rounded-full bg-surface text-ink"><BrandMark Class="size-5" /></span>
+            <span class="grid size-9 shrink-0 place-items-center rounded-full bg-surface text-ink"><BrandMark Class="size-5" /></span>
             <div class="min-w-0 flex-1">
                 <p class="font-display text-lg leading-none">Ask ProfAlan</p>
-                <p class="mt-1 truncate text-xs opacity-70">About @Topic</p>
+                <p class="mt-1 truncate text-xs opacity-70">Your helper for @Topic</p>
             </div>
-            <button type="button" class="grid size-8 place-items-center rounded-full hover:bg-surface/15" aria-label="Close chat" @onclick="() => open = false"><Icon Name="x" /></button>
+            <button type="button" class="grid size-8 place-items-center rounded-full hover:bg-surface/15 lg:hidden" aria-label="Close chat" @onclick="close"><Icon Name="x" /></button>
         </header>
 
-        <div @ref="log" class="h-80 space-y-3 overflow-y-auto px-4 py-4">
+        <div data-chat-log class="min-h-0 flex-1 space-y-3 overflow-y-auto px-4 py-4">
             @if (turns.Count == 0)
             {
-                <p class="text-sm text-muted">Ask anything about this topic. For example:</p>
+                <p class="text-sm text-muted">Stuck on something? Ask in your own words. For example:</p>
                 <div class="flex flex-col items-start gap-2">
                     @foreach (var suggestion in Suggestions)
                     {
                         <button type="button" class="rounded-full border border-line px-3 py-1.5 text-left text-xs transition hover:border-highlight hover:text-highlight"
-                                @onclick="() => SendAsync(suggestion)">@suggestion</button>
+                                disabled="@(!Gemini.Ready)" @onclick="() => SendAsync(suggestion)">@suggestion</button>
                     }
                 </div>
             }
@@ -48,30 +74,12 @@
         </div>
 
         <form class="flex gap-2 border-t border-line p-3" @onsubmit="() => SendAsync(draft)" @onsubmit:preventDefault="true">
-            <label class="sr-only" for="chat-input">Your question</label>
-            <input id="chat-input" class="field flex-1" placeholder="@(Gemini.Ready ? "Type a question" : "Add a key below to chat")" @bind="draft" @bind:event="oninput" autocomplete="off" disabled="@(!Gemini.Ready)" />
+            <input class="field flex-1" placeholder="@(Gemini.Ready ? "Ask a question" : "Add a key below to chat")" @bind="draft" @bind:event="oninput"
+                   autocomplete="off" disabled="@(!Gemini.Ready)" aria-label="Your question" />
             <button type="submit" class="btn btn-primary px-3" disabled="@(busy || !Gemini.Ready || string.IsNullOrWhiteSpace(draft))" aria-label="Send"><Icon Name="send" /></button>
         </form>
         <div class="border-t border-line bg-soft/60 px-4 py-3"><AiKeySettings /></div>
-    </section>
-}
-
-<button type="button" class="chat-launcher fixed bottom-6 right-4 z-40 flex items-center gap-2 rounded-full bg-ink py-3 pl-4 pr-5 text-sm font-semibold text-surface shadow-xl transition hover:-translate-y-0.5 sm:right-6"
-        aria-expanded="@open" @onclick="() => open = !open">
-    <Icon Name="@(open ? "x" : "chat")" Class="size-5 text-highlight" /> @(open ? "Close" : "Ask ProfAlan")
-</button>
-
-@code {
-    [Parameter, EditorRequired] public string Topic { get; set; } = "";
-    [Parameter] public IReadOnlyList<string> Suggestions { get; set; } = [];
-
-    private readonly List<ChatTurn> turns = [];
-    private readonly CancellationTokenSource cancel = new();
-    private ElementReference log;
-    private bool open;
-    private bool busy;
-    private string draft = "";
-    private string? error;
+    };
 
     protected override async Task OnInitializedAsync()
     {
@@ -111,7 +119,7 @@
         StateHasChanged();
         try
         {
-            await JS.InvokeVoidAsync("profAlan.scrollToOffset", log, 1_000_000);
+            await JS.InvokeVoidAsync("profAlan.scrollChatLogs");
         }
         catch (JSException)
         {

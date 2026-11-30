@@ -53,6 +53,10 @@ window.profAlan = {
         if (element) element.scrollTo({ top: Math.max(0, top), behavior: "smooth" });
     },
 
+    scrollChatLogs: function () {
+        document.querySelectorAll("[data-chat-log]").forEach(function (log) { log.scrollTo({ top: log.scrollHeight, behavior: "smooth" }); });
+    },
+
     focus: function (element) {
         if (element) element.focus();
     },
