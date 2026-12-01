@@ -18,6 +18,12 @@ public sealed class Automaton
     public List<char> StackAlphabet { get; set; } = [];
 
     public List<StateNode> States { get; set; } = [];
+
+    /// <summary>
+    /// True when a Turing machine is drawn as a machine schema: nodes are basic machines such as
+    /// R, L# or E, and arrows are labelled with the scanned symbol. False for the δ-table form.
+    /// </summary>
+    public bool IsMachineSchema { get; set; }
     public List<TransitionRule> Transitions { get; set; } = [];
 
     public StateNode? InitialState => States.FirstOrDefault(s => s.IsInitial);
@@ -39,11 +45,11 @@ public sealed class Automaton
 
     public StateNode AddState(double x, double y)
     {
-        const string prefix = "q";
+        var prefix = IsMachineSchema ? "m" : "q";
         var n = 0;
         while (States.Any(s => s.Name == $"{prefix}{n}")) n++;
 
-        var state = new StateNode { Name = $"{prefix}{n}", X = x, Y = y, IsInitial = States.Count == 0 };
+        var state = new StateNode { Name = $"{prefix}{n}", X = x, Y = y, IsInitial = States.Count == 0, Machine = IsMachineSchema ? "R" : "" };
         States.Add(state);
         return state;
     }
@@ -162,6 +168,7 @@ public sealed class Automaton
     {
         Kind = kind,
         Name = $"Untitled {kind.ShortName()}",
-        StackAlphabet = kind == MachineKind.Pda ? ['a', 'b'] : []
+        StackAlphabet = kind == MachineKind.Pda ? ['a', 'b'] : [],
+        IsMachineSchema = kind == MachineKind.Turing
     };
 }

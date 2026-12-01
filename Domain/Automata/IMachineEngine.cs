@@ -13,6 +13,7 @@ public static class MachineEngines
         MachineKind.Dfa => new DfaEngine(machine),
         MachineKind.Nfa => new NfaEngine(machine),
         MachineKind.Pda => new PdaEngine(machine),
+        MachineKind.Turing when machine.IsMachineSchema => new MachineSchemaEngine(machine),
         MachineKind.Turing => new TuringEngine(machine),
         _ => throw new NotSupportedException(machine.Kind.ToString())
     };

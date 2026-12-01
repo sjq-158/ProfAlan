@@ -1,0 +1,106 @@
+namespace ProfAlan.Tests;
+
+public class MachineSchemaTests
+{
+    private static IEnumerable<string> AllStrings(int maxLength)
+    {
+        var layer = new List<string> { "" };
+        for (var n = 0; n <= maxLength; n++)
+        {
+            foreach (var w in layer) yield return w;
+            layer = layer.SelectMany(w => new[] { w + "a", w + "b" }).ToList();
+        }
+    }
+
+    public static TheoryData<PatternRelation, string, bool> Languages()
+    {
+        var data = new TheoryData<PatternRelation, string, bool>();
+        foreach (var relation in Enum.GetValues<PatternRelation>())
+        {
+            foreach (var pattern in new[] { "a", "aaa", "aba", "abb", "bab" })
+            {
+                data.Add(relation, pattern, false);
+                data.Add(relation, pattern, true);
+            }
+        }
+        return data;
+    }
+
+    [Theory]
+    [MemberData(nameof(Languages))]
+    public void Dfa_and_turing_machine_agree_with_the_definition(PatternRelation relation, string pattern, bool negated)
+    {
+        var language = new PatternLanguage(relation, pattern, negated);
+        var dfa = PatternMachines.Dfa(language);
+        var tm = PatternMachines.TuringMachine(language);
+
+        Assert.DoesNotContain(new DfaEngine(dfa).Validate(), i => i.Severity == IssueSeverity.Error);
+        Assert.DoesNotContain(MachineEngines.For(tm).Validate(), i => i.Severity == IssueSeverity.Error);
+
+        foreach (var w in AllStrings(7))
+        {
+            var expected = language.Contains(w);
+            Assert.True(expected == new DfaEngine(dfa).Run(w).Accepted, $"DFA for '{language.Describe()}' on '{w}'");
+            var verdict = MachineEngines.For(tm).Run(w).Verdict;
+            Assert.True((expected ? Verdict.Accepted : Verdict.Rejected) == verdict, $"TM for '{language.Describe()}' on '{w}' gave {verdict}");
+        }
+    }
+
+    [Fact]
+    public void Starts_on_the_blank_after_the_input_and_leaves_y()
+    {
+        var tm = PatternMachines.TuringMachine(new PatternLanguage(PatternRelation.StartsWith, "aaa", false));
+        var result = MachineEngines.For(tm).Run("aaab");
+        Assert.Equal("#aaab#", result.Path[0].Tape);
+        Assert.Equal(5, result.Path[0].Head);
+        Assert.Equal("Y", result.Path[^1].Tape.Trim('#'));
+    }
+
+    [Theory]
+    [InlineData("SL", "ab", "ab#")]
+    [InlineData("SR", "ab", "##ab#")]
+    [InlineData("C", "ab", "#ab#ab#")]
+    [InlineData("E", "ab", "####")]
+    public void Library_machines_transform_the_tape(string machine, string input, string expectedTape)
+    {
+        var m = new Automaton
+        {
+            Kind = MachineKind.Turing,
+            IsMachineSchema = true,
+            Alphabet = ['a', 'b'],
+            States = [new StateNode { Name = "m0", Machine = machine, IsInitial = true }]
+        };
+        var last = MachineEngines.For(m).Run(input).Path[^1];
+        Assert.Equal(expectedTape, last.Tape.TrimEnd('#').PadRight(expectedTape.Length, '#'));
+    }
+
+    [Fact]
+    public void Flags_two_arrows_for_the_same_symbol()
+    {
+        var m = new Automaton
+        {
+            Kind = MachineKind.Turing,
+            IsMachineSchema = true,
+            Alphabet = ['a', 'b'],
+            States =
+            [
+                new StateNode { Name = "m0", Machine = "R", IsInitial = true },
+                new StateNode { Name = "m1", Machine = "Y" },
+                new StateNode { Name = "m2", Machine = "N" }
+            ],
+            Transitions =
+            [
+                new TransitionRule { From = "m0", To = "m1", Read = "a" },
+                new TransitionRule { From = "m0", To = "m2", Read = "a,b" }
+            ]
+        };
+        Assert.Contains(MachineEngines.For(m).Validate(), i => i.Severity == IssueSeverity.Error);
+    }
+
+    [Theory]
+    [InlineData("R#EYR", "R# E Y R")]
+    [InlineData("L# R", "L# R")]
+    [InlineData("E Ⓝ R", "E N R")]
+    public void Normalizes_machine_text(string text, string expected) =>
+        Assert.Equal(expected, MachineSchema.Normalize(text));
+}

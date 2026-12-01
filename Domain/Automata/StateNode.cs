@@ -12,4 +12,10 @@ public sealed class StateNode
 
     /// <summary>Membership in H. Only meaningful for Turing machines.</summary>
     public bool IsHalting { get; set; }
+
+    /// <summary>
+    /// For a Turing machine drawn as a machine schema: the basic machines this node runs, in
+    /// order, such as "R", "L#" or "R# E Y R". Empty for ordinary states.
+    /// </summary>
+    public string Machine { get; set; } = "";
 }
