@@ -25,9 +25,10 @@ Formal conventions in the engines:
 - **DFA** `M = (K, Σ, δ, s, F)` with δ total. A partial δ is reported as an error, and the checker can add a trap state.
 - **NFA** `Δ ⊆ K × Σ* × K`, so an arrow may read a whole string or e.
 - **PDA** `M = (K, Σ, Γ, Δ, s, F)`. Accepts iff `(s, w, e) ⊢* (p, e, e)` with `p ∈ F`, which means final state *and* empty stack.
-- **TM** `M = (K, Σ, δ, s, H)`. The tape starts as `▷⊔w` with the head on the blank, and δ must move → on ▷. When one halting state is marked accepting (y) the machine decides; otherwise halting means acceptance.
-- **Diagrams** use compact notation: DFA/NFA states are small dots with the name underneath and a ring for final states, and a start arrow comes in from the left. PDA and TM states are labelled circles. The canvas is infinite: scroll to zoom at the cursor, drag empty space to pan, and use the zoom bar to fit the diagram. Shapes can be dragged in from the palette, and a selected state's `+` handle can be dragged to another state to add a transition.
-- **TM arrow labels** follow this notation: `σ/b` writes b and `σ/→`, `σ/←` move. Every rule on an arrow is stacked as its own line.
+- **TM** machines are drawn as **combined machines**, the notation used in class. Each node runs basic machines in order: `R` and `L` move one cell, `R#` and `L#` move until the head is on `#`, `E` erases the tape, `SL`/`SR` shift, `C` copies, and a symbol such as `a`, `Y` or `N` is written. The start node is marked `>`, and a node can be a sequence such as `R# E Y R`. After a node runs, the scanned symbol picks the arrow labelled with it (an unlabelled arrow means any symbol); the machine halts when no arrow matches. The tape starts as `#w#` with the head on the last `#`, and a decider leaves `Y` or `N`. Machines saved in the older δ-table form (`M = (K, Σ, δ, s, H)` with `▷⊔w`) still open and run.
+- **Diagrams** use compact notation: DFA/NFA/PDA states are small dots with the name underneath and a ring for final states, and the start state is marked `>`. The canvas is infinite: scroll to zoom at the cursor, drag empty space to pan, and use the zoom bar to fit the diagram. Shapes or basic machines can be dragged in from the palette, and a selected node's `+` handle can be dragged to another node to add an arrow.
+- **Guided tour:** the Playground opens a step-by-step walkthrough on the first visit (and from **How it works**) that spotlights each part of the screen, with Previous and Next buttons. Some steps are interactive and tick off when you add a machine, draw an arrow or run a string.
+- **Pattern examples:** the Tutorials page builds "starts with", "ends with" and "contains" languages and their negations for any pattern, as a DFA and as a Turing machine, and lets you test strings and step through the TM.
 - **Regex** accepts `∪`, `+` or `|` for union, `e` for the empty string and `∅` for the empty language.
 - **CFG** variables are A–Z and the first left-hand side is the start symbol. Membership is decided with an Earley parser.
 
@@ -104,7 +105,7 @@ The code is organised as vertical slices by feature. The formal machinery sits i
 
 ```
 Domain/                     Pure C#: no Blazor, no I/O
-  Automata/                 Automaton model, DfaEngine, NfaEngine, PdaEngine, TuringEngine, Tape
+  Automata/                 Automaton model, DfaEngine, NfaEngine, PdaEngine, TuringEngine, MachineSchemaEngine, PatternMachines
   Regular/                  RegexParser, EpsilonNfa (Thompson), LanguageComparer
   Grammars/                 ContextFreeGrammar, EarleyRecognizer, DerivationTracer, GrammarToPda
 Features/
