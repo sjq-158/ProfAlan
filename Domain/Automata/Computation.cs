@@ -45,7 +45,7 @@ public enum IssueSeverity
 public enum IssueFix
 {
     None,
-    AddTrapState
+    AddDeadState
 }
 
 public sealed record DefinitionIssue(IssueSeverity Severity, string Message, IssueFix Fix = IssueFix.None)

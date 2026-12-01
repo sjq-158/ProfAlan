@@ -17,7 +17,7 @@ internal static class Machines
         return m;
     }
 
-    /// <summary>Strings over {a,b} that start with a and end with bb: a(a ∪ b)*bb.</summary>
+    /// <summary>Strings over {a,b} that start with a and end with bb: a(a + b)*bb.</summary>
     public static Automaton StartsWithAEndsWithBb() => Build(MachineKind.Dfa, "ab", "q0", ["q3"],
         ("q0", "a", "q1"), ("q0", "b", "dead"),
         ("q1", "a", "q1"), ("q1", "b", "q2"),

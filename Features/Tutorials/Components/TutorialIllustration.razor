@@ -28,7 +28,7 @@
     private string Caption => Slug switch
     {
         "languages" => "Σ* lists every string over Σ. A language picks some of them: here, the strings that end in bb.",
-        "regex" => "Each part of a(a ∪ b)*bb matches its own piece of the string aabbb.",
+        "regex" => "Each part of a(a + b)*bb matches its own piece of the string aabbb.",
         "nfa" => "On abbab the machine can guess in several ways. One guess reaches q1 with all input read, so abbab is accepted.",
         "cfg" => "Each step rewrites the leftmost S, and the parse tree grows with it until only terminals remain.",
         "pda" => "Every a pushes an a; every b pops one. The input is read, the stack is empty and f is final, so aabb is accepted.",
@@ -60,7 +60,7 @@
 
             case "regex":
                 <div class="flex flex-wrap items-end justify-center gap-x-6 gap-y-4 font-mono">
-                    @foreach (var (part, piece, delay) in new[] { ("a", "a", .3), ("(a ∪ b)*", "ab", 1.1), ("bb", "bb", 1.9) })
+                    @foreach (var (part, piece, delay) in new[] { ("a", "a", .3), ("(a + b)*", "ab", 1.1), ("bb", "bb", 1.9) })
                     {
                         <div class="flex flex-col items-center gap-2">
                             <span class="reel-in text-xl" style="@D(delay - .2)">@part</span>
@@ -74,7 +74,7 @@
                         </div>
                     }
                 </div>
-                <p class="reel-in mt-6 text-center font-mono text-sm" style="@D(2.6)">a · ab · bb = aabb ∈ L(a(a ∪ b)*bb)</p>
+                <p class="reel-in mt-6 text-center font-mono text-sm" style="@D(2.6)">a · ab · bb = aabb ∈ L(a(a + b)*bb)</p>
                 break;
 
             case "nfa":

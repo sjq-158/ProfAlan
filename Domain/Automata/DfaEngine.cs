@@ -37,8 +37,8 @@ public sealed class DfaEngine(Automaton machine) : IMachineEngine
                 : $"{g.State} has no arrows for {JoinWithAnd(g.Symbols)}");
             var rest = gaps.Count > 4 ? $"; {gaps.Count - 4} more states are also incomplete" : "";
             issues.Add(DefinitionIssue.Error(
-                $"Missing transitions: {string.Join("; ", listed)}{rest}. Every state needs one arrow for each symbol of {sigma}, so add them or send them to a trap state.",
-                IssueFix.AddTrapState));
+                $"Missing transitions: {string.Join("; ", listed)}{rest}. Every state needs one arrow for each symbol of {sigma}, so add them or send them to a dead state.",
+                IssueFix.AddDeadState));
         }
 
         if (!machine.States.Any(s => s.IsFinal))

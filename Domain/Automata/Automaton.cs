@@ -84,10 +84,10 @@ public sealed class Automaton
     }
 
     /// <summary>
-    /// Completes δ by sending every missing (q, σ) to a fresh trap state, which is the
+    /// Completes δ by sending every missing (q, σ) to a fresh dead state, which is the
     /// standard way to turn a partial diagram into a DFA in the strict sense.
     /// </summary>
-    public StateNode? AddTrapState()
+    public StateNode? AddDeadState()
     {
         var missing = States
             .SelectMany(q => Alphabet.Select(a => (q, a)))
@@ -97,18 +97,18 @@ public sealed class Automaton
 
         var maxX = States.Count == 0 ? 120 : States.Max(s => s.X);
         var maxY = States.Count == 0 ? 120 : States.Max(s => s.Y);
-        var trap = AddState(Math.Min(maxX, 760), Math.Min(maxY + 140, 470));
-        RenameState(trap, UniqueName("trap"));
+        var dead = AddState(Math.Min(maxX, 760), Math.Min(maxY + 140, 470));
+        RenameState(dead, UniqueName("dead"));
 
         foreach (var (q, a) in missing)
         {
-            Transitions.Add(new TransitionRule { From = q.Name, To = trap.Name, Read = a.ToString() });
+            Transitions.Add(new TransitionRule { From = q.Name, To = dead.Name, Read = a.ToString() });
         }
         foreach (var a in Alphabet)
         {
-            Transitions.Add(new TransitionRule { From = trap.Name, To = trap.Name, Read = a.ToString() });
+            Transitions.Add(new TransitionRule { From = dead.Name, To = dead.Name, Read = a.ToString() });
         }
-        return trap;
+        return dead;
     }
 
     private string UniqueName(string stem)

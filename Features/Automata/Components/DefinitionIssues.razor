@@ -25,10 +25,10 @@
                         <Icon Name="@(issue.Severity == IssueSeverity.Error ? "x" : "alert")" />
                     </span>
                     <span class="flex-1">@issue.Message</span>
-                    @if (issue.Fix == IssueFix.AddTrapState && !ReadOnly)
+                    @if (issue.Fix == IssueFix.AddDeadState && !ReadOnly)
                     {
-                        <button type="button" class="btn shrink-0 px-2.5 py-1 text-xs" @onclick="AddTrapAsync">
-                            <Icon Name="wand" Class="size-3.5" /> Add trap state
+                        <button type="button" class="btn shrink-0 px-2.5 py-1 text-xs" @onclick="AddDeadAsync">
+                            <Icon Name="wand" Class="size-3.5" /> Add dead state
                         </button>
                     }
                 </li>
@@ -51,9 +51,9 @@
         errors = Issues.Count(i => i.Severity == IssueSeverity.Error);
     }
 
-    private async Task AddTrapAsync()
+    private async Task AddDeadAsync()
     {
-        Machine.AddTrapState();
+        Machine.AddDeadState();
         await OnChanged.InvokeAsync();
     }
 }

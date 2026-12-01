@@ -16,13 +16,13 @@ public class DfaEngineTests
     }
 
     [Fact]
-    public void Flags_partial_transition_function_and_trap_state_fixes_it()
+    public void Flags_partial_transition_function_and_dead_state_fixes_it()
     {
         var m = Machines.Build(MachineKind.Dfa, "ab", "q0", ["q1"], ("q0", "a", "q1"));
         var issues = new DfaEngine(m).Validate();
-        Assert.Contains(issues, i => i.Fix == IssueFix.AddTrapState);
+        Assert.Contains(issues, i => i.Fix == IssueFix.AddDeadState);
 
-        m.AddTrapState();
+        m.AddDeadState();
         Assert.DoesNotContain(new DfaEngine(m).Validate(), i => i.Severity == IssueSeverity.Error);
     }
 
@@ -30,7 +30,7 @@ public class DfaEngineTests
     public void Missing_transitions_are_named_per_state()
     {
         var m = Machines.Build(MachineKind.Dfa, "ab", "q0", ["q1"], ("q0", "a", "q1"));
-        var issue = Assert.Single(new DfaEngine(m).Validate(), i => i.Fix == IssueFix.AddTrapState);
+        var issue = Assert.Single(new DfaEngine(m).Validate(), i => i.Fix == IssueFix.AddDeadState);
         Assert.Contains("q0 has no arrow for b", issue.Message);
         Assert.Contains("q1 has no arrows for a and b", issue.Message);
     }

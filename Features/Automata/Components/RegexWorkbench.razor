@@ -18,10 +18,10 @@
                 <div>
                     <label class="label" for="regex-text">R</label>
                     <input id="regex-text" class="field field-mono text-base" value="@Expression" @oninput="e => SetExpressionAsync(e.Value?.ToString())"
-                           placeholder="a(a ∪ b)*bb" spellcheck="false" autocomplete="off" />
+                           placeholder="a(a + b)*bb" spellcheck="false" autocomplete="off" />
                 </div>
                 <div class="flex flex-wrap items-center gap-1.5">
-                    @foreach (var token in new[] { "∪", "*", "(", ")", "e", "∅" })
+                    @foreach (var token in new[] { "+", "*", "(", ")", "e", "∅" })
                     {
                         <button type="button" class="chip hover:bg-soft" @onclick="() => SetExpressionAsync(Expression + token)">@token</button>
                     }
@@ -103,7 +103,7 @@
             else
             {
                 <label class="label" for="regex-other">R₂</label>
-                <input id="regex-other" class="field field-mono" @bind="other" placeholder="(a ∪ b)*bb" spellcheck="false" />
+                <input id="regex-other" class="field field-mono" @bind="other" placeholder="(a + b)*bb" spellcheck="false" />
             }
 
             <button type="button" class="btn btn-primary w-full" disabled="@(parsed is null)" @onclick="Compare"><Icon Name="equal" /> Compare languages</button>
@@ -133,7 +133,7 @@
 </div>
 
 @code {
-    [Parameter] public string Expression { get; set; } = "a(a ∪ b)*bb";
+    [Parameter] public string Expression { get; set; } = "a(a + b)*bb";
     [Parameter] public EventCallback<string> ExpressionChanged { get; set; }
     [Parameter] public IReadOnlyList<Automaton> FiniteMachines { get; set; } = [];
     [Parameter] public EventCallback<Automaton> OnOpenMachine { get; set; }

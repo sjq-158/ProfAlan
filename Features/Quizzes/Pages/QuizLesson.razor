@@ -152,7 +152,7 @@
                                 @if (quiz.AnswerKind == AnswerKind.Regex)
                                 {
                                     <input class="field field-mono text-base" value="@textAnswer" @oninput="e => SetTextAnswerAsync(e.Value?.ToString())" placeholder="(a ∪ b)*bb" spellcheck="false" aria-label="Regular expression" />
-                                    <p class="text-xs text-muted">Union: ∪, + or |. Star: *. Empty string: e. Empty set: ∅.</p>
+                                    <p class="text-xs text-muted">Union: + (∪ and | also work). Star: *. Empty string: e. Empty set: ∅.</p>
                                 }
                                 else
                                 {

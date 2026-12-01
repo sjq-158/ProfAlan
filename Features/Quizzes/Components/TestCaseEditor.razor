@@ -81,7 +81,7 @@
         <div>
             <p class="label">Label from a reference answer</p>
             <div class="flex gap-2">
-                <input class="field field-mono" @bind="reference" placeholder="a(a ∪ b)*bb  or  S → aSb | e" aria-label="Reference regex or grammar" />
+                <input class="field field-mono" @bind="reference" placeholder="a(a + b)*bb  or  S → aSb | e" aria-label="Reference regex or grammar" />
                 <button type="button" class="btn shrink-0" disabled="@string.IsNullOrWhiteSpace(reference)" @onclick="LabelAsync"><Icon Name="wand" /> Label</button>
             </div>
             @if (referenceError is not null)

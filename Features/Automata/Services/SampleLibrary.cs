@@ -52,7 +52,7 @@ public static class SampleLibrary
 
     private static Automaton StartsWithAEndsWithBb()
     {
-        var m = Make(MachineKind.Dfa, "Starts with a, ends with bb", "Regular expression a(a ∪ b)*bb.", "ab",
+        var m = Make(MachineKind.Dfa, "Starts with a, ends with bb", "Regular expression a(a + b)*bb.", "ab",
             [("q0", 120, 250), ("q1", 300, 250), ("q2", 480, 250), ("q3", 660, 250), ("q4", 120, 430)], "q0", ["q3"]);
         Rule(m, "q0", "a", "q1"); Rule(m, "q0", "b", "q4");
         Rule(m, "q1", "a", "q1"); Rule(m, "q1", "b", "q2");

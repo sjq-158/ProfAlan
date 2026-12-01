@@ -37,7 +37,7 @@
 
             @Row("checkers", "Know exactly what is wrong",
                 "Every machine is checked against the formal definition in Lewis & Papadimitriou. Instead of a vague error, you get the exact rule that is broken, and often a one-click fix.",
-                ["DFA: δ must be total and deterministic. Missing arrows can be sent to a generated trap state.",
+                ["DFA: δ must be total and deterministic. Missing arrows can be sent to a generated dead state.",
                  "PDA: acceptance requires a final state and an empty stack. TM: the head must move right on ▷.",
                  "Grammars show a leftmost derivation and parse tree; regular expressions can be compared for equivalence."],
                 CheckerSnap, flip: false)
@@ -83,8 +83,8 @@
         partialDfa.Transitions.RemoveAll(t => t.From == "q4" || (t.From == "q0" && t.Read == "b"));
 
         difference = LanguageComparer.FindDifference(
-            EpsilonNfa.FromRegex(RegexParser.Parse("a(a ∪ b)*bb")),
-            EpsilonNfa.FromRegex(RegexParser.Parse("(a ∪ b)*bb")), "ab");
+            EpsilonNfa.FromRegex(RegexParser.Parse("a(a + b)*bb")),
+            EpsilonNfa.FromRegex(RegexParser.Parse("(a + b)*bb")), "ab");
 
         derivation = DerivationTracer.FindLeftmost(ContextFreeGrammar.Parse("S → aSb | e"), "aabb");
     }
@@ -170,7 +170,7 @@
                 <div class="grid gap-5 sm:grid-cols-2">
                     <div class="rounded-xl border border-line bg-surface/50 p-5 text-sm">
                         <p class="eyebrow mb-2">Regex equivalence</p>
-                        <p class="font-mono text-xs">a(a ∪ b)*bb  vs  (a ∪ b)*bb</p>
+                        <p class="font-mono text-xs">a(a + b)*bb  vs  (a + b)*bb</p>
                         @if (difference is not null)
                         {
                             <p class="mt-2">Counterexample: <span class="font-mono font-semibold">w = @Symbols.Show(difference.Word)</span></p>
