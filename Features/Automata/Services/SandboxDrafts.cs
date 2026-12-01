@@ -33,6 +33,14 @@ public sealed class SandboxDrafts(BrowserStorage storage)
                 current.Machines[kind] = Automaton.Blank(kind);
             }
         }
+
+        // Turing machines are drawn as combined machines (L, R, L#, R#, ...); older drafts in the
+        // δ-arrow form are replaced so the playground always uses the class notation.
+        if (current.Machines.TryGetValue(MachineKind.Turing, out var tm) && !tm.IsMachineSchema)
+        {
+            current.Machines[MachineKind.Turing] = Automaton.Blank(MachineKind.Turing);
+            current.SavedIds.Remove(MachineKind.Turing);
+        }
         return current;
     }
 
