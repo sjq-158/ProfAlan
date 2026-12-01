@@ -51,7 +51,9 @@ public static class StepNarrator
             var scanned = before.Tape[before.Head];
             text = arrow.Read.Length == 0
                 ? $"Follow the unlabelled arrow to {Label(arrow.To)}."
-                : $"The head scans {scanned}, so follow the arrow labelled {string.Join(", ", MachineSchema.ArrowSymbols(arrow.Read))} to {Label(arrow.To)}.";
+                : !MachineSchema.ArrowSymbols(arrow.Read).Contains(scanned)
+                    ? $"The head scans {scanned}, so follow the arrow labelled σ to {Label(arrow.To)}, remembering σ = {scanned}."
+                    : $"The head scans {scanned}, so follow the arrow labelled {string.Join(", ", MachineSchema.ArrowSymbols(arrow.Read))} to {Label(arrow.To)}.";
         }
         else if (current.Tape.Trim(MachineSchema.Blank).Length == 0 && before.Tape.Trim(MachineSchema.Blank).Length > 0)
         {

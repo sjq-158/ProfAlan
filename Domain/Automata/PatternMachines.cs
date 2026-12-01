@@ -160,9 +160,11 @@ public static class PatternMachines
             {
                 // > L# then R per symbol; a mismatch falls back as far as the pattern allows, # rejects.
                 Node("start", "L#", 110, Row, initial: true);
-                for (var i = 0; i < k; i++) Node($"m{i}", "R", 110 + (i + 1) * Gap, Row);
-                Node("acc", $"R# E {yes} R", 110 + (k + 1) * Gap, Row);
-                Node("rej", reject, 110 + (k + 1) * Gap / 2, Row + 170);
+                // L# sits right beside the first R, so the pair reads "> L# R" as in the notes.
+                const double first = 110 + 85;
+                for (var i = 0; i < k; i++) Node($"m{i}", "R", first + i * Gap, Row);
+                Node("acc", $"R# E {yes} R", first + k * Gap, Row);
+                Node("rej", reject, first + (k - 1) * Gap / 2, Row + 170);
                 Arrow(m, "start", "", "m0");
                 for (var i = 0; i < k; i++)
                 {
@@ -227,7 +229,7 @@ public static class PatternMachines
     public static string Regex(PatternLanguage language)
     {
         Require(language);
-        var any = $"({string.Join(" ∪ ", language.Alphabet.ToCharArray())})*";
+        var any = $"({string.Join(" + ", language.Alphabet.ToCharArray())})*";
         if (!language.Negated)
         {
             return language.Relation switch

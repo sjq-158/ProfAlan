@@ -41,6 +41,15 @@ public sealed class MachineSchemaEngine(Automaton machine) : IMachineEngine
             }
         }
 
+        var anySigmaArrow = machine.Transitions.Any(t => MachineSchema.ArrowSymbols(t.Read).Contains(MachineSchema.Sigma));
+        foreach (var node in machine.States)
+        {
+            if (!anySigmaArrow && MachineSchema.TryParse(node.Machine, out var parts, out _) && parts.Any(p => p.Token == "σ"))
+            {
+                issues.Add(DefinitionIssue.Error($"{Label(node.Name)} writes σ, but no arrow is labelled σ, so there is no symbol to remember."));
+            }
+        }
+
         var writesAnswer = machine.States.Any(s => MachineSchema.TryParse(s.Machine, out var parts, out _) &&
                                                    parts.Any(p => p.Token is "Y" or "N"));
         if (!writesAnswer)
@@ -62,6 +71,7 @@ public sealed class MachineSchemaEngine(Automaton machine) : IMachineEngine
         var path = new List<Configuration> { Snapshot(start.Name, tape, null) };
         var node = start;
         string? arrivedBy = null;
+        char? remembered = null;
         var steps = 0;
 
         while (true)
@@ -75,7 +85,7 @@ public sealed class MachineSchemaEngine(Automaton machine) : IMachineEngine
             var overBudget = false;
             foreach (var part in parts)
             {
-                tape.Run(part.Token, () =>
+                tape.Run(part.Token, remembered, () =>
                 {
                     path.Add(Snapshot(current.Name, tape, arrivedBy));
                     arrivedBy = null;
@@ -91,7 +101,12 @@ public sealed class MachineSchemaEngine(Automaton machine) : IMachineEngine
             var scanned = tape.Scanned;
             var arrows = machine.Transitions.Where(t => t.From == node.Name).ToList();
             var next = arrows.FirstOrDefault(t => MachineSchema.ArrowSymbols(t.Read).Contains(scanned))
+                       ?? arrows.FirstOrDefault(t => MachineSchema.Matches(MachineSchema.ArrowSymbols(t.Read), scanned))
                        ?? arrows.FirstOrDefault(t => t.Read.Length == 0);
+            if (next is not null && MachineSchema.ArrowSymbols(next.Read).Contains(MachineSchema.Sigma) && !MachineSchema.ArrowSymbols(next.Read).Contains(scanned))
+            {
+                remembered = scanned;
+            }
 
             if (next is null || machine.FindState(next.To) is not { } target)
             {
@@ -144,7 +159,7 @@ public sealed class MachineSchemaEngine(Automaton machine) : IMachineEngine
         public string Contents => new(cells.ToArray());
 
         /// <summary>Runs one basic machine, calling <paramref name="step"/> after every move or write.</summary>
-        public void Run(string token, Action step, Func<bool> stop)
+        public void Run(string token, char? sigma, Action step, Func<bool> stop)
         {
             switch (token)
             {
@@ -181,6 +196,7 @@ public sealed class MachineSchemaEngine(Automaton machine) : IMachineEngine
                     var start = BlockStart();
                     if (start == Head)
                     {
+                        Left();
                         step();
                         break;
                     }
@@ -214,6 +230,10 @@ public sealed class MachineSchemaEngine(Automaton machine) : IMachineEngine
                     step();
                     break;
                 }
+                case "σ":
+                    if (sigma is { } remembered) cells[Head] = remembered;
+                    step();
+                    break;
                 default:
                     cells[Head] = token[0];
                     step();

@@ -17,17 +17,17 @@ public static class BasicMachineLibrary
 {
     public static readonly IReadOnlyList<BasicMachineReference> All =
     [
-        new("L#", "Left until blank", "Move left at least once, and keep moving left while the head scans a or b.",
+        new("L#", "Left until blank", "Move left, and keep moving left while the head scans a or b. It stops on the first # to the left.",
             "#ab[#]", "[#]ab#", LeftUntilBlank),
-        new("R#", "Right until blank", "Move right at least once, and keep moving right while the head scans a or b.",
+        new("R#", "Right until blank", "Move right, and keep moving right while the head scans a or b. It stops on the first # to the right.",
             "[#]ab#", "#ab[#]", RightUntilBlank),
-        new("E", "Erase", "Move left writing # over every symbol until the blank before w, then step right.",
+        new("E", "Erase", "Move left; on any symbol σ ≠ # write # and repeat. On # step right.",
             "#ab[#]", "#[#]##", Erase),
-        new("SL", "Shift left", "Move w one cell to the left: copy each symbol into the cell before it, then blank the last cell.",
+        new("SL", "Shift left", "Go to the # before w. For each symbol σ, step back, write σ there and come forward. At the end, blank the last cell.",
             "#ab[#]", "ab[#]#", ShiftLeft),
-        new("SR", "Shift right", "Move w one cell to the right, working from its last symbol back to its first.",
+        new("SR", "Shift right", "From the right end, for each symbol σ step forward, write σ and come back. At the # before w, blank the first cell and run R#.",
             "#ab[#]", "##ab[#]", ShiftRight),
-        new("C", "Copy", "Turn #w# into #w#w#: blank each symbol, carry it past two #'s, write it, then come back and restore it.",
+        new("C", "Copy", "For each symbol σ of w: blank it, go past two #'s with R²#, write σ, come back with L²# and restore σ. On # finish with R#.",
             "#ab[#]", "#ab#ab[#]", Copy)
     ];
 
@@ -46,22 +46,24 @@ public static class BasicMachineLibrary
 
     private static Automaton LeftUntilBlank()
     {
-        var m = Schema("L#", ("m0", "L", 200, 200));
+        var m = Schema("L#", ("m0", "L", 200, 160), ("m1", "#", 200, 300));
         Arrow(m, "m0", "a,b", "m0");
+        Arrow(m, "m0", "#", "m1");
         return m;
     }
 
     private static Automaton RightUntilBlank()
     {
-        var m = Schema("R#", ("m0", "R", 200, 200));
+        var m = Schema("R#", ("m0", "R", 200, 160), ("m1", "#", 200, 300));
         Arrow(m, "m0", "a,b", "m0");
+        Arrow(m, "m0", "#", "m1");
         return m;
     }
 
     private static Automaton Erase()
     {
-        var m = Schema("Erase", ("m0", "L", 150, 200), ("m1", "#", 380, 200), ("m2", "R", 150, 360));
-        Arrow(m, "m0", "a,b", "m1");
+        var m = Schema("Erase", ("m0", "L", 150, 180), ("m1", "#", 400, 180), ("m2", "R", 150, 320));
+        Arrow(m, "m0", "σ≠#", "m1");
         Arrow(m, "m1", "", "m0");
         Arrow(m, "m0", "#", "m2");
         return m;
@@ -69,47 +71,30 @@ public static class BasicMachineLibrary
 
     private static Automaton ShiftLeft()
     {
-        var m = Schema("Shift left", ("m0", "L#", 110, 220), ("m1", "R", 280, 220), ("m2", "L a R R", 470, 120), ("m3", "L b R R", 470, 320), ("m4", "L #", 680, 220));
+        var m = Schema("Shift left", ("m0", "L#", 110, 180), ("m1", "R", 190, 180), ("m2", "L σ R", 420, 180), ("m3", "L #", 190, 330));
         Arrow(m, "m0", "", "m1");
-        Arrow(m, "m1", "a", "m2");
-        Arrow(m, "m1", "b", "m3");
-        foreach (var node in new[] { "m2", "m3" })
-        {
-            Arrow(m, node, "a", "m2");
-            Arrow(m, node, "b", "m3");
-            Arrow(m, node, "#", "m4");
-        }
+        Arrow(m, "m1", "σ", "m2");
+        Arrow(m, "m2", "", "m1");
+        Arrow(m, "m1", "#", "m3");
         return m;
     }
 
     private static Automaton ShiftRight()
     {
-        var m = Schema("Shift right", ("m0", "L", 110, 220), ("m1", "R a L L", 320, 120), ("m2", "R b L L", 320, 320), ("m3", "R # R#", 560, 220));
-        Arrow(m, "m0", "a", "m1");
-        Arrow(m, "m0", "b", "m2");
-        Arrow(m, "m0", "#", "m3");
-        foreach (var node in new[] { "m1", "m2" })
-        {
-            Arrow(m, node, "a", "m1");
-            Arrow(m, node, "b", "m2");
-            Arrow(m, node, "#", "m3");
-        }
+        var m = Schema("Shift right", ("m0", "L", 150, 180), ("m1", "R σ L", 400, 180), ("m2", "R # R#", 150, 330));
+        Arrow(m, "m0", "σ", "m1");
+        Arrow(m, "m1", "", "m0");
+        Arrow(m, "m0", "#", "m2");
         return m;
     }
 
     private static Automaton Copy()
     {
-        var m = Schema("Copy", ("m0", "L#", 110, 220), ("m1", "R", 270, 220), ("m2", "# R# R# a L# L# a R", 520, 110), ("m3", "# R# R# b L# L# b R", 520, 330), ("m4", "R#", 760, 220));
+        var m = Schema("Copy", ("m0", "L#", 110, 180), ("m1", "R", 190, 180), ("m2", "# R²# σ L²# σ", 470, 180), ("m3", "R#", 190, 330));
         Arrow(m, "m0", "", "m1");
-        Arrow(m, "m1", "a", "m2");
-        Arrow(m, "m1", "b", "m3");
-        Arrow(m, "m1", "#", "m4");
-        foreach (var node in new[] { "m2", "m3" })
-        {
-            Arrow(m, node, "a", "m2");
-            Arrow(m, node, "b", "m3");
-            Arrow(m, node, "#", "m4");
-        }
+        Arrow(m, "m1", "σ", "m2");
+        Arrow(m, "m2", "", "m1");
+        Arrow(m, "m1", "#", "m3");
         return m;
     }
 }

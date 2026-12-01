@@ -170,3 +170,46 @@ public class PatternRepresentationTests
         }
     }
 }
+
+public class SchemaNotationTests
+{
+    [Theory]
+    [InlineData("R²#", "R# R#")]
+    [InlineData("R^2#", "R# R#")]
+    [InlineData("R#²", "R# R#")]
+    [InlineData("L^3", "L L L")]
+    [InlineData("# R²# σ L²# σ", "# R# R# σ L# L# σ")]
+    public void Reads_powers_as_repeated_machines(string text, string expected)
+    {
+        Assert.True(MachineSchema.TryParse(text, out var machines, out _));
+        Assert.Equal(expected, string.Join(" ", machines.Select(m => m.Token)));
+    }
+
+    [Theory]
+    [InlineData("R# R#", "R²#")]
+    [InlineData("L L L E", "L³ E")]
+    [InlineData("R R# R#", "R R²#")]
+    public void Prints_repeated_moves_as_powers(string text, string expected) =>
+        Assert.Equal(expected, MachineSchema.Normalize(text));
+
+    [Fact]
+    public void Sigma_arrow_remembers_the_scanned_symbol()
+    {
+        // > L# R --σ--> R# σ: writes the first symbol of w again on the # after w.
+        var m = new Automaton
+        {
+            Kind = MachineKind.Turing,
+            IsMachineSchema = true,
+            Alphabet = ['a', 'b'],
+            States =
+            [
+                new StateNode { Name = "m0", Machine = "L# R", IsInitial = true },
+                new StateNode { Name = "m1", Machine = "R# σ" }
+            ],
+            Transitions = [new TransitionRule { From = "m0", To = "m1", Read = "σ" }]
+        };
+        Assert.DoesNotContain(MachineEngines.For(m).Validate(), i => i.Severity == IssueSeverity.Error);
+        Assert.Equal("#bab", MachineEngines.For(m).Run("ba").Path[^1].Tape.TrimEnd('#'));
+        Assert.Equal("##", MachineEngines.For(m).Run("").Path[^1].Tape.TrimEnd('#').PadRight(2, '#'));
+    }
+}

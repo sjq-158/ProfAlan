@@ -22,7 +22,7 @@
             <input id="node-machine" class="field field-mono text-base" value="@schemaNode.Machine" spellcheck="false"
                    @onchange="e => SetMachineAsync(schemaNode, e.Value?.ToString())" />
             <div class="mt-2 flex flex-wrap gap-1">
-                @foreach (var token in MachineSchema.Palette.Concat(Machine.Alphabet.Select(c => c.ToString())).Append("#"))
+                @foreach (var token in MachineSchema.Palette.Concat(Machine.Alphabet.Select(c => c.ToString())).Append("#").Append("σ"))
                 {
                     <button type="button" class="chip hover:bg-soft" title="@Describe(token)" @onclick="() => AppendTokenAsync(schemaNode, token)">@token</button>
                 }
