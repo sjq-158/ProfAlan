@@ -19,7 +19,7 @@
                 <p class="eyebrow">Machine model</p>
                 <button type="button" class="grid size-8 place-items-center rounded-lg text-muted transition hover:bg-soft hover:text-ink" title="Hide sidebar" aria-label="Hide sidebar" @onclick="ToggleSidebarAsync"><Icon Name="panel-close" /></button>
             </div>
-            <nav class="mt-3 grid gap-1 sm:grid-cols-2 lg:grid-cols-1" aria-label="Machine model">
+            <nav data-tour="models" class="mt-3 grid gap-1 sm:grid-cols-2 lg:grid-cols-1" aria-label="Machine model">
                 @foreach (var (slug, label, icon) in Machines)
                 {
                     @ModelLink(slug, label, icon)
@@ -105,7 +105,7 @@
         <main class="min-w-0 space-y-5 px-4 py-6 sm:px-6 lg:overflow-y-auto">
             <div class="flex flex-wrap items-end gap-3">
                 @ShowSidebarButton
-                <div class="min-w-0 flex-1">
+                <div class="min-w-[min(100%,18rem)] flex-1">
                     <p class="eyebrow mb-1">@machine.Kind.FullName()</p>
                     <input class="w-full max-w-xl truncate border-b border-transparent bg-transparent font-display text-2xl outline-none transition hover:border-line focus:border-ink sm:text-3xl"
                            value="@machine.Name" aria-label="Machine name" @onchange="e => RenameMachineAsync(e.Value?.ToString())" />
@@ -115,9 +115,32 @@
                     {
                         <span class="badge-muted"><Icon Name="check" Class="size-3" /> Saved</span>
                     }
+                    <button type="button" class="btn" title="Take the guided tour" @onclick="StartTour"><Icon Name="help" /> <span class="hidden sm:inline">How it works</span></button>
+                    <div class="relative" data-tour="examples">
+                        <button type="button" class="btn" aria-expanded="@examplesOpen" @onclick="() => examplesOpen = !examplesOpen">
+                            <Icon Name="book" /> Examples <Icon Name="chevron-down" Class="size-3.5" />
+                        </button>
+                        @if (examplesOpen)
+                        {
+                            <div class="fixed inset-0 z-40" @onclick="() => examplesOpen = false"></div>
+                            <div class="card absolute right-0 z-50 mt-2 w-80 p-1.5 shadow-lg">
+                                @foreach (var sample in SampleLibrary.For(machine.Kind))
+                                {
+                                    <button type="button" class="flex w-full flex-col items-start rounded-md px-3 py-2 text-left hover:bg-soft" @onclick="() => ChooseExample(sample)">
+                                        <span class="text-sm font-medium">@sample.Title</span>
+                                        <span class="font-mono text-xs text-muted">@sample.Language</span>
+                                    </button>
+                                }
+                                @if (!SampleLibrary.For(machine.Kind).Any())
+                                {
+                                    <p class="px-3 py-2 text-sm text-muted">No examples for this model yet.</p>
+                                }
+                            </div>
+                        }
+                    </div>
                     <button type="button" class="btn" @onclick="() => AskReplace(() => Automaton.Blank(machine.Kind))"><Icon Name="plus" /> New</button>
                     <button type="button" class="btn" title="Download the definition as JSON" @onclick="ExportAsync"><Icon Name="download" /> <span class="hidden sm:inline">Export</span></button>
-                    <button type="button" class="btn btn-primary" disabled="@saving" @onclick="SaveAsync">
+                    <button type="button" data-tour="save" class="btn btn-primary" disabled="@saving" @onclick="SaveAsync">
                         @if (saving)
                         {
                             <Spinner />
@@ -135,30 +158,38 @@
             {
                 <div class="card flex flex-wrap items-center gap-3 border-warn/40 px-4 py-3 text-sm">
                     <Icon Name="alert" Class="size-4 text-warn" />
-                    <span class="flex-1">Start a blank @machine.Kind.ShortName()? Unsaved changes to this one will be lost.</span>
+                    <span class="flex-1">Replace this @machine.Kind.ShortName() with @(pendingReplaceTitle ?? "a blank one")? Unsaved changes to it will be lost.</span>
                     <button type="button" class="btn" @onclick="() => pendingReplace = null">Cancel</button>
-                    <button type="button" class="btn btn-primary" @onclick="ConfirmReplaceAsync">Start blank</button>
+                    <button type="button" class="btn btn-primary" @onclick="ConfirmReplaceAsync">Replace</button>
                 </div>
             }
 
             <MachineWorkbench Machine="machine" ActiveState="@active?.State" ActiveRuleId="@active?.RuleId" Outcome="outcome" Step="step" OnChanged="OnMachineChangedAsync" />
             <div class="grid gap-5 2xl:grid-cols-2">
-                <DefinitionIssues Machine="machine" OnChanged="OnMachineChangedAsync" />
+                <div data-tour="checker"><DefinitionIssues Machine="machine" OnChanged="OnMachineChangedAsync" /></div>
                 <FormalDefinition Machine="machine" OnChanged="OnMachineChangedAsync" />
             </div>
         </main>
 
         <aside class="@($"min-w-0 space-y-6 border-t border-line px-4 py-6 sm:px-6 lg:overflow-y-auto xl:col-span-1 xl:border-l xl:border-t-0 {(sidebarOpen ? "lg:col-span-2" : "")}")">
             <RuntimeTests @key="machine" Machine="machine" Revision="revision" />
-            <ExecutionPanel Machine="machine" Revision="revision"
-                            OnConfigurationChanged="c => active = c" OnOutcomeChanged="v => outcome = v" OnStepChanged="n => step = n" OnRunCompleted="RecordRunAsync" />
+            <div data-tour="run">
+                <ExecutionPanel Machine="machine" Revision="revision"
+                                OnConfigurationChanged="c => active = c" OnOutcomeChanged="v => outcome = v" OnStepChanged="n => step = n" OnRunCompleted="RecordRunAsync" />
+            </div>
         </aside>
     }
 </div>
 
+<GuidedTour Steps="TourSteps" @bind-Open="tourOpen" Revision="revision + runsThisSession" />
+
 @code {
     [SupplyParameterFromQuery(Name = "kind")] public string? KindQuery { get; set; }
     [SupplyParameterFromQuery(Name = "id")] public Guid? SavedQuery { get; set; }
+    [SupplyParameterFromQuery(Name = "sample")] public string? SampleQuery { get; set; }
+
+    /// <summary>A generated pattern machine, e.g. "contains-aaa" or "not-ends-aba", opened in the kind given by ?kind.</summary>
+    [SupplyParameterFromQuery(Name = "pattern")] public string? PatternQuery { get; set; }
 
     private static readonly (string Slug, string Label, string Icon)[] Machines =
     [
@@ -180,6 +211,16 @@
     private int revision;
     private bool saving;
     private Func<Automaton>? pendingReplace;
+    private string? pendingReplaceTitle;
+    private bool examplesOpen;
+
+    private const string TourSeenKey = "profalan.playground.tour";
+    private bool tourOpen;
+    private bool autoTour;
+    private int tourStates;
+    private int tourArrows;
+    private int tourRuns;
+    private int runsThisSession;
     private string? handledQuery;
     private IReadOnlyList<SavedAutomaton> saved = [];
     private IReadOnlyList<SimulationRun> runs = [];
@@ -214,6 +255,11 @@
     protected override async Task OnInitializedAsync()
     {
         sidebarOpen = await Storage.GetAsync(SidebarKey) != "hidden";
+        if (await Storage.GetAsync(TourSeenKey) is null)
+        {
+            await Storage.SetAsync(TourSeenKey, "seen");
+            autoTour = true;
+        }
         if (Auth.Current is null) return;
         try
         {
@@ -230,7 +276,7 @@
     {
         snapshot ??= await Drafts.LoadAsync();
 
-        var query = $"{KindQuery}|{SavedQuery}";
+        var query = $"{KindQuery}|{SavedQuery}|{SampleQuery}|{PatternQuery}";
         if (query == handledQuery) return;
         handledQuery = query;
 
@@ -240,11 +286,24 @@
             return;
         }
 
+        var opened = SampleQuery is not null && SampleLibrary.Find(SampleQuery) is { } sample ? sample.Build()
+            : PatternQuery is not null && ParsePattern(PatternQuery) is { } language ? BuildPattern(language, KindQuery)
+            : null;
+        if (opened is not null)
+        {
+            snapshot.Machines[opened.Kind] = opened;
+            snapshot.SavedIds.Remove(opened.Kind);
+            await Drafts.SaveAsync();
+            SwitchTo(opened.Kind.Slug());
+            return;
+        }
+
         SwitchTo(Machines.Concat(Checkers).Any(m => m.Slug == KindQuery) ? KindQuery! : mode);
     }
 
     private void SwitchTo(string slug)
     {
+        examplesOpen = false;
         mode = slug;
         machine = MachineKindNames.FromSlug(slug) is { } kind ? snapshot!.Machines[kind] : null;
         active = null;
@@ -252,6 +311,11 @@
         step = null;
         pendingReplace = null;
         revision++;
+        if (autoTour && machine is not null)
+        {
+            autoTour = false;
+            StartTour();
+        }
     }
 
     private async Task OpenSavedAsync(Guid id)
@@ -290,7 +354,94 @@
         await Drafts.SaveAsync();
     }
 
-    private void AskReplace(Func<Automaton> build) => pendingReplace = build;
+    private void AskReplace(Func<Automaton> build, string? title = null)
+    {
+        pendingReplace = build;
+        pendingReplaceTitle = title;
+    }
+
+    private void ChooseExample(SampleMachine sample)
+    {
+        examplesOpen = false;
+        AskReplace(sample.Build, $"\"{sample.Title}\"");
+    }
+
+    /// <summary>Reads "contains-aaa", "not-starts-ab" or "ends-bba" into a pattern language over {a, b}.</summary>
+    private static PatternLanguage? ParsePattern(string text)
+    {
+        var negated = text.StartsWith("not-", StringComparison.Ordinal);
+        var parts = (negated ? text[4..] : text).Split('-', 2);
+        if (parts.Length != 2 || parts[1].Length == 0 || parts[1].Any(c => c is not ('a' or 'b'))) return null;
+        PatternRelation? relation = parts[0] switch
+        {
+            "starts" => PatternRelation.StartsWith,
+            "ends" => PatternRelation.EndsWith,
+            "contains" => PatternRelation.Contains,
+            _ => null
+        };
+        return relation is { } r ? new PatternLanguage(r, parts[1], negated) : null;
+    }
+
+    private static Automaton BuildPattern(PatternLanguage language, string? kind) =>
+        kind == "dfa" ? PatternMachines.Dfa(language) : PatternMachines.TuringMachine(language);
+
+    private void StartTour()
+    {
+        tourStates = machine?.States.Count ?? 0;
+        tourArrows = machine?.Transitions.Count ?? 0;
+        tourRuns = runsThisSession;
+        tourOpen = true;
+    }
+
+    private IReadOnlyList<TourStep> TourSteps
+    {
+        get
+        {
+            if (machine is null) return [];
+            var schema = machine.IsMachineSchema;
+            return
+            [
+                new(null, "Welcome to the Playground",
+                    schema
+                        ? "This tour shows how to build a Turing machine the way it is drawn in class, with machines like L#, R and E joined by arrows, and how to run it step by step. Use Next and Previous, or the arrow keys."
+                        : "This tour shows how to build a machine, check it against its definition and run it step by step. Use Next and Previous, or the arrow keys."),
+                new("[data-tour=models]", "Choose a machine model",
+                    "Switch between DFA, NFA, PDA and Turing machines here. Each model keeps its own draft in this browser."),
+                new("[data-tour=examples]", "Start from an example",
+                    schema
+                        ? "Load a worked example from the class notes, such as starts with aaa, contains aaa or |w| divisible by 4."
+                        : "Load a worked example to see a finished machine before building your own."),
+                new("[data-tour=palette]", schema ? "Add machines" : "Add states",
+                    schema
+                        ? "Each node is a basic machine: R and L move one cell, R# and L# move until the head is on #, E erases the tape, and Y or N writes the answer. The tape starts as #w# with the head on the last #."
+                        : "Drag a state, a start state or a final state onto the canvas. In dot notation the name sits under each state.",
+                    schema ? "drag a machine onto the canvas." : "drag a state onto the canvas.",
+                    () => machine.States.Count > tourStates),
+                new("[data-tour=canvas]", "Connect them with arrows",
+                    schema
+                        ? "Click a node, then drag its + handle onto another node (or onto itself). Label the arrow with the symbol under the head, like a or b, #. An arrow with no label is taken on any symbol."
+                        : "Click a state, then drag its + handle onto another state (or onto itself) to add a transition. Click an arrow to change its label.",
+                    "draw an arrow between two nodes.",
+                    () => machine.Transitions.Count > tourArrows),
+                new("[data-tour=tools]", "Move around the canvas",
+                    "Scroll to zoom at the cursor and drag empty space to pan, just like Desmos. Auto layout lines everything up left to right, and Delete removes the selection."),
+                new("[data-tour=views]", "Graphical or tabular",
+                    "Switch to the table to edit the same machine row by row, or show both side by side. Changes in one view appear instantly in the other."),
+                new("[data-tour=checker]", "Let the checker help",
+                    schema
+                        ? "The checker reads your machine like an instructor would: it flags a node with two arrows for the same symbol, an unlabelled arrow next to labelled ones, or a machine that never writes Y or N."
+                        : "The checker compares your machine with its formal definition and explains exactly what is missing, often with a one-click fix."),
+                new("[data-tour=run]", "Run it step by step",
+                    schema
+                        ? "Type a string and press Run. Play, pause or step through the computation: the tape shows every move of the head, and the callout on the diagram explains each step."
+                        : "Type a string and press Run. Play, pause or step through each configuration while the diagram highlights the active state.",
+                    "run any string.",
+                    () => runsThisSession > tourRuns),
+                new("[data-tour=save]", "Save your work",
+                    "Sign in and press Save to keep the machine in your library. You can take this tour again anytime from How it works.")
+            ];
+        }
+    }
 
     private async Task ConfirmReplaceAsync()
     {
@@ -354,6 +505,7 @@
 
     private async Task RecordRunAsync(RunRecord run)
     {
+        runsThisSession++;
         if (Auth.Current is null || machine is null) return;
         try
         {

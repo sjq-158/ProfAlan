@@ -733,6 +733,27 @@
   .pop-in, .pop-in-shake, .cell-scan, .stack-in { animation: none; }
 }
 
+/* Guided tour: everything but the spotlit element is dimmed; the page stays clickable. */
+.tour-spotlight {
+  position: fixed;
+  border-radius: 14px;
+  box-shadow: 0 0 0 9999px color-mix(in oklab, var(--pa-ink) 48%, transparent), 0 0 0 3px var(--pa-surface);
+  transition: left 0.25s ease, top 0.25s ease, width 0.25s ease, height 0.25s ease;
+  pointer-events: none;
+}
+
+.tour-card {
+  position: fixed;
+  width: 340px;
+  max-width: calc(100vw - 24px);
+  pointer-events: auto;
+  border: 1px solid var(--pa-line);
+  border-radius: 1rem;
+  background: var(--pa-card);
+  padding: 1.25rem;
+  box-shadow: 0 24px 60px -20px color-mix(in oklab, var(--pa-ink) 55%, transparent);
+}
+
 @keyframes spin {
   to { transform: rotate(360deg); }
 }

@@ -1,0 +1,198 @@
+@* A spotlight walkthrough: dims the page around one element and explains it in a popup card. *@
+@implements IAsyncDisposable
+@inject IJSRuntime JS
+
+@if (Open && Steps.Count > 0)
+{
+    var step = Steps[index];
+    var done = step.Done?.Invoke() ?? false;
+
+    <div class="pointer-events-none fixed inset-0 z-[70]" role="dialog" aria-modal="false" aria-labelledby="tour-title">
+        @if (rect is { } r)
+        {
+            <div class="tour-spotlight" style="@($"left:{Px(r.X - Pad)};top:{Px(r.Y - Pad)};width:{Px(r.Width + Pad * 2)};height:{Px(r.Height + Pad * 2)}")"></div>
+        }
+        else
+        {
+            <div class="pointer-events-auto absolute inset-0 bg-ink/50"></div>
+        }
+
+        <div @key="index" class="tour-card pop-in" style="@CardStyle">
+            <div class="flex items-center gap-2">
+                <span class="badge-muted font-mono">@(index + 1) / @Steps.Count</span>
+                <button type="button" class="ml-auto grid size-7 place-items-center rounded-full text-muted hover:bg-soft hover:text-ink" aria-label="Close the tour" @onclick="CloseAsync">
+                    <Icon Name="x" />
+                </button>
+            </div>
+            <h2 id="tour-title" class="mt-3 font-display text-xl leading-snug">@step.Title</h2>
+            <p class="mt-2 text-sm leading-relaxed">@step.Body</p>
+
+            @if (step.Task is not null)
+            {
+                <div class="@($"mt-3 flex items-start gap-2 rounded-lg border px-3 py-2 text-sm {(done ? "border-pass/40 bg-pass/10 text-pass" : "border-line bg-soft")}")">
+                    <Icon Name="@(done ? "check" : "pointer")" Class="mt-0.5 size-4 shrink-0" />
+                    <span>@(done ? "Nice, that's it!" : $"Try it: {step.Task}")</span>
+                </div>
+            }
+
+            <div class="mt-4 flex items-center gap-1.5" role="tablist" aria-label="Tour steps">
+                @for (var i = 0; i < Steps.Count; i++)
+                {
+                    var target = i;
+                    <button type="button" role="tab" aria-selected="@(i == index)" aria-label="@($"Step {i + 1}")" @onclick="() => GoToAsync(target)"
+                            class="@($"h-1.5 rounded-full transition-all {(i == index ? "w-5 bg-ink" : "w-1.5 bg-line hover:bg-muted")}")"></button>
+                }
+            </div>
+
+            <div class="mt-4 flex items-center gap-2">
+                <button type="button" class="btn px-3 py-1.5" disabled="@(index == 0)" @onclick="() => GoToAsync(index - 1)">
+                    <Icon Name="arrow-left" /> Previous
+                </button>
+                @if (index < Steps.Count - 1)
+                {
+                    <button type="button" class="@($"btn ml-auto px-3 py-1.5 {(step.Task is null || done ? "btn-primary" : "")}")" @onclick="() => GoToAsync(index + 1)">
+                        @(step.Task is not null && !done ? "Skip" : "Next") <Icon Name="arrow-right" />
+                    </button>
+                }
+                else
+                {
+                    <button type="button" class="btn btn-primary ml-auto px-3 py-1.5" @onclick="CloseAsync">Finish <Icon Name="check" /></button>
+                }
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<TourStep> Steps { get; set; } = [];
+    [Parameter] public bool Open { get; set; }
+    [Parameter] public EventCallback<bool> OpenChanged { get; set; }
+
+    /// <summary>Bumped by the page whenever something changes, so interactive steps re-check themselves.</summary>
+    [Parameter] public int Revision { get; set; }
+
+    private const double Pad = 8;
+    private const double CardWidth = 340;
+
+    private int index;
+    private TourRect? rect;
+    private bool wasOpen;
+    private bool needsScroll;
+    private DotNetObjectReference<GuidedTour>? self;
+    private IJSObjectReference? watcher;
+
+    private sealed record TourRect(double X, double Y, double Width, double Height, double ViewWidth, double ViewHeight);
+
+    private static string Px(double v) => $"{v.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture)}px";
+
+    private string CardStyle
+    {
+        get
+        {
+            if (rect is not { } r) return "left:max(12px, calc(50% - 170px));top:24%";
+            var left = Math.Clamp(r.X + r.Width / 2 - CardWidth / 2, 12, Math.Max(12, r.ViewWidth - CardWidth - 12));
+            var below = r.Y + r.Height + Pad + 14;
+            var fitsBelow = below + 380 < r.ViewHeight;
+            if (fitsBelow) return $"left:{Px(left)};top:{Px(below)}";
+            var above = r.Y - Pad - 14;
+            if (above > 380) return $"left:{Px(left)};bottom:{Px(r.ViewHeight - above)}";
+            // Tall targets: place the card beside them instead.
+            var side = r.X + r.Width + Pad + 14 + CardWidth < r.ViewWidth ? r.X + r.Width + Pad + 14 : Math.Max(12, r.X - Pad - 14 - CardWidth);
+            return $"left:{Px(side)};top:{Px(Math.Clamp(r.Y, 12, Math.Max(12, r.ViewHeight - 300)))}";
+        }
+    }
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (Open && !wasOpen)
+        {
+            index = 0;
+            needsScroll = true;
+        }
+        wasOpen = Open;
+        if (Open) await MeasureAsync(needsScroll);
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (Open && watcher is null)
+        {
+            self ??= DotNetObjectReference.Create(this);
+            watcher = await JS.InvokeAsync<IJSObjectReference>("profAlan.tourWatch", self);
+        }
+        else if (!Open && watcher is not null)
+        {
+            await watcher.InvokeVoidAsync("dispose");
+            await watcher.DisposeAsync();
+            watcher = null;
+        }
+
+        if (Open && needsScroll)
+        {
+            needsScroll = false;
+            await MeasureAsync(scroll: true);
+            StateHasChanged();
+        }
+    }
+
+    private async Task MeasureAsync(bool scroll)
+    {
+        if (Steps.Count == 0) return;
+        index = Math.Clamp(index, 0, Steps.Count - 1);
+        var target = Steps[index].Target;
+        rect = target is null ? null : await JS.InvokeAsync<TourRect?>("profAlan.tourRect", target, scroll);
+    }
+
+    [JSInvokable]
+    public async Task Reposition()
+    {
+        await MeasureAsync(scroll: false);
+        StateHasChanged();
+    }
+
+    [JSInvokable]
+    public async Task OnTourKey(string key)
+    {
+        switch (key)
+        {
+            case "ArrowRight" when index < Steps.Count - 1:
+                await GoToAsync(index + 1);
+                break;
+            case "ArrowLeft" when index > 0:
+                await GoToAsync(index - 1);
+                break;
+            case "Escape":
+                await CloseAsync();
+                break;
+        }
+        StateHasChanged();
+    }
+
+    private async Task GoToAsync(int target)
+    {
+        index = Math.Clamp(target, 0, Steps.Count - 1);
+        await MeasureAsync(scroll: true);
+    }
+
+    private async Task CloseAsync()
+    {
+        rect = null;
+        await OpenChanged.InvokeAsync(false);
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        if (watcher is not null)
+        {
+            try
+            {
+                await watcher.InvokeVoidAsync("dispose");
+                await watcher.DisposeAsync();
+            }
+            catch (JSDisconnectedException)
+            {
+            }
+        }
+        self?.Dispose();
+    }
+}

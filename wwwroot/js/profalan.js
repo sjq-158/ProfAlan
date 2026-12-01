@@ -45,6 +45,36 @@ window.profAlan = {
         return ctm ? ctm.a : 1;
     },
 
+    // Guided tour: where the highlighted element is, after scrolling it into view.
+    tourRect: function (selector, scroll) {
+        var element = selector ? document.querySelector(selector) : null;
+        if (!element) return null;
+        if (scroll) element.scrollIntoView({ block: "center", inline: "nearest", behavior: "instant" });
+        var r = element.getBoundingClientRect();
+        return { x: r.left, y: r.top, width: r.width, height: r.height, viewWidth: window.innerWidth, viewHeight: window.innerHeight };
+    },
+
+    tourWatch: function (dotnet) {
+        var pending = false;
+        var handler = function () {
+            if (pending) return;
+            pending = true;
+            requestAnimationFrame(function () { pending = false; dotnet.invokeMethodAsync("Reposition"); });
+        };
+        var keys = function (e) {
+            if (e.target && /input|textarea|select/i.test(e.target.tagName)) return;
+            if (e.key === "ArrowRight" || e.key === "ArrowLeft" || e.key === "Escape") dotnet.invokeMethodAsync("OnTourKey", e.key);
+        };
+        window.addEventListener("resize", handler);
+        window.addEventListener("scroll", handler, true);
+        window.addEventListener("keydown", keys);
+        return { dispose: function () {
+            window.removeEventListener("resize", handler);
+            window.removeEventListener("scroll", handler, true);
+            window.removeEventListener("keydown", keys);
+        } };
+    },
+
     scrollIntoView: function (element) {
         if (element) element.scrollIntoView({ block: "nearest", behavior: "smooth" });
     },
