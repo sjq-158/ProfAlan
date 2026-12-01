@@ -53,7 +53,7 @@
                     </g>
                 }
 
-                @foreach (var edge in DiagramGeometry.Edges(Machine))
+                @foreach (var edge in DiagramGeometry.Edges(Machine, Style))
                 {
                     var active = ActiveRuleId is not null && edge.Rules.Any(r => r.Id == ActiveRuleId);
                     var selected = selectedEdge == (edge.From, edge.To);
@@ -69,8 +69,8 @@
                             var lineActive = active && (line.RuleId == ActiveRuleId || line.RuleId is null);
                             <g>
                                 <text x="@F(line.X)" y="@F(line.Y)" text-anchor="@edge.Anchor"
-                                      class="@($"fill-current font-mono {LabelSize} {(lineActive ? "font-semibold" : "")}")"
-                                      paint-order="stroke" stroke="var(--pa-card)" stroke-width="4" stroke-linejoin="round">@line.Text</text>
+                                      class="@($"fill-current font-mono {(lineActive ? "font-semibold" : "")}")" font-size="@F(Style.LabelFont)"
+                                      paint-order="stroke" stroke="var(--pa-card)" stroke-width="5" stroke-linejoin="round">@line.Text</text>
                             </g>
                         }
                     </g>
@@ -94,7 +94,7 @@
                     </g>
                     @if (!ReadOnly && isSelected && tool == DiagramTool.Select)
                     {
-                        var hx = s.X + Reach(Machine, s, 1, 0) + 16;
+                        var hx = s.X + Reach(Machine, s, 1, 0, Style) + 16;
                         <g class="cursor-crosshair" @onpointerdown="e => StartConnector(e, s)" @onpointerdown:stopPropagation="true">
                             <title>Drag to another state to add a transition</title>
                             <circle cx="@F(hx)" cy="@F(s.Y)" r="8" fill="var(--pa-ink)" />
@@ -106,7 +106,7 @@
                 @if (!ReadOnly && Callout is { } note && ActiveState is not null && Machine.FindState(ActiveState) is { } at)
                 {
                     var k = CalloutScale();
-                    var gap = Reach(Machine, at, 1, 0) + 16 * k;
+                    var gap = Reach(Machine, at, 1, 0, Style) + 16 * k;
                     var flip = at.X + gap + CalloutWidth * k > pan.X + Width / zoom;
                     var x = flip ? at.X - gap - CalloutWidth * k : at.X + gap;
                     var tone = Outcome switch { Verdict.Accepted => "is-accept", Verdict.Rejected or Verdict.DidNotHalt => "is-reject", _ => "" };
@@ -258,28 +258,37 @@
         new("shift right", false, false, false, "SR"),
         .. Machine.Alphabet.Select(c => new PaletteItem($"write {c}", false, false, false, c.ToString())),
         new("write #", false, false, false, "#"),
+        new("write σ", false, false, false, "σ"),
         new("accept", false, false, false, "R# E Y R"),
         new("reject", false, false, false, "E N R")
     ];
 
-    /// <summary>Prints machine text the way it is written in class: R# with a subscript #, Y and N circled.</summary>
+    /// <summary>Prints machine text the way it is written in class: R# with a subscript #, powers as R²#, Y and N circled.</summary>
     private static RenderFragment SchemaTokens(string machine) => __builder =>
     {
-        var tokens = MachineSchema.TryParse(machine, out var parts, out _) ? parts.Select(p => p.Token).ToList() : [machine];
-        for (var i = 0; i < tokens.Count; i++)
+        var groups = MachineSchema.Groups(machine);
+        for (var i = 0; i < groups.Count; i++)
         {
-            var token = tokens[i];
+            var g = groups[i];
             if (i > 0)
             {
                 @(" ")
             }
-            if (token is "R#" or "L#")
+            if (g.IsMove)
             {
-                @token[0]<sub class="text-[0.7em]">#</sub>
+                @g.Letter
+                if (g.Count > 1)
+                {
+                    <sup class="text-[0.7em]">@g.Count</sup>
+                }
+                if (g.UntilBlank)
+                {
+                    <sub class="text-[0.7em]">#</sub>
+                }
             }
             else
             {
-                @(token switch { "Y" => "Ⓨ", "N" => "Ⓝ", _ => token })
+                @(g.Token switch { "Y" => "Ⓨ", "N" => "Ⓝ", _ => g.Token })
             }
         }
     };
@@ -297,7 +306,7 @@
         {
             if (ReadOnly)
             {
-                var (x, y, w, h) = Bounds(Machine);
+                var (x, y, w, h) = Bounds(Machine, Style);
                 return $"{F(x)} {F(y)} {F(w)} {F(h)}";
             }
             return $"{F(pan.X)} {F(pan.Y)} {F(Width / zoom)} {F(Height / zoom)}";
@@ -320,8 +329,8 @@
         }
     }
 
-    // Read-only previews are scaled down to fit their card, so their labels start larger.
-    private string LabelSize => ReadOnly ? "text-[20px]" : "text-[14px]";
+    // Read-only previews are scaled down to fit their card, so their text starts larger.
+    private DiagramStyle Style => ReadOnly ? DiagramStyle.Preview : DiagramStyle.Editor;
 
     private string CanvasCursor => ReadOnly ? "" : placing is not null ? "cursor-copy"
         : panning ? "cursor-grabbing" : tool == DiagramTool.State ? "cursor-crosshair" : "";
@@ -387,14 +396,14 @@
                 stroke="@(isActive ? OutcomeColor : "currentColor")" stroke-width="1.8" class="@(isActive && Outcome is null ? "state-active" : "")" />
         <g>
             <text x="@F(s.X)" y="@F(s.Y + DotRadius + 20)" text-anchor="middle"
-                  class="@($"fill-current font-mono {LabelSize} {(isActive ? "font-semibold" : "")}")"
+                  class="@($"fill-current font-mono {(isActive ? "font-semibold" : "")}")" font-size="@F(Style.LabelFont)"
                   paint-order="stroke" stroke="var(--pa-card)" stroke-width="4" stroke-linejoin="round">@s.Name</text>
         </g>
     };
 
     private RenderFragment SchemaShape(StateNode s, bool isActive, bool isSelected) => __builder =>
     {
-        var half = SchemaHalfWidth(s);
+        var half = SchemaHalfWidth(s, Style);
         const double h = SchemaHalfHeight;
         if (s.IsInitial)
         {
@@ -407,23 +416,34 @@
               stroke="@(isActive ? OutcomeColor : isSelected ? "currentColor" : "transparent")" stroke-width="1.5"
               stroke-dasharray="@(isSelected && !isActive ? "4 3" : null)" class="@(isActive && Outcome is null ? "state-active" : "")" />
         <g>
-            <text x="@F(s.X)" y="@F(s.Y + 5.5)" text-anchor="middle"
-                  class="@($"font-mono {(ReadOnly ? "text-[22px]" : "text-[17px]")} font-semibold")" fill="@(isActive ? "var(--pa-surface)" : "currentColor")">@SchemaSvgTokens(s.Machine)</text>
+            <text x="@F(s.X)" y="@F(s.Y + Style.NodeFont * 0.33)" text-anchor="middle"
+                  class="font-mono font-semibold" font-size="@F(Style.NodeFont)" fill="@(isActive ? "var(--pa-surface)" : "currentColor")">@SchemaSvgTokens(s.Machine, Style.NodeFont)</text>
         </g>
     };
 
-    /// <summary>The SVG version of <see cref="SchemaTokens"/>, using tspans for the subscript.</summary>
-    private static RenderFragment SchemaSvgTokens(string machine) => __builder =>
+    /// <summary>The SVG version of <see cref="SchemaTokens"/>: a power is a superscript and the # of R# a subscript, stacked as in the notes.</summary>
+    private static RenderFragment SchemaSvgTokens(string machine, double size) => __builder =>
     {
-        var tokens = MachineSchema.TryParse(machine, out var parts, out _) ? parts.Select(p => p.Token).ToList() : [machine];
-        for (var i = 0; i < tokens.Count; i++)
+        var groups = MachineSchema.Groups(machine);
+        var small = size * ScriptScale;
+        var shift = 0.0;
+        for (var i = 0; i < groups.Count; i++)
         {
-            var token = tokens[i];
-            var text = (i > 0 ? " " : "") + (token is "R#" or "L#" ? token[..1] : token switch { "Y" => "Ⓨ", "N" => "Ⓝ", _ => token });
-            <tspan>@text</tspan>
-            if (token is "R#" or "L#")
+            var g = groups[i];
+            var text = (i > 0 ? " " : "") + (g.IsMove ? g.Letter : g.Token switch { "Y" => "Ⓨ", "N" => "Ⓝ", _ => g.Token });
+            <tspan dy="@(shift != 0 ? F(-shift) : null)" font-size="@F(size)">@text</tspan>
+            shift = 0;
+            var power = g.Count > 1 ? g.Count.ToString().Length : 0;
+            if (power > 0)
             {
-                <tspan baseline-shift="sub" font-size="0.65em">#</tspan>
+                shift = -size * 0.42;
+                <tspan dy="@F(shift)" font-size="@F(small)">@g.Count</tspan>
+            }
+            if (g.UntilBlank)
+            {
+                var down = size * 0.27 - shift;
+                <tspan dx="@(power > 0 ? F(-power * 0.6 * small) : null)" dy="@F(down)" font-size="@F(small)">#</tspan>
+                shift += down;
             }
         }
     };
@@ -501,7 +521,7 @@
             pan = (0, 0);
             return;
         }
-        var (x, y, w, h) = Bounds(Machine);
+        var (x, y, w, h) = Bounds(Machine, Style);
         zoom = Math.Clamp(Math.Min(Width / w, Height / h), MinZoom, 1.6);
         pan = (x + w / 2 - Width / zoom / 2, y + h / 2 - Height / zoom / 2);
     }
