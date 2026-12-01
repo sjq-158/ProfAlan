@@ -20,6 +20,7 @@
     <Compile Include="..\..\Features\Quizzes\Models\Quiz.cs" Link="Quizzes\Quiz.cs" />
     <Compile Include="..\..\Features\Quizzes\Services\LearnerStats.cs" Link="Quizzes\LearnerStats.cs" />
     <Compile Include="..\..\Features\Quizzes\Services\JoinCodes.cs" Link="Quizzes\JoinCodes.cs" />
+    <Compile Include="..\..\Features\Tutorials\Services\PromptGuard.cs" Link="Tutorials\PromptGuard.cs" />
   </ItemGroup>
 
   <ItemGroup>
