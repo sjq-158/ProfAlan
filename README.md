@@ -25,10 +25,11 @@ Formal conventions in the engines:
 - **DFA** `M = (K, Σ, δ, s, F)` with δ total. A partial δ is reported as an error, and the checker can add a trap state.
 - **NFA** `Δ ⊆ K × Σ* × K`, so an arrow may read a whole string or e.
 - **PDA** `M = (K, Σ, Γ, Δ, s, F)`. Accepts iff `(s, w, e) ⊢* (p, e, e)` with `p ∈ F`, which means final state *and* empty stack.
-- **TM** machines are drawn as **combined machines**, the notation used in class. Each node runs basic machines in order: `R` and `L` move one cell, `R#` and `L#` move until the head is on `#`, `E` erases the tape, `SL`/`SR` shift, `C` copies, and a symbol such as `a`, `Y` or `N` is written. The start node is marked `>`, and a node can be a sequence such as `R# E Y R`. After a node runs, the scanned symbol picks the arrow labelled with it (an unlabelled arrow means any symbol); the machine halts when no arrow matches. The tape starts as `#w#` with the head on the last `#`, and a decider leaves `Y` or `N`. Machines saved in the older δ-table form (`M = (K, Σ, δ, s, H)` with `▷⊔w`) still open and run.
+- **TM** machines are drawn as **combined machines**, the notation used in class. Each node runs basic machines in order: `R` and `L` move one cell, `R#` and `L#` move until the head is on `#`, `E` erases the tape, `SL`/`SR` shift, `C` copies, and a symbol such as `a`, `Y` or `N` is written. The start node is marked `>`, and a node can be a sequence such as `R# E Y R`. After a node runs, the scanned symbol picks the arrow labelled with it (an unlabelled arrow means any symbol); the machine halts when no arrow matches. The tape starts as `#w#` with the head on the last `#`, and a decider leaves `Y` or `N`. The blank is written `#` everywhere, as in class. The playground always draws Turing machines this way; machines saved in the older δ-table form still open and run from the library.
 - **Diagrams** use compact notation: DFA/NFA/PDA states are small dots with the name underneath and a ring for final states, and the start state is marked `>`. The canvas is infinite: scroll to zoom at the cursor, drag empty space to pan, and use the zoom bar to fit the diagram. Shapes or basic machines can be dragged in from the palette, and a selected node's `+` handle can be dragged to another node to add an arrow.
 - **Guided tour:** the Playground opens a step-by-step walkthrough on the first visit (and from **How it works**) that spotlights each part of the screen, with Previous and Next buttons. Some steps are interactive and tick off when you add a machine, draw an arrow or run a string.
-- **Pattern examples:** the Tutorials page builds "starts with", "ends with" and "contains" languages and their negations for any pattern, as a DFA and as a Turing machine, and lets you test strings and step through the TM.
+- **Worked examples in every topic:** each tutorial topic shows the same problems (starts with, ends with and contains a pattern, and their negations, including the class examples aaa, aba and bbba, or any pattern you type) in that topic's own form: member lists, a regular expression, a DFA, an NFA, a grammar, a PDA or a Turing machine. Negated regular expressions and grammars are derived from the DFA (state elimination, one variable per state), and tests check every form against the definition on all strings up to length 6–7.
+- **Functions you can use:** the Turing machine tutorial includes a reference for L#, R#, Erase, Shift Left, Shift Right and Copy, each drawn from the primitives L, R and symbol writes, with a before/after tape. Tests check that every drawing behaves exactly like the built-in function.
 - **Regex** accepts `∪`, `+` or `|` for union, `e` for the empty string and `∅` for the empty language.
 - **CFG** variables are A–Z and the first left-hand side is the start symbol. Membership is decided with an Earley parser.
 
@@ -74,6 +75,16 @@ ProfAlan uses **Google Gemini** on the free tier for the "Ask ProfAlan" helper b
 - **Language explainer:** given a regex, grammar or set-builder description, Gemini summarises the language and lists short members and non-members. ProfAlan re-checks each example and strikes out any the AI got wrong.
 
 The assistant works for every visitor without asking for an API key. Users may also bring their own Gemini key: it is kept only in their browser's localStorage and sent straight to Google, never to the database. The project's key is never shipped to the browser and never committed: it is stored as a Supabase secret and used only by the [`gemini` Edge Function](supabase/functions/gemini/index.ts), which forwards requests to Google.
+
+The "Ask ProfAlan" chatbot is protected against prompt injection in layers, both in the app and again in the Edge Function, so a direct call to the function cannot skip them:
+
+- The tutor's rules are sent as a separate system instruction; the conversation is sent as user/model turns, never mixed into the rules.
+- Every student message is cleaned (control and zero-width characters removed, full-width letters folded, length capped) and sealed between `<student_message>` delimiters as untrusted data; delimiter tags smuggled into a message are refused.
+- Messages that try to override, replace or reveal the instructions (for example "ignore previous instructions", "you are now…", "show your system prompt", fake `system:` lines, leetspeak variants) are refused before any request is made.
+- The rules contain a secret marker; any reply that contains it, or otherwise quotes the rules, is replaced with a refusal.
+- The server ignores any system instruction sent by the client and builds its own, and outside chat it only accepts schema-constrained JSON requests, so the endpoint cannot be used as an unguarded chatbot.
+
+`PromptGuardTests` and a server harness cover these checks. No filter can promise that a language model will never be tricked, but each layer has to fail before an attack works, and the tutor can only ever answer questions about this course.
 
 To set it up, add `GEMINI_API_KEY` (a free key from Google AI Studio) to your local `.env`, then run:
 
