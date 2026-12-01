@@ -169,16 +169,26 @@ public static class TutorialLibrary
                     "A Turing machine is M = (K, Σ, δ, s, H). Σ contains the blank ⊔ and the left end ▷, H is the set of halting states, and δ : (K − H) × Σ → K × (Σ ∪ {←, →}).",
                     "Each step either writes a symbol on the scanned cell or moves the head left or right. On ▷ the machine must move right."
                 ], new("Tape at the start", ["▷ ⊔ a a b b ⊔ ⊔ ...", "  ^ the head starts on the blank before w"])),
-                new("Deciding a language",
+                new("Drawing machines from basic machines",
                 [
-                    "To decide a language, use halting states y and n: halt in y to accept and in n to reject, on every input.",
-                    "ProfAlan labels arrows σ/b to write b, and σ/→ or σ/← to move."
-                ], new("Marking aⁿbⁿ", ["Mark the leftmost a as X", "Move right to the first b and mark it Y", "Return left and repeat", "Accept when only X's and Y's remain"]))
+                    "In class, a Turing machine is drawn as a combined machine. Each node is a basic machine: R and L move one cell, R# and L# move until the head is on #, E erases the tape, a symbol such as a or Y writes it, and SL, SR and C shift or copy the string.",
+                    "The start node is marked >. After a node finishes, the symbol under the head picks the next arrow; an unlabelled arrow is taken on any symbol, and the machine halts when no arrow matches."
+                ], new("Basic machines", ["R, L      move right or left one cell", "R#, L#    move until the head is on #", "E         erase the tape", "a, Y, N   write that symbol", "SL, SR, C shift left, shift right, copy"])),
+                new("Deciding a language with Y and N",
+                [
+                    "The tape starts as #w# with the head on the last #. A decider ends by erasing the tape and writing Y to accept or N to reject, as in R# E Y R and E N R.",
+                    "Starts with aaa: L# R moves to the first symbol, then each R checks one more a. Any b or # goes to E N R."
+                ], new("Starts with aaa", ["> L# R --a--> R --a--> R --a--> R# E Y R", "   each node --b, #--> E N R"])),
+                new("Ends with, contains, and the negation",
+                [
+                    "Ends with aaa reads backwards: from the last #, each L checks one symbol from the right. Contains aaa moves right with R and, on a b, falls back to the first R to start again.",
+                    "To negate a decider, swap Y and N. The Tutorials page builds all of these for any pattern so you can step through them."
+                ], new("Contains aaa", ["> L# --> R --a--> R --a--> R --a--> R# E Y R", "   each R --b--> back to the first R", "   each R --#--> E N R"]))
             ],
             [
-                new("What does a Turing machine do in one step?", ["Write a symbol or move the head", "Read the whole input", "Push onto a stack"], 0, "δ gives either a symbol to write or a direction ← or →."),
-                new("What must the machine do when it scans ▷?", ["Halt", "Move right", "Write ⊔"], 1, "The left end marker keeps the head on the tape, so δ(q, ▷) must move →."),
-                new("A decider must...", ["halt on every input", "halt only on accepted inputs", "never halt"], 0, "Deciders always halt, in y or n.")
+                new("What does the basic machine R# do?", ["Moves right one cell", "Moves right until the head is on #", "Erases the tape"], 1, "R# keeps moving right until it scans the blank #."),
+                new("Where is the head when the machine starts on #w#?", ["On the first #", "On the first symbol of w", "On the last #"], 2, "The head starts on the # right after w, which is why many machines begin with L#."),
+                new("How do you negate a decider drawn with Y and N?", ["Reverse every arrow", "Swap Y and N", "Add a trap state"], 1, "The machine still halts on every input; writing the opposite answer decides the complement.")
             ],
             "tm")
     ];

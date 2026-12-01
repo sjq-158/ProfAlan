@@ -1,0 +1,206 @@
+@* Worked pattern examples (starts with, ends with, contains, and their negations) as a DFA and a TM. *@
+
+<section class="mt-12" aria-labelledby="pattern-gallery-title">
+    <p class="eyebrow">Worked examples</p>
+    <h2 id="pattern-gallery-title" class="mt-2 font-display text-3xl">Starts with, ends with, contains, and not</h2>
+    <p class="mt-2 max-w-2xl text-muted">
+        Pick a language and see it as a DFA in dot notation and as a Turing machine in the notation from class.
+        Then test a string and step through the Turing machine one move at a time.
+    </p>
+
+    <div class="mt-5 flex flex-wrap gap-2">
+        @foreach (var preset in Presets)
+        {
+            var on = preset == language;
+            <button type="button" class="@($"rounded-full border px-3.5 py-1.5 text-sm transition {(on ? "border-ink bg-ink text-surface" : "border-line bg-card hover:shadow-sm")}")"
+                    aria-pressed="@on" @onclick="() => Choose(preset)">@preset.Describe()</button>
+        }
+    </div>
+
+    <div class="card mt-5 flex flex-wrap items-end gap-4 p-4">
+        <div>
+            <label class="label" for="pattern-relation">w</label>
+            <select id="pattern-relation" class="field w-auto" value="@language.Relation" @onchange="e => Update(relation: Enum.Parse<PatternRelation>(e.Value!.ToString()!))">
+                <option value="@PatternRelation.StartsWith">@(language.Negated ? "does not start with" : "starts with")</option>
+                <option value="@PatternRelation.EndsWith">@(language.Negated ? "does not end with" : "ends with")</option>
+                <option value="@PatternRelation.Contains">@(language.Negated ? "does not contain" : "contains")</option>
+            </select>
+        </div>
+        <div>
+            <label class="label" for="pattern-text">Pattern over {a, b}</label>
+            <input id="pattern-text" class="field field-mono w-32" maxlength="5" value="@language.Pattern" spellcheck="false" @oninput="e => Update(pattern: e.Value?.ToString())" />
+        </div>
+        <label class="flex h-[38px] items-center gap-2 rounded-lg border border-line px-3 text-sm">
+            <input type="checkbox" class="size-4 accent-[var(--pa-ink)]" checked="@language.Negated" @onchange="e => Update(negated: (bool)e.Value!)" />
+            Negation (not)
+        </label>
+        <p class="font-mono text-sm sm:ml-auto">@language.SetNotation</p>
+        @if (patternError is not null)
+        {
+            <p class="w-full text-xs text-fail">@patternError</p>
+        }
+    </div>
+
+    <div class="mt-5 grid gap-5 xl:grid-cols-2">
+        <figure class="card overflow-hidden">
+            <figcaption class="card-header">
+                <span class="eyebrow">DFA</span>
+                <a href="@($"playground?kind=dfa&pattern={Query}")" class="btn px-2.5 py-1 text-xs"><Icon Name="external" Class="size-3.5" /> Open in playground</a>
+            </figcaption>
+            <div class="h-72 bg-surface/40">
+                <StateDiagram @key="@($"dfa-{Query}")" Machine="dfa" ReadOnly="true" ActiveState="@dfaActive" Outcome="@(dfaActive is null ? null : dfaResult?.Verdict)" />
+            </div>
+            <p class="border-t border-line px-4 py-3 text-sm leading-relaxed text-muted">@DfaExplanation</p>
+        </figure>
+
+        <figure class="card overflow-hidden">
+            <figcaption class="card-header">
+                <span class="eyebrow">Turing machine</span>
+                <a href="@($"playground?kind=tm&pattern={Query}")" class="btn px-2.5 py-1 text-xs"><Icon Name="external" Class="size-3.5" /> Open in playground</a>
+            </figcaption>
+            <div class="h-72 bg-surface/40">
+                <StateDiagram @key="@($"tm-{Query}")" Machine="tm" ReadOnly="true" ActiveState="@TmActive" ActiveRuleId="@TmRule"
+                              Outcome="@(tmResult is not null && index == tmResult.Path.Count - 1 ? tmResult.Verdict : null)" />
+            </div>
+            <p class="border-t border-line px-4 py-3 text-sm leading-relaxed text-muted">@TmExplanation</p>
+        </figure>
+    </div>
+
+    <div class="card mt-5 p-5">
+        <form class="flex flex-wrap items-end gap-3" @onsubmit="Run" @onsubmit:preventDefault="true">
+            <div class="min-w-48 flex-1">
+                <label class="label" for="pattern-word">Test a string w</label>
+                <input id="pattern-word" class="field field-mono" @bind="word" placeholder="e (empty string)" spellcheck="false" autocomplete="off" />
+            </div>
+            <button type="submit" class="btn btn-primary"><Icon Name="play" /> Run both</button>
+        </form>
+
+        @if (inputError is not null)
+        {
+            <p class="mt-3 text-sm text-fail">@inputError</p>
+        }
+        else if (dfaResult is not null && tmResult is not null)
+        {
+            <div class="mt-4 flex flex-wrap items-center gap-3 text-sm">
+                <span>DFA</span><VerdictBadge Verdict="dfaResult.Verdict" />
+                <span class="ml-3">Turing machine</span><VerdictBadge Verdict="tmResult.Verdict" />
+                <span class="ml-auto text-muted">By definition: <strong class="text-ink">@(language.Contains(ranWord) ? "w ∈ L" : "w ∉ L")</strong></span>
+            </div>
+
+            <div class="mt-5 rounded-xl border border-line bg-surface/50 p-4">
+                <div class="flex flex-wrap items-center gap-2">
+                    <p class="text-sm font-semibold">Step through the Turing machine</p>
+                    <span class="badge-muted ml-auto font-mono">step @index / @(tmResult.Path.Count - 1)</span>
+                    <button type="button" class="btn-icon" aria-label="First step" disabled="@(index == 0)" @onclick="() => index = 0"><Icon Name="reset" /></button>
+                    <button type="button" class="btn-icon" aria-label="Previous step" disabled="@(index == 0)" @onclick="() => index--"><Icon Name="step-back" /></button>
+                    <button type="button" class="btn-icon" aria-label="Next step" disabled="@(index == tmResult.Path.Count - 1)" @onclick="() => index++"><Icon Name="step-forward" /></button>
+                    <button type="button" class="btn-icon" aria-label="Last step" disabled="@(index == tmResult.Path.Count - 1)" @onclick="() => index = tmResult.Path.Count - 1"><Icon Name="arrow-right" /></button>
+                </div>
+                <input type="range" class="mt-3 w-full accent-[var(--pa-ink)]" min="0" max="@(tmResult.Path.Count - 1)" value="@index"
+                       aria-label="Step" @oninput="e => index = int.Parse(e.Value?.ToString() ?? string.Empty)" />
+                <div class="mt-3">
+                    <TapeView Tape="@tmResult.Path[index].Tape" Head="tmResult.Path[index].Head" Blank="MachineSchema.Blank" />
+                </div>
+                <p class="mt-3 text-sm leading-relaxed">@StepNarrator.Describe(tm, tmResult, index).Explanation</p>
+            </div>
+        }
+    </div>
+</section>
+
+@code {
+    private static readonly PatternLanguage[] Presets =
+    [
+        new(PatternRelation.StartsWith, "aaa", false),
+        new(PatternRelation.StartsWith, "aaa", true),
+        new(PatternRelation.EndsWith, "aaa", false),
+        new(PatternRelation.EndsWith, "aaa", true),
+        new(PatternRelation.Contains, "aaa", false),
+        new(PatternRelation.Contains, "aaa", true),
+        new(PatternRelation.Contains, "aba", false),
+        new(PatternRelation.Contains, "bbba", true)
+    ];
+
+    private PatternLanguage language = Presets[0];
+    private Automaton dfa = default!;
+    private Automaton tm = default!;
+    private string? patternError;
+
+    private string word = "aaab";
+    private string ranWord = "";
+    private string? inputError;
+    private ComputationResult? dfaResult;
+    private ComputationResult? tmResult;
+    private int index;
+    private string? dfaActive;
+
+    private string Query => $"{(language.Negated ? "not-" : "")}{language.Relation switch { PatternRelation.StartsWith => "starts", PatternRelation.EndsWith => "ends", _ => "contains" }}-{language.Pattern}";
+
+    private string? TmActive => tmResult is null ? null : tmResult.Path[index].State;
+    private string? TmRule => tmResult is null ? null : tmResult.Path[index].RuleId;
+
+    private string DfaExplanation => (language.Relation, language.Negated) switch
+    {
+        (PatternRelation.StartsWith, _) => $"q0 to q{language.Pattern.Length} check the first {language.Pattern.Length} symbols; a mismatch falls into the trap state d.",
+        (PatternRelation.EndsWith, _) => $"Each state remembers how much of {language.Pattern} the input currently ends with, so the machine always knows the last {language.Pattern.Length} symbols.",
+        _ => $"Each state remembers how much of {language.Pattern} has just been read; once all of it is found, q{language.Pattern.Length} keeps it found forever."
+    } + (language.Negated ? " For the negation, final and non-final states are swapped." : "");
+
+    private string TmExplanation => language.Relation switch
+    {
+        PatternRelation.StartsWith => $"> L# R moves to the first symbol, then each R checks the next one. After the last match, R# E Y R erases the tape and leaves the answer; any other symbol or # goes to E N R.",
+        PatternRelation.EndsWith => $"The head starts on the last #, so each L reads the input backwards. Matching all of {language.Pattern} leads to R# E Y R; anything else goes to E N R.",
+        _ => $"> L# goes to the start, then R moves one symbol at a time. A mismatch follows the arrow back to the longest part of {language.Pattern} still matched; reaching # first goes to E N R."
+    } + (language.Negated ? " For the negation, Y and N are swapped." : "");
+
+    protected override void OnInitialized()
+    {
+        Build();
+        Run();
+    }
+
+    private void Choose(PatternLanguage preset)
+    {
+        language = preset;
+        patternError = null;
+        Build();
+        Run();
+    }
+
+    private void Update(PatternRelation? relation = null, string? pattern = null, bool? negated = null)
+    {
+        var text = pattern ?? language.Pattern;
+        if (text.Length == 0 || text.Any(c => c is not ('a' or 'b')))
+        {
+            patternError = "Use a non-empty pattern of a's and b's.";
+            return;
+        }
+        patternError = null;
+        language = language with { Relation = relation ?? language.Relation, Pattern = text, Negated = negated ?? language.Negated };
+        Build();
+        Run();
+    }
+
+    private void Build()
+    {
+        dfa = PatternMachines.Dfa(language);
+        tm = PatternMachines.TuringMachine(language);
+    }
+
+    private void Run()
+    {
+        var w = Symbols.IsEmpty(word) ? "" : word.Trim();
+        if (w.Any(c => c is not ('a' or 'b')))
+        {
+            inputError = "Strings must use only a and b.";
+            dfaResult = tmResult = null;
+            dfaActive = null;
+            return;
+        }
+        inputError = null;
+        ranWord = w;
+        dfaResult = new DfaEngine(dfa).Run(w);
+        dfaActive = dfaResult.Path.Count > 0 ? dfaResult.Path[^1].State : null;
+        tmResult = MachineEngines.For(tm).Run(w);
+        index = 0;
+    }
+}

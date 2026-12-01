@@ -32,7 +32,7 @@
         "nfa" => "On abbab the machine can guess in several ways. One guess reaches q1 with all input read, so abbab is accepted.",
         "cfg" => "Each step rewrites the leftmost S, and the parse tree grows with it until only terminals remain.",
         "pda" => "Every a pushes an a; every b pops one. The input is read, the stack is empty and f is final, so aabb is accepted.",
-        "tm" => "The head marks an a as X, finds a matching b and marks it Y, then repeats.",
+        "tm" => "The head moves across #w#, checking one symbol at a time, then erases the tape and leaves Y or N.",
         _ => ""
     };
 
