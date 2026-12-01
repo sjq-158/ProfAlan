@@ -40,24 +40,24 @@ public static class TutorialLibrary
             [
                 new("The three operations",
                 [
-                    "α ∪ β matches anything either side matches. αβ matches a string of α followed by a string of β. α* matches zero or more strings of α joined together.",
+                    "α + β matches anything either side matches. αβ matches a string of α followed by a string of β. α* matches zero or more strings of α joined together.",
                     "Star binds tightest, then concatenation, then union, so ab* means a(b*), not (ab)*."
-                ], new("Reading an expression", ["a ∪ b      one a or one b", "ab*        a, then any number of b's", "(ab)*      any number of ab blocks"])),
+                ], new("Reading an expression", ["a + b      one a or one b", "ab*        a, then any number of b's", "(ab)*      any number of ab blocks"])),
                 new("Writing an expression from a description",
                 [
                     "Split the description into parts that must come in order, then fill each part with what may appear there.",
                     "For \"starts with a and ends with bb\", the string is an a, then anything, then bb."
-                ], new("Starts with a, ends with bb", ["a           the first symbol", "(a ∪ b)*    anything in the middle", "bb          the last two symbols", "a(a ∪ b)*bb"])),
+                ], new("Starts with a, ends with bb", ["a           the first symbol", "(a + b)*    anything in the middle", "bb          the last two symbols", "a(a + b)*bb"])),
                 new("Kleene's theorem",
                 [
                     "A language is regular exactly when some regular expression describes it, and exactly when some finite automaton accepts it.",
-                    "ProfAlan writes union as ∪ but also accepts + and |, and e for the empty string."
+                    "ProfAlan writes union as +, as in class, and also accepts + and |. It writes e for the empty string."
                 ])
             ],
             [
-                new("Which string does a(a ∪ b)*bb accept?", ["abb", "bbb", "ab"], 0, "abb starts with a and ends with bb; the middle part matches e."),
+                new("Which string does a(a + b)*bb accept?", ["abb", "bbb", "ab"], 0, "abb starts with a and ends with bb; the middle part matches e."),
                 new("What does ab* match?", ["Any number of ab blocks", "a followed by any number of b's", "Only ab"], 1, "Star binds tighter than concatenation, so ab* is a(b*)."),
-                new("Does (a ∪ b)* match the empty string?", ["Yes", "No"], 0, "Star allows zero repetitions, which gives e.")
+                new("Does (a + b)* match the empty string?", ["Yes", "No"], 0, "Star allows zero repetitions, which gives e.")
             ],
             "regex"),
 
@@ -75,9 +75,9 @@ public static class TutorialLibrary
                     "A configuration (q, w) is the current state and the unread input. One step reads a symbol: (q, aw) ⊢ (p, w) when δ(q, a) = p.",
                     "M accepts w iff (s, w) ⊢* (q, e) for some final state q."
                 ], new("Running abb", ["(q0, abb) ⊢ (q0, bb)", "         ⊢ (q1, b)", "         ⊢ (q2, e)    q2 ∈ F, accepted"])),
-                new("Trap states",
+                new("Dead states",
                 [
-                    "δ must be defined for every state and symbol. When a string can never be accepted once a symbol is read, send that arrow to a trap state that loops on every symbol and is not final."
+                    "δ must be defined for every state and symbol. When a string can never be accepted once a symbol is read, send that arrow to a dead state that loops on every symbol and is not final."
                 ])
             ],
             [
@@ -172,8 +172,9 @@ public static class TutorialLibrary
                 new("Drawing machines from basic machines",
                 [
                     "In class, a Turing machine is drawn as a combined machine. Each node is a basic machine: R and L move one cell, R# and L# move until the head is on #, E erases the tape, a symbol such as a or Y writes it, and SL, SR and C shift or copy the string.",
-                    "The start node is marked >. After a node finishes, the symbol under the head picks the next arrow; an unlabelled arrow is taken on any symbol, and the machine halts when no arrow matches."
-                ], new("Basic machines", ["R, L      move right or left one cell", "R#, L#    move until the head is on #", "E         erase the tape", "a, Y, N   write that symbol", "SL, SR, C shift left, shift right, copy"])),
+                    "The start node is marked >. After a node finishes, the symbol under the head picks the next arrow; an unlabelled arrow is taken on any symbol, and the machine halts when no arrow matches.",
+                    "A power repeats a machine, as in the notes: R²# means R# twice. An arrow labelled σ is taken on any symbol except # and remembers it, so a later σ node writes the same symbol back."
+                ], new("Basic machines", ["R, L      move right or left one cell", "R#, L#    move until the head is on #", "R²#, L²#  do R# or L# twice", "E         erase the tape", "a, Y, N   write that symbol", "σ         write the symbol remembered from a σ arrow", "SL, SR, C shift left, shift right, copy"])),
                 new("Deciding a language with Y and N",
                 [
                     "The tape starts as #w# with the head on the last #. A decider ends by erasing the tape and writing Y to accept or N to reject, as in R# E Y R and E N R.",
@@ -188,7 +189,7 @@ public static class TutorialLibrary
             [
                 new("What does the basic machine R# do?", ["Moves right one cell", "Moves right until the head is on #", "Erases the tape"], 1, "R# keeps moving right until it scans the blank #."),
                 new("Where is the head when the machine starts on #w#?", ["On the first #", "On the first symbol of w", "On the last #"], 2, "The head starts on the # right after w, which is why many machines begin with L#."),
-                new("How do you negate a decider drawn with Y and N?", ["Reverse every arrow", "Swap Y and N", "Add a trap state"], 1, "The machine still halts on every input; writing the opposite answer decides the complement.")
+                new("How do you negate a decider drawn with Y and N?", ["Reverse every arrow", "Swap Y and N", "Add a dead state"], 1, "The machine still halts on every input; writing the opposite answer decides the complement.")
             ],
             "tm")
     ];

@@ -6,17 +6,8 @@
     <h2 id="@($"{Topic}-examples")" class="lesson-heading">Worked examples</h2>
     <p class="mt-3 leading-relaxed">
         The same family of problems in this topic's notation: strings that start with, end with or contain a pattern,
-        and their negations. Pick one, or type your own pattern.
+        and their negations. Choose the relation, type a pattern such as aaa, aba or bbba, and tick Negation for "does not".
     </p>
-
-    <div class="mt-4 flex flex-wrap gap-2">
-        @foreach (var preset in Presets)
-        {
-            var on = preset == language;
-            <button type="button" class="@($"rounded-full border px-3 py-1 text-sm transition {(on ? "border-ink bg-ink text-surface" : "border-line bg-card hover:shadow-sm")}")"
-                    aria-pressed="@on" @onclick="() => Choose(preset)">@preset.Describe()</button>
-        }
-    </div>
 
     <div class="mt-4 flex flex-wrap items-end gap-3 rounded-2xl border border-line bg-card p-4">
         <div>
@@ -83,7 +74,7 @@
     <div class="mt-4 rounded-2xl border border-line bg-card p-5">
         <form class="flex flex-wrap items-end gap-3" @onsubmit="Run" @onsubmit:preventDefault="true">
             <div class="min-w-48 flex-1">
-                <label class="label" for="@($"{Topic}-word")">Test a string w</label>
+                <label class="label" for="@($"{Topic}-word")">Test a string w on the @TesterTarget above</label>
                 <input id="@($"{Topic}-word")" class="field field-mono" @bind="word" placeholder="e (empty string)" spellcheck="false" autocomplete="off" />
             </div>
             <button type="submit" class="btn btn-primary"><Icon Name="play" /> Check</button>
@@ -96,8 +87,8 @@
         else if (verdict is { } v)
         {
             <div class="mt-4 flex flex-wrap items-center gap-3 text-sm">
-                <span>@Heading</span><VerdictBadge Verdict="v" />
-                <span class="ml-auto text-muted">By definition: <strong class="text-ink">@(language.Contains(ranWord) ? "w ∈ L" : "w ∉ L")</strong></span>
+                <span>@TesterSource</span><VerdictBadge Verdict="v" />
+                <span class="ml-auto font-mono text-muted">w = @Symbols.Show(ranWord)</span>
             </div>
 
             @if (derivation is not null)
@@ -143,26 +134,13 @@
 @code {
     [Parameter, EditorRequired] public string Topic { get; set; } = "";
 
-    /// <summary>The problems from class, each with its negation, offered in every topic.</summary>
-    private static readonly PatternLanguage[] Presets =
-    [
-        new(PatternRelation.StartsWith, "aaa", false),
-        new(PatternRelation.StartsWith, "aaa", true),
-        new(PatternRelation.EndsWith, "aaa", false),
-        new(PatternRelation.EndsWith, "aaa", true),
-        new(PatternRelation.Contains, "aaa", false),
-        new(PatternRelation.Contains, "aaa", true),
-        new(PatternRelation.Contains, "aba", false),
-        new(PatternRelation.Contains, "bbba", true)
-    ];
-
-    private PatternLanguage language = Presets[0];
+    private PatternLanguage language = new(PatternRelation.StartsWith, "aaa", false);
     private string? patternError;
     private Automaton? machine;
     private string regex = "";
     private string grammarText = "";
 
-    private string word = "aaab";
+    private string word = "";
     private string ranWord = "";
     private string? inputError;
     private Verdict? verdict;
@@ -187,6 +165,23 @@
         _ => "Turing machine"
     };
 
+    /// <summary>What the tester runs: always the representation drawn above, never a hard-coded answer.</summary>
+    private string TesterTarget => Topic switch
+    {
+        "languages" => "set definition",
+        "regex" => "expression",
+        "cfg" => "grammar",
+        _ => "diagram"
+    };
+
+    private string TesterSource => Topic switch
+    {
+        "languages" => "The set definition",
+        "regex" => "The expression above",
+        "cfg" => "The grammar above",
+        _ => $"The {(Topic is "dfa" or "nfa" ? Heading : Heading.ToLowerInvariant())} above"
+    };
+
     private string? PlaygroundKind => Topic switch
     {
         "dfa" or "nfa" or "pda" or "tm" => Topic,
@@ -205,10 +200,10 @@
                     ? $"Every string over {{a, b}} that does not have the property \"{language.Describe()[(language.Describe().IndexOf("not ", StringComparison.Ordinal) + 4)..]}\". The two lists split Σ* between them."
                     : $"A string is in L exactly when it has the property; the lists show the shortest strings on each side.",
                 ("regex", _) when not => "A complement has no short textbook pattern, so this expression comes from the DFA by eliminating states one at a time. It is long, but it describes exactly the same language.",
-                ("regex", PatternRelation.StartsWith) => $"{p} first, then (a ∪ b)* for anything after it.",
-                ("regex", PatternRelation.EndsWith) => $"(a ∪ b)* for anything before {p}, which must come last.",
+                ("regex", PatternRelation.StartsWith) => $"{p} first, then (a + b)* for anything after it.",
+                ("regex", PatternRelation.EndsWith) => $"(a + b)* for anything before {p}, which must come last.",
                 ("regex", _) => $"Anything, then {p}, then anything: {p} can appear at any position.",
-                ("dfa", PatternRelation.StartsWith) => $"q0 to q{p.Length} check the first {p.Length} symbols; a mismatch falls into the trap state d." + (not ? " For the negation, final and non-final states are swapped." : ""),
+                ("dfa", PatternRelation.StartsWith) => $"q0 to q{p.Length} check the first {p.Length} symbols; a mismatch falls into the dead state d." + (not ? " For the negation, final and non-final states are swapped." : ""),
                 ("dfa", _) => $"Each state remembers how much of {p} has just been read." + (not ? " For the negation, final and non-final states are swapped." : ""),
                 ("nfa", _) when not => "An NFA cannot simply swap final states, because a string may have several runs. So the negation is built as a DFA first; every DFA is also an NFA.",
                 ("nfa", _) => $"The arrow labelled {p} reads the whole pattern in one move, as in the class notes; the a, b loops guess where it begins and ends.",
@@ -237,19 +232,7 @@
         </div>
     };
 
-    protected override void OnInitialized()
-    {
-        Build();
-        Run();
-    }
-
-    private void Choose(PatternLanguage preset)
-    {
-        language = preset;
-        patternError = null;
-        Build();
-        Run();
-    }
+    protected override void OnInitialized() => Build();
 
     private void Update(PatternRelation? relation = null, string? pattern = null, bool? negated = null)
     {
@@ -262,7 +245,7 @@
         patternError = null;
         language = language with { Relation = relation ?? language.Relation, Pattern = text, Negated = negated ?? language.Negated };
         Build();
-        Run();
+        if (verdict is not null) Run();
     }
 
     private void Build()

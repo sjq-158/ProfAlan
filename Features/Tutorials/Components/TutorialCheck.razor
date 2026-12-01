@@ -1,7 +1,11 @@
-@* A short multiple-choice check at the end of a tutorial; answers are revealed as soon as one is picked. *@
+@* A short multiple-choice check at the end of a tutorial. Each question can be answered once; the answer is revealed and saved. *@
 @using ProfAlan.Features.Tutorials.Models
+@using ProfAlan.Features.Tutorials.Services
+@inject TutorialProgress Progress
 
-<div class="space-y-4">
+<p class="mt-3 flex items-center gap-2 text-sm text-muted"><Icon Name="info" Class="size-4" /> You can answer each question only once, so read it carefully before you pick.</p>
+
+<div class="mt-4 space-y-4">
     @for (var q = 0; q < Questions.Count; q++)
     {
         var index = q;
@@ -14,7 +18,7 @@
                 {
                     var option = o;
                     var state = picked is null ? "" : option == question.Answer ? "is-right" : option == picked ? "is-wrong" : "is-dim";
-                    <button type="button" class="@($"check-option {state}")" disabled="@(picked is not null)" @onclick="() => PickAsync(index, option)">
+                    <button type="button" class="@($"check-option {state}")" disabled="@(picked is not null || !loaded)" @onclick="() => PickAsync(index, option)">
                         @question.Options[option]
                     </button>
                 }
@@ -33,31 +37,35 @@
     {
         <div class="pop-in flex flex-wrap items-center gap-3 rounded-2xl bg-ink px-5 py-4 text-surface">
             <Icon Name="@(Score == Questions.Count ? "star" : "info")" Class="size-5 text-highlight" />
-            <p class="flex-1 font-semibold">@Score of @Questions.Count correct. @(Score == Questions.Count ? "Topic complete." : "Read the lesson again and retry.")</p>
-            <button type="button" class="rounded-full border border-surface/60 px-4 py-1.5 text-sm font-semibold transition hover:bg-surface hover:text-ink" @onclick="Reset">Try again</button>
+            <p class="flex-1 font-semibold">@Score of @Questions.Count correct. Topic complete. @(Score == Questions.Count ? "" : "Read the explanations above for the ones you missed.")</p>
         </div>
     }
 </div>
 
 @code {
     [Parameter, EditorRequired] public IReadOnlyList<CheckQuestion> Questions { get; set; } = [];
-    [Parameter] public EventCallback OnPassed { get; set; }
+    [Parameter, EditorRequired] public string Slug { get; set; } = "";
+    [Parameter] public EventCallback<int> OnFinished { get; set; }
 
     private int?[] picks = [];
+    private bool loaded;
 
     private int Answered => picks.Count(p => p is not null);
     private int Score => picks.Where((p, i) => p == Questions[i].Answer).Count();
 
-    protected override void OnParametersSet()
+    protected override async Task OnParametersSetAsync()
     {
-        if (picks.Length != Questions.Count) picks = new int?[Questions.Count];
+        loaded = false;
+        picks = new int?[Questions.Count];
+        picks = await Progress.AnswersAsync(Slug, Questions.Count);
+        loaded = true;
     }
 
     private async Task PickAsync(int question, int option)
     {
+        if (picks[question] is not null) return;
         picks[question] = option;
-        if (Answered == Questions.Count && Score == Questions.Count) await OnPassed.InvokeAsync();
+        await Progress.SaveAnswersAsync(Slug, picks);
+        if (Answered == Questions.Count) await OnFinished.InvokeAsync(Score);
     }
-
-    private void Reset() => picks = new int?[Questions.Count];
 }

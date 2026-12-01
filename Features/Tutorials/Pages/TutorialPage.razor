@@ -25,21 +25,24 @@ else
         </div>
     </div>
 
-    <div class="mx-auto grid max-w-7xl gap-10 px-4 pb-28 pt-8 sm:px-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
-        <article @key="tutorial.Slug" class="min-w-0">
+    <div class="mx-auto grid max-w-7xl gap-8 px-4 pb-28 pt-8 sm:px-6 lg:grid-cols-[15rem_minmax(0,1fr)] lg:gap-12">
+        <TutorialSidebar Current="@tutorial.Slug" Completed="completed" Sections="Sections" />
+
+        <article @key="tutorial.Slug" class="min-w-0 max-w-3xl">
             <header class="fade-up text-center">
                 <p class="eyebrow">Topic @tutorial.Number</p>
                 <h1 class="mt-2 font-display text-4xl sm:text-5xl">@tutorial.Title</h1>
             </header>
             <p class="fade-up mt-6 text-lg leading-relaxed" style="animation-delay:.08s">@tutorial.Intro</p>
 
-            <h2 class="lesson-heading">Illustration</h2>
+            <h2 id="illustration" class="lesson-heading">Illustration</h2>
             <TutorialIllustration Slug="@tutorial.Slug" />
 
-            @foreach (var lesson in tutorial.Lessons)
+            @for (var l = 0; l < tutorial.Lessons.Count; l++)
             {
+                var lesson = tutorial.Lessons[l];
                 <section data-reveal>
-                    <h2 class="lesson-heading">@lesson.Heading</h2>
+                    <h2 id="@($"lesson-{l + 1}")" class="lesson-heading">@lesson.Heading</h2>
                     @foreach (var paragraph in lesson.Paragraphs)
                     {
                         <p class="mt-3 leading-relaxed">@paragraph</p>
@@ -69,8 +72,8 @@ else
 
             <WorkedExamples @key="tutorial.Slug" Topic="@tutorial.Slug" />
 
-            <h2 class="lesson-heading">Check yourself</h2>
-            <TutorialCheck Questions="tutorial.Questions" OnPassed="MarkPassedAsync" />
+            <h2 id="check" class="lesson-heading">Check yourself</h2>
+            <TutorialCheck @key="@($"check-{tutorial.Slug}")" Slug="@tutorial.Slug" Questions="tutorial.Questions" OnFinished="MarkFinishedAsync" />
 
             <div class="mt-10 flex flex-wrap items-center justify-between gap-3 border-t border-line pt-6">
                 @if (Previous is { } previous)
@@ -92,17 +95,25 @@ else
                 }
             </div>
         </article>
-
-        <aside class="min-w-0">
-            <TutorChat @key="@($"chat-{tutorial.Slug}")" Topic="@tutorial.Title" Suggestions="Suggestions" />
-        </aside>
     </div>
+
+    <TutorChat @key="@($"chat-{tutorial.Slug}")" Topic="@tutorial.Title" Suggestions="Suggestions" />
 }
 
 @code {
     [Parameter] public string Slug { get; set; } = "";
 
     private Tutorial? tutorial;
+    private IReadOnlySet<string> completed = new HashSet<string>();
+
+    private IReadOnlyList<(string Id, string Title)> Sections => tutorial is null ? [] :
+    [
+        ("illustration", "Illustration"),
+        .. tutorial.Lessons.Select((lesson, i) => ($"lesson-{i + 1}", lesson.Heading)),
+        .. tutorial.Slug == "tm" ? new[] { ("tm-functions", "Functions you can use") } : [],
+        ($"{tutorial.Slug}-examples", "Worked examples"),
+        ("check", "Check yourself")
+    ];
 
     private Tutorial? Previous => tutorial is null ? null : TutorialLibrary.All.FirstOrDefault(t => t.Number == tutorial.Number - 1);
     private Tutorial? Next => tutorial is null ? null : TutorialLibrary.All.FirstOrDefault(t => t.Number == tutorial.Number + 1);
@@ -118,12 +129,14 @@ else
     {
         tutorial = TutorialLibrary.Find(Slug);
         if (tutorial is not null) await Progress.MarkOpenedAsync(tutorial.Slug);
+        completed = await Progress.CompletedAsync();
     }
 
-    private async Task MarkPassedAsync()
+    private async Task MarkFinishedAsync(int score)
     {
         if (tutorial is null) return;
         await Progress.MarkCompletedAsync(tutorial.Slug);
-        Notifier.Success($"{tutorial.Title} complete.");
+        completed = await Progress.CompletedAsync();
+        Notifier.Success($"{tutorial.Title} complete: {score} of {tutorial.Questions.Count} correct.");
     }
 }

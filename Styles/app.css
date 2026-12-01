@@ -641,6 +641,7 @@
 
 .lesson-heading {
   @apply mt-12 mb-4 flex items-center gap-3 font-display text-3xl;
+  scroll-margin-top: 8rem;
 }
 
 .lesson-heading::before {

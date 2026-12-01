@@ -1,0 +1,66 @@
+@* The tutorials sidebar: every topic with its progress, and the sections of the open topic. Folds into a menu on small screens. *@
+@using ProfAlan.Features.Tutorials.Services
+
+<aside class="min-w-0 lg:sticky lg:top-32 lg:max-h-[calc(100vh-9rem)] lg:self-start lg:overflow-y-auto" aria-label="Tutorials">
+    <details class="group rounded-2xl border border-line bg-card lg:hidden">
+        <summary class="flex cursor-pointer list-none items-center gap-2 px-4 py-3 text-sm font-semibold">
+            <Icon Name="book" Class="size-4" /> @(Current is null ? "All topics" : $"Topic {CurrentTutorial?.Number}: {CurrentTutorial?.Title}")
+            <Icon Name="chevron-down" Class="ml-auto size-4 transition group-open:rotate-180" />
+        </summary>
+        <div class="border-t border-line p-2">@Topics</div>
+    </details>
+
+    <nav class="hidden lg:block">
+        <p class="px-3 text-xs font-semibold uppercase tracking-[0.14em] text-muted">Tutorials</p>
+        <div class="mt-2">@Topics</div>
+
+        @if (Sections.Count > 0)
+        {
+            <p class="mt-6 px-3 text-xs font-semibold uppercase tracking-[0.14em] text-muted">On this page</p>
+            <ul class="mt-2 border-l border-line">
+                @foreach (var (id, title) in Sections)
+                {
+                    <li><a href="@($"tutorials/{Current}#{id}")" class="-ml-px block border-l border-transparent py-1 pl-4 pr-2 text-sm text-muted transition hover:border-ink hover:text-ink">@title</a></li>
+                }
+            </ul>
+        }
+    </nav>
+</aside>
+
+@code {
+    /// <summary>The slug of the open topic, or null on the tutorials overview.</summary>
+    [Parameter] public string? Current { get; set; }
+    [Parameter] public IReadOnlySet<string> Completed { get; set; } = new HashSet<string>();
+    [Parameter] public IReadOnlyList<(string Id, string Title)> Sections { get; set; } = [];
+
+    private Models.Tutorial? CurrentTutorial => Current is null ? null : TutorialLibrary.Find(Current);
+
+    private RenderFragment Topics => __builder =>
+    {
+        <ul class="space-y-0.5">
+            <li>
+                <a href="tutorials" class="@Item(Current is null)" aria-current="@(Current is null ? "page" : null)">
+                    <Icon Name="layout" Class="size-4 shrink-0" />
+                    <span class="flex-1">Overview</span>
+                </a>
+            </li>
+            @foreach (var tutorial in TutorialLibrary.All)
+            {
+                var here = tutorial.Slug == Current;
+                <li>
+                    <a href="@($"tutorials/{tutorial.Slug}")" class="@Item(here)" aria-current="@(here ? "page" : null)">
+                        <span class="w-4 shrink-0 text-center font-mono text-xs opacity-70">@tutorial.Number</span>
+                        <span class="min-w-0 flex-1 leading-snug">@tutorial.Title</span>
+                        @if (Completed.Contains(tutorial.Slug))
+                        {
+                            <span class="grid size-5 shrink-0 place-items-center rounded-full bg-pass text-white" title="Check completed"><Icon Name="check" Class="size-3" StrokeWidth="3" /></span>
+                        }
+                    </a>
+                </li>
+            }
+        </ul>
+    };
+
+    private static string Item(bool here) =>
+        $"flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm transition {(here ? "bg-ink font-semibold text-surface" : "text-ink hover:bg-soft")}";
+}

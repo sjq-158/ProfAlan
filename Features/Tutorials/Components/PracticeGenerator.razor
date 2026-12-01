@@ -22,8 +22,7 @@
                 }
             </div>
             <div class="space-y-3 p-5 text-sm">
-                <p class="leading-relaxed">Powered by Google Gemini on the free tier. It works right away with ProfAlan's key, or with your own.</p>
-                <AiKeySettings />
+                <p class="leading-relaxed">Powered by Google Gemini on the free tier. It works right away, with nothing to set up.</p>
             </div>
         </section>
 
@@ -73,7 +72,7 @@
                 {
                     <div>
                         <label class="label" for="explain-text">Regular expression, grammar or set notation</label>
-                        <textarea id="explain-text" rows="3" class="field field-mono" @bind="languageText" placeholder="(a ∪ b)*bba(a ∪ b)*"></textarea>
+                        <textarea id="explain-text" rows="3" class="field field-mono" @bind="languageText" placeholder="(a + b)*bba(a + b)*"></textarea>
                     </div>
                     <button type="button" class="btn btn-primary w-full" disabled="@(!Ready || busy || string.IsNullOrWhiteSpace(languageText))" @onclick="ExplainAsync">
                         @if (busy) { <Spinner /> } else { <Icon Name="book" /> }
@@ -215,14 +214,6 @@
 
     private bool Ready => Gemini.Ready;
 
-    protected override async Task OnInitializedAsync()
-    {
-        Gemini.KeyChanged += OnKeyChanged;
-        await Gemini.LoadKeyAsync();
-    }
-
-    private void OnKeyChanged() => InvokeAsync(StateHasChanged);
-
     private string PlaygroundHref => problem?.Quiz.AnswerKind switch
     {
         AnswerKind.Regex => "playground?kind=regex",
@@ -311,7 +302,6 @@
 
     public void Dispose()
     {
-        Gemini.KeyChanged -= OnKeyChanged;
         cancel.Cancel();
         cancel.Dispose();
     }

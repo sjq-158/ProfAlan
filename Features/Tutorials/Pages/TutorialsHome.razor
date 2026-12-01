@@ -6,7 +6,9 @@
 
 <PageTitle>Tutorials · ProfAlan</PageTitle>
 
-<div class="mx-auto grid max-w-7xl gap-8 px-4 py-8 sm:px-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
+<div class="mx-auto grid max-w-7xl gap-8 px-4 pb-28 pt-8 sm:px-6 lg:grid-cols-[15rem_minmax(0,1fr)] lg:gap-12">
+    <TutorialSidebar Completed="completed" />
+
     <main class="min-w-0">
         <p class="eyebrow">Tutorials</p>
         <h1 class="mt-2 font-display text-4xl sm:text-5xl">What's for today?</h1>
@@ -25,17 +27,15 @@
                     </span>
                     @if (done)
                     {
-                        <span class="grid size-6 shrink-0 place-items-center rounded-full bg-pass text-white" title="Check passed"><Icon Name="check" Class="size-3.5" StrokeWidth="3" /></span>
+                        <span class="grid size-6 shrink-0 place-items-center rounded-full bg-pass text-white" title="Check completed"><Icon Name="check" Class="size-3.5" StrokeWidth="3" /></span>
                     }
                 </a>
             }
         </div>
     </main>
-
-    <aside class="min-w-0">
-        <TutorChat Topic="automata theory" Suggestions="Suggestions" />
-    </aside>
 </div>
+
+<TutorChat Topic="automata theory" Suggestions="Suggestions" />
 
 @code {
     private static readonly string[] Suggestions =
