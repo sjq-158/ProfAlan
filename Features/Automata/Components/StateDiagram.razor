@@ -5,7 +5,7 @@
 <div class="flex h-full flex-col">
     @if (!ReadOnly)
     {
-        <div class="flex flex-wrap items-center gap-1.5 border-b border-line px-3 py-2">
+        <div data-tour="tools" class="flex flex-wrap items-center gap-1.5 border-b border-line px-3 py-2">
             <div class="flex items-center gap-1 rounded-lg border border-line p-0.5" role="toolbar" aria-label="Canvas tools">
                 @ToolButton(DiagramTool.Select, "pointer", "Select, move and pan (V)")
                 @ToolButton(DiagramTool.State, "state", "Add state (S)")
@@ -21,7 +21,7 @@
         </div>
     }
 
-    <div class="relative min-h-0 flex-1 overflow-hidden" @onpointerup="CancelPlacement" @onpointerleave="CancelPlacement">
+    <div data-tour="canvas" class="relative min-h-0 flex-1 overflow-hidden" @onpointerup="CancelPlacement">
         <div @ref="canvas" class="h-full outline-none" tabindex="@(ReadOnly ? -1 : 0)" @onkeydown="OnKeyDown">
             <svg @ref="svg" viewBox="@ViewBox" preserveAspectRatio="xMidYMid meet"
                  class="@($"block h-full w-full touch-none select-none text-ink {CanvasCursor}")"
@@ -94,7 +94,7 @@
                     </g>
                     @if (!ReadOnly && isSelected && tool == DiagramTool.Select)
                     {
-                        var hx = s.X + NodeRadius + 16;
+                        var hx = s.X + Reach(Machine, s, 1, 0) + 16;
                         <g class="cursor-crosshair" @onpointerdown="e => StartConnector(e, s)" @onpointerdown:stopPropagation="true">
                             <title>Drag to another state to add a transition</title>
                             <circle cx="@F(hx)" cy="@F(s.Y)" r="8" fill="var(--pa-ink)" />
@@ -106,7 +106,7 @@
                 @if (!ReadOnly && Callout is { } note && ActiveState is not null && Machine.FindState(ActiveState) is { } at)
                 {
                     var k = CalloutScale();
-                    var gap = NodeRadius + 16 * k;
+                    var gap = Reach(Machine, at, 1, 0) + 16 * k;
                     var flip = at.X + gap + CalloutWidth * k > pan.X + Width / zoom;
                     var x = flip ? at.X - gap - CalloutWidth * k : at.X + gap;
                     var tone = Outcome switch { Verdict.Accepted => "is-accept", Verdict.Rejected or Verdict.DidNotHalt => "is-reject", _ => "" };
@@ -124,7 +124,7 @@
                 @if (placing is { } ghost && placingVisible)
                 {
                     <g class="pointer-events-none" opacity="0.55">
-                        @StateShape(new StateNode { Name = "q?", X = pointer.X, Y = pointer.Y, IsInitial = ghost.Initial, IsFinal = ghost.Final, IsHalting = ghost.Halting }, false, false)
+                        @StateShape(new StateNode { Name = "q?", X = pointer.X, Y = pointer.Y, IsInitial = ghost.Initial, IsFinal = ghost.Final, IsHalting = ghost.Halting, Machine = ghost.Machine }, false, false)
                     </g>
                 }
             </svg>
@@ -132,16 +132,27 @@
 
         @if (!ReadOnly)
         {
-            <div class="absolute left-3 top-3 flex flex-col gap-1 rounded-xl border border-line bg-card/95 p-1.5 shadow-sm" role="group" aria-label="Shapes">
-                <p class="px-1.5 pb-1 pt-0.5 text-xs font-semibold uppercase tracking-[0.12em] text-muted">Shapes</p>
-                @foreach (var item in Palette)
+            <div data-tour="palette" class="@($"absolute left-3 top-3 rounded-xl border border-line bg-card/95 p-1.5 shadow-sm {(Machine.IsMachineSchema ? "grid w-40 grid-cols-3 gap-0.5" : "flex flex-col gap-1")}")" role="group" aria-label="Shapes">
+                <button type="button" class="col-span-3 flex items-center justify-between gap-2 px-1.5 pb-1 pt-0.5 text-xs font-semibold uppercase tracking-[0.12em] text-muted hover:text-ink"
+                        aria-expanded="@PaletteOpen" @onclick="() => paletteOpen = !PaletteOpen">
+                    @(Machine.IsMachineSchema ? "Machines" : "Shapes")
+                    <Icon Name="chevron-down" Class="@($"size-3.5 transition {(PaletteOpen ? "rotate-180" : "")}")" />
+                </button>
+                @foreach (var item in PaletteOpen ? Palette : Array.Empty<PaletteItem>())
                 {
                     <button type="button" title="@($"Drag onto the canvas to add {item.Label.ToLowerInvariant()}")"
-                            class="flex cursor-grab items-center gap-2 rounded-lg px-1.5 py-1 text-left text-xs transition hover:bg-soft active:cursor-grabbing"
+                            class="@($"flex cursor-grab items-center gap-2 rounded-lg px-1.5 py-1 text-left text-xs transition hover:bg-soft active:cursor-grabbing {(item.Machine.Contains(' ') ? "col-span-3" : "")}")"
                             @onpointerdown="e => StartPlacement(e, item)" @onpointerdown:preventDefault="true"
                             @onclick="() => AddStateAtAsync((pan.X + Width / zoom / 2, pan.Y + Height / zoom / 2), item)">
-                        <svg viewBox="-20 -14 40 28" class="h-6 w-9 shrink-0 text-ink" aria-hidden="true">@PaletteIcon(item)</svg>
-                        <span class="hidden sm:inline">@item.Label</span>
+                        @if (Machine.IsMachineSchema)
+                        {
+                            <span class="w-full whitespace-nowrap text-center font-mono text-xs font-semibold">@SchemaTokens(item.Machine)</span>
+                        }
+                        else
+                        {
+                            <svg viewBox="-20 -14 40 28" class="h-6 w-9 shrink-0 text-ink" aria-hidden="true">@PaletteIcon(item)</svg>
+                            <span class="hidden sm:inline">@item.Label</span>
+                        }
                     </button>
                 }
             </div>
@@ -182,7 +193,7 @@
 
     private enum DiagramTool { Select, State, Transition }
 
-    private sealed record PaletteItem(string Label, bool Initial, bool Final, bool Halting);
+    private sealed record PaletteItem(string Label, bool Initial, bool Final, bool Halting, string Machine = "");
 
     private const double MinZoom = 0.25;
     private const double MaxZoom = 4;
@@ -211,9 +222,15 @@
     private double panScale = 1;
 
     private PaletteItem? placing;
+    private bool? paletteOpen;
+
+    /// <summary>Open by default on an empty canvas; folded away once there is a diagram to look at.</summary>
+    private bool PaletteOpen => paletteOpen ?? Machine.States.Count == 0;
     private bool placingVisible;
 
-    private IReadOnlyList<PaletteItem> Palette => Machine.Kind == MachineKind.Turing
+    private IReadOnlyList<PaletteItem> Palette => Machine.IsMachineSchema
+        ? SchemaPalette
+        : Machine.Kind == MachineKind.Turing
         ?
         [
             new("State", false, false, false),
@@ -227,6 +244,45 @@
             new("Initial state", true, false, false),
             new("Final state", false, true, false)
         ];
+
+    /// <summary>The basic machines from class, plus a write machine for each input symbol and the blank.</summary>
+    private IReadOnlyList<PaletteItem> SchemaPalette =>
+    [
+        new("move right", false, false, false, "R"),
+        new("move left", false, false, false, "L"),
+        new("right until #", false, false, false, "R#"),
+        new("left until #", false, false, false, "L#"),
+        new("erase", false, false, false, "E"),
+        new("copy", false, false, false, "C"),
+        new("shift left", false, false, false, "SL"),
+        new("shift right", false, false, false, "SR"),
+        .. Machine.Alphabet.Select(c => new PaletteItem($"write {c}", false, false, false, c.ToString())),
+        new("write #", false, false, false, "#"),
+        new("accept", false, false, false, "R# E Y R"),
+        new("reject", false, false, false, "E N R")
+    ];
+
+    /// <summary>Prints machine text the way it is written in class: R# with a subscript #, Y and N circled.</summary>
+    private static RenderFragment SchemaTokens(string machine) => __builder =>
+    {
+        var tokens = MachineSchema.TryParse(machine, out var parts, out _) ? parts.Select(p => p.Token).ToList() : [machine];
+        for (var i = 0; i < tokens.Count; i++)
+        {
+            var token = tokens[i];
+            if (i > 0)
+            {
+                @(" ")
+            }
+            if (token is "R#" or "L#")
+            {
+                @token[0]<sub class="text-[0.7em]">#</sub>
+            }
+            else
+            {
+                @(token switch { "Y" => "Ⓨ", "N" => "Ⓝ", _ => token })
+            }
+        }
+    };
 
     private string OutcomeColor => Outcome switch
     {
@@ -270,7 +326,9 @@
     private string CanvasCursor => ReadOnly ? "" : placing is not null ? "cursor-copy"
         : panning ? "cursor-grabbing" : tool == DiagramTool.State ? "cursor-crosshair" : "";
 
-    private string Hint => tool switch
+    private string Hint => Machine.IsMachineSchema && tool == DiagramTool.Select
+        ? "Drag machines in from the palette, then drag a node's + handle to connect it. Label arrows with the scanned symbol."
+        : tool switch
     {
         DiagramTool.State => "Click empty space to add a state. Double-click a state to toggle final.",
         DiagramTool.Transition => "Drag from one state to another (or onto itself) to add a transition.",
@@ -300,6 +358,12 @@
 
     private RenderFragment StateShape(StateNode s, bool isActive, bool isSelected) => __builder =>
     {
+        if (Machine.IsMachineSchema)
+        {
+            @SchemaShape(s, isActive, isSelected)
+            return;
+        }
+
         // The start state is marked with a ">" just left of its dot, as in the class notes.
         if (s.IsInitial)
         {
@@ -326,6 +390,42 @@
                   class="@($"fill-current font-mono {LabelSize} {(isActive ? "font-semibold" : "")}")"
                   paint-order="stroke" stroke="var(--pa-card)" stroke-width="4" stroke-linejoin="round">@s.Name</text>
         </g>
+    };
+
+    private RenderFragment SchemaShape(StateNode s, bool isActive, bool isSelected) => __builder =>
+    {
+        var half = SchemaHalfWidth(s);
+        const double h = SchemaHalfHeight;
+        if (s.IsInitial)
+        {
+            var tip = s.X - half - 5;
+            <path d="@($"M {F(tip - 11)} {F(s.Y - 8)} L {F(tip)} {F(s.Y)} L {F(tip - 11)} {F(s.Y + 8)}")"
+                  fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" />
+        }
+        <rect x="@F(s.X - half)" y="@F(s.Y - h)" width="@F(half * 2)" height="@F(h * 2)" rx="@F(h)"
+              fill="@(isActive ? OutcomeColor : "var(--pa-card)")" fill-opacity="@(isActive ? 1 : 0.85)"
+              stroke="@(isActive ? OutcomeColor : isSelected ? "currentColor" : "transparent")" stroke-width="1.5"
+              stroke-dasharray="@(isSelected && !isActive ? "4 3" : null)" class="@(isActive && Outcome is null ? "state-active" : "")" />
+        <g>
+            <text x="@F(s.X)" y="@F(s.Y + 5.5)" text-anchor="middle"
+                  class="@($"font-mono {(ReadOnly ? "text-[22px]" : "text-[17px]")} font-semibold")" fill="@(isActive ? "var(--pa-surface)" : "currentColor")">@SchemaSvgTokens(s.Machine)</text>
+        </g>
+    };
+
+    /// <summary>The SVG version of <see cref="SchemaTokens"/>, using tspans for the subscript.</summary>
+    private static RenderFragment SchemaSvgTokens(string machine) => __builder =>
+    {
+        var tokens = MachineSchema.TryParse(machine, out var parts, out _) ? parts.Select(p => p.Token).ToList() : [machine];
+        for (var i = 0; i < tokens.Count; i++)
+        {
+            var token = tokens[i];
+            var text = (i > 0 ? " " : "") + (token is "R#" or "L#" ? token[..1] : token switch { "Y" => "Ⓨ", "N" => "Ⓝ", _ => token });
+            <tspan>@text</tspan>
+            if (token is "R#" or "L#")
+            {
+                <tspan baseline-shift="sub" font-size="0.65em">#</tspan>
+            }
+        }
     };
 
     private RenderFragment PaletteIcon(PaletteItem item) => __builder =>
@@ -426,7 +526,7 @@
         }
         if (tool == DiagramTool.State)
         {
-            await AddStateAtAsync(ToWorld(e.ClientX, e.ClientY), new PaletteItem("State", false, false, false));
+            await AddStateAtAsync(ToWorld(e.ClientX, e.ClientY), new PaletteItem("State", false, false, false, Machine.IsMachineSchema ? "R" : ""));
             return;
         }
         ClearSelection();
@@ -468,6 +568,13 @@
     private void OnPointerMove(PointerEventArgs e)
     {
         if (ReadOnly) return;
+
+        // A palette drag survives crossing overlays; it ends only when the button is released.
+        if (placing is not null && e.Buttons == 0)
+        {
+            CancelPlacement();
+            return;
+        }
 
         if (panning)
         {
@@ -536,6 +643,7 @@
         if (item.Initial) Machine.MakeInitial(state);
         state.IsFinal = item.Final;
         state.IsHalting = item.Halting;
+        if (Machine.IsMachineSchema && item.Machine.Length > 0) state.Machine = item.Machine;
         selectedState = state.Name;
         selectedEdge = null;
         await NotifyChangedAsync();
@@ -566,6 +674,11 @@
                 }
                 rule.Read = free;
                 break;
+            case MachineKind.Turing when Machine.IsMachineSchema:
+                // Label the new arrow with the first symbol this node does not branch on yet.
+                var used = Machine.Transitions.Where(t => t.From == from).SelectMany(t => MachineSchema.ArrowSymbols(t.Read)).ToHashSet();
+                rule.Read = MachineSchema.TapeSymbols(Machine).Where(c => !used.Contains(c)).Select(c => c.ToString()).FirstOrDefault() ?? "";
+                break;
             case MachineKind.Turing:
                 var read = Machine.TapeAlphabet().Select(c => c.ToString())
                     .FirstOrDefault(a => a != Symbols.LeftEnd.ToString() && !Machine.Transitions.Any(t => t.From == from && t.Read == a));
@@ -592,7 +705,7 @@
 
     private async Task ToggleFinal(StateNode s)
     {
-        if (ReadOnly) return;
+        if (ReadOnly || Machine.IsMachineSchema) return;
         if (Machine.Kind == MachineKind.Turing) s.IsHalting = !s.IsHalting;
         else s.IsFinal = !s.IsFinal;
         await NotifyChangedAsync();

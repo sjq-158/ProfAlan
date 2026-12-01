@@ -62,9 +62,17 @@
     private Counterexample? difference;
     private Derivation? derivation;
 
+    private Automaton tmMachine = default!;
+
+    private string TmConfig(Configuration c) =>
+        $"({TmLabel(c.State)}, {c.Tape[..c.Head]}[{c.Tape[c.Head]}]{c.Tape[(c.Head + 1)..]})";
+
+    private string TmLabel(string node) => tmMachine.FindState(node) is { } n ? DiagramGeometry.SchemaText(n) : node;
+
     protected override void OnInitialized()
     {
-        var tm = new TuringEngine(SampleLibrary.Find("tm-anbn")!.Build()).Run("aabb");
+        tmMachine = SampleLibrary.Find("tm-starts-aaa")!.Build();
+        var tm = MachineEngines.For(tmMachine).Run("aaab");
         tmPath = tm.Path;
         tmStep = tm.Path[Math.Min(6, tm.Path.Count - 1)];
 
@@ -130,19 +138,19 @@
 
     private RenderFragment VisualizerSnap => __builder =>
     {
-        <PreviewFrame Title="TM deciding aⁿbⁿ on w = aabb">
+        <PreviewFrame Title="TM: starts with aaa, on w = aaab">
             <div class="space-y-5 p-6">
                 <div class="flex items-center gap-2 text-sm">
                     <span class="text-muted">State</span>
-                    <span class="rounded-md bg-ink px-2 py-0.5 font-mono text-surface">@tmStep.State</span>
+                    <span class="rounded-md bg-ink px-2 py-0.5 font-mono text-surface">@TmLabel(tmStep.State)</span>
                     <span class="badge-muted ml-auto font-mono">step 6 / @(tmPath.Count - 1)</span>
                 </div>
-                <TapeView Tape="@tmStep.Tape" Head="tmStep.Head" />
+                <TapeView Tape="@tmStep.Tape" Head="tmStep.Head" Blank="MachineSchema.Blank" />
                 <div class="grid gap-4 sm:grid-cols-[1fr_auto]">
                     <ol class="space-y-1 rounded-lg border border-line bg-surface/50 p-4 font-mono text-[14px]">
                         @for (var i = 0; i <= 6 && i < tmPath.Count; i++)
                         {
-                            <li class="@(i == 6 ? "rounded bg-ink px-1 text-surface" : "")">@(i == 0 ? "  " : "⊢ ")@ConfigurationNotation.Format(MachineKind.Turing, tmPath[i])</li>
+                            <li class="@(i == 6 ? "rounded bg-ink px-1 text-surface" : "")">@(i == 0 ? "  " : "⊢ ")@TmConfig(tmPath[i])</li>
                         }
                     </ol>
                     <div>

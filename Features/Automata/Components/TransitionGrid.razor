@@ -1,3 +1,9 @@
+@if (Machine.IsMachineSchema)
+{
+    <SchemaTable Machine="Machine" OnChanged="OnChanged" />
+}
+else
+{
 <div class="flex h-full flex-col gap-5 overflow-y-auto p-5 text-sm">
     <section>
         <div class="mb-2 flex items-center justify-between">
@@ -178,6 +184,7 @@
         }
     </section>
 </div>
+}
 
 @code {
     [Parameter, EditorRequired] public Automaton Machine { get; set; } = default!;

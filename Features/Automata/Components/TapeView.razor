@@ -16,6 +16,7 @@
 @code {
     [Parameter, EditorRequired] public string Tape { get; set; } = "";
     [Parameter] public int Head { get; set; }
+    [Parameter] public char Blank { get; set; } = Symbols.Blank;
 
-    private string Cells => Tape.TrimEnd(Symbols.Blank).PadRight(Math.Max(Head + 4, 8), Symbols.Blank);
+    private string Cells => Tape.TrimEnd(Blank).PadRight(Math.Max(Head + 4, 8), Blank);
 }

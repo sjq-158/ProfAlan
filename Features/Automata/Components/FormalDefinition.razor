@@ -4,6 +4,26 @@
         <span class="chip">@Machine.Kind.ShortName()</span>
     </div>
     <div class="space-y-3 p-5">
+        @if (Machine.IsMachineSchema)
+        {
+            <p class="text-sm leading-relaxed">A Turing machine drawn as a <strong>combined machine</strong>: each node runs basic machines, and the symbol under the head picks the next arrow.</p>
+            <dl class="grid grid-cols-[5.5rem_1fr] gap-x-2 gap-y-1.5 text-[14px]">
+                <dt class="text-muted">Input Σ</dt>
+                <dd class="break-words font-mono">@Set(Machine.Alphabet.Select(c => c.ToString()))</dd>
+                <dt class="text-muted">Tape</dt>
+                <dd class="break-words font-mono">@Set(MachineSchema.TapeSymbols(Machine).Select(c => c.ToString()).Concat(["Y", "N"]))</dd>
+                <dt class="text-muted">Start</dt>
+                <dd class="font-mono">@(Machine.InitialState is { } start ? $"> {DiagramGeometry.SchemaText(start)}" : "not set")</dd>
+                <dt class="text-muted">Uses</dt>
+                <dd class="break-words font-mono">@string.Join(" ", Machine.States.SelectMany(s => MachineSchema.TryParse(s.Machine, out var p, out _) ? p.Select(x => x.Token) : []).Distinct())</dd>
+                <dt class="text-muted">Arrows</dt>
+                <dd>@Machine.Transitions.Count</dd>
+                <dt class="text-muted">Answer</dt>
+                <dd>The tape starts as <span class="font-mono">#w#</span> with the head on the last <span class="font-mono">#</span>; a decider leaves <span class="font-mono">Y</span> or <span class="font-mono">N</span>.</dd>
+            </dl>
+        }
+        else
+        {
         <p class="font-mono text-[15px]">M = @Tuple</p>
 
         <dl class="grid grid-cols-[2.25rem_1fr] gap-x-2 gap-y-1.5 font-mono text-[14px]">
@@ -38,6 +58,7 @@
             <dt class="text-muted">@Machine.Kind.TransitionSymbol()</dt>
             <dd>@Machine.Transitions.Count @(Machine.Transitions.Count == 1 ? "rule" : "rules")</dd>
         </dl>
+        }
 
         @if (!ReadOnly)
         {

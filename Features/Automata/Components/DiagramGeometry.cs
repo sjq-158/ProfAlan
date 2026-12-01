@@ -31,13 +31,37 @@ public static class DiagramGeometry
     /// <summary>How far from a state's centre arrows start and end.</summary>
     public const double NodeRadius = DotRadius + 4;
 
+    /// <summary>Half the width of a machine-schema node, whose body is its machine text, e.g. "R# E Ⓨ R".</summary>
+    public static double SchemaHalfWidth(StateNode s) => Math.Max(14, SchemaText(s).Length * 5.4 + 9);
+
+    public const double SchemaHalfHeight = 15;
+
+    /// <summary>How the node's machine is printed: tokens separated by spaces, Y and N circled.</summary>
+    public static string SchemaText(StateNode s) =>
+        MachineSchema.Normalize(s.Machine).Replace("Y", "Ⓨ").Replace("N", "Ⓝ");
+
+    /// <summary>
+    /// Distance from a node's centre to its outline in the direction (dx, dy): a circle for dot
+    /// states, an ellipse around the text for machine-schema nodes.
+    /// </summary>
+    public static double Reach(Automaton machine, StateNode s, double dx, double dy)
+    {
+        if (!machine.IsMachineSchema) return NodeRadius;
+        var length = Math.Max(1e-6, Math.Sqrt(dx * dx + dy * dy));
+        var (cos, sin) = (dx / length, dy / length);
+        var rx = SchemaHalfWidth(s) + 3;
+        const double ry = SchemaHalfHeight + 3;
+        return 1 / Math.Sqrt(cos * cos / (rx * rx) + sin * sin / (ry * ry));
+    }
+
     /// <summary>World-space box around every state, with room for loops and labels.</summary>
     public static (double X, double Y, double W, double H) Bounds(Automaton machine)
     {
         if (machine.States.Count == 0) return (0, 0, Width, Height);
         var r = NodeRadius;
-        var minX = machine.States.Min(s => s.X) - r - 70;
-        var maxX = machine.States.Max(s => s.X) + r + 60;
+        var wide = machine.IsMachineSchema ? machine.States.Max(SchemaHalfWidth) : r;
+        var minX = machine.States.Min(s => s.X) - wide - 70;
+        var maxX = machine.States.Max(s => s.X) + wide + 60;
         var minY = machine.States.Min(s => s.Y) - r - 90;
         var maxY = machine.States.Max(s => s.Y) + r + 90;
         return (minX, minY, maxX - minX, maxY - minY);
@@ -56,7 +80,7 @@ public static class DiagramGeometry
             if (a is null || b is null) continue;
 
             var rules = group.ToList();
-            var labels = LabelLines(machine.Kind, rules);
+            var labels = machine.IsMachineSchema ? SchemaLabel(rules) : LabelLines(machine.Kind, rules);
 
             if (a == b)
             {
@@ -65,11 +89,17 @@ public static class DiagramGeometry
             }
 
             var hasReverse = groups.Any(g => g.Key.From == b.Name && g.Key.To == a.Name);
-            var r = NodeRadius;
-            var blocked = machine.States.Any(c => c != a && c != b && DistanceToSegment(c, a, b) < r + 12);
+            var blocked = machine.States.Any(c => c != a && c != b && DistanceToSegment(c, a, b) < Reach(machine, c, b.Y - a.Y, a.X - b.X) + 12);
             var bend = blocked ? 58 : hasReverse ? 30 : 0;
-            yield return Arc(a, b, rules, labels, bend, r);
+            yield return Arc(machine, a, b, rules, labels, bend);
         }
+    }
+
+    /// <summary>A schema arrow shows the scanned symbols ("b, #"); an unlabelled arrow means "on any symbol".</summary>
+    private static List<(string Text, string? RuleId)> SchemaLabel(List<TransitionRule> rules)
+    {
+        var symbols = rules.SelectMany(r => MachineSchema.ArrowSymbols(r.Read)).Distinct().ToList();
+        return symbols.Count == 0 ? [] : [(string.Join(", ", symbols), rules.Count == 1 ? rules[0].Id : null)];
     }
 
     private static List<(string Text, string? RuleId)> LabelLines(MachineKind kind, List<TransitionRule> rules)
@@ -85,7 +115,7 @@ public static class DiagramGeometry
     {
         var angle = FreeDirection(machine, s);
         var (ux, uy) = (Math.Cos(angle), Math.Sin(angle));
-        var r = NodeRadius;
+        var r = Reach(machine, s, ux, uy);
         const double reach = 48;
         const double labelDistance = 46;
 
@@ -129,7 +159,7 @@ public static class DiagramGeometry
             .Select(n => Math.Atan2(n.Y - s.Y, n.X - s.X))
             .ToList();
         if (s.IsInitial) neighbourAngles.Add(Math.PI);
-        neighbourAngles.Add(Math.PI / 2); // the state name sits underneath the dot
+        if (!machine.IsMachineSchema) neighbourAngles.Add(Math.PI / 2); // the state name sits underneath the dot
 
         double[] candidates = [-Math.PI / 2, Math.PI / 2, 0, Math.PI];
         if (neighbourAngles.Count == 0) return candidates[0];
@@ -148,7 +178,7 @@ public static class DiagramGeometry
             .First().Angle;
     }
 
-    private static EdgeShape Arc(StateNode a, StateNode b, List<TransitionRule> rules, List<(string Text, string? RuleId)> labels, double bend, double r)
+    private static EdgeShape Arc(Automaton machine, StateNode a, StateNode b, List<TransitionRule> rules, List<(string Text, string? RuleId)> labels, double bend)
     {
         var dx = b.X - a.X;
         var dy = b.Y - a.Y;
@@ -161,8 +191,8 @@ public static class DiagramGeometry
         var cx = (a.X + b.X) / 2 + sx * bend;
         var cy = (a.Y + b.Y) / 2 + sy * bend;
 
-        var (x1, y1) = Toward(a.X, a.Y, cx, cy, r);
-        var (x2, y2) = Toward(b.X, b.Y, cx, cy, r + 1);
+        var (x1, y1) = Toward(a.X, a.Y, cx, cy, Reach(machine, a, cx - a.X, cy - a.Y));
+        var (x2, y2) = Toward(b.X, b.Y, cx, cy, Reach(machine, b, cx - b.X, cy - b.Y) + 1);
         var path = bend == 0
             ? $"M {F(x1)} {F(y1)} L {F(x2)} {F(y2)}"
             : $"M {F(x1)} {F(y1)} Q {F(cx)} {F(cy)} {F(x2)} {F(y2)}";

@@ -62,10 +62,10 @@
                 <div class="min-w-0 space-y-3">
                     <div class="flex items-center gap-2 text-sm">
                         <span class="text-muted">State</span>
-                        <span @key="@($"{index}-{c.State}")" class="pop-in rounded-md bg-ink px-2 py-0.5 font-mono text-surface">@c.State</span>
+                        <span @key="@($"{index}-{c.State}")" class="pop-in rounded-md bg-ink px-2 py-0.5 font-mono text-surface">@StateLabel(c.State)</span>
                         @if (RuleAt(index) is { } rule)
                         {
-                            <span class="truncate font-mono text-xs text-muted">via @rule.Formal(Machine.Kind)</span>
+                            <span class="truncate font-mono text-xs text-muted">via @RuleText(rule)</span>
                         }
                     </div>
 
@@ -73,7 +73,7 @@
                     {
                         <div>
                             <p class="mb-1.5 text-xs text-muted">Tape</p>
-                            <TapeView Tape="@c.Tape" Head="c.Head" />
+                            <TapeView Tape="@c.Tape" Head="c.Head" Blank="@(Machine.IsMachineSchema ? MachineSchema.Blank : Symbols.Blank)" />
                         </div>
                     }
                     else
@@ -116,7 +116,7 @@
                             {
                                 var tc = result!.Path[i];
                                 var tape = TapeText(tc);
-                                <span class="truncate">(@tc.State, @tape[..tc.Head]<u class="underline-offset-2">@tape[tc.Head]</u>@tape[(tc.Head + 1)..])</span>
+                                <span class="truncate">(@StateLabel(tc.State), @tape[..tc.Head]<u class="underline-offset-2">@tape[tc.Head]</u>@tape[(tc.Head + 1)..])</span>
                             }
                             else
                             {
@@ -184,11 +184,20 @@
     private TransitionRule? RuleAt(int i) =>
         result?.Path[i].RuleId is { } ruleId ? Machine.Transitions.FirstOrDefault(t => t.Id == ruleId) : null;
 
-    private static string TapeText(Configuration c)
+    private string TapeText(Configuration c)
     {
-        var tape = c.Tape.TrimEnd(Symbols.Blank);
-        return tape.Length <= c.Head ? tape.PadRight(c.Head + 1, Symbols.Blank) : tape;
+        var blank = Machine.IsMachineSchema ? MachineSchema.Blank : Symbols.Blank;
+        var tape = c.Tape.TrimEnd(blank);
+        return tape.Length <= c.Head ? tape.PadRight(c.Head + 1, blank) : tape;
     }
+
+    /// <summary>Schema nodes are known by their machine text, not their hidden node name.</summary>
+    private string StateLabel(string state) =>
+        Machine.IsMachineSchema && Machine.FindState(state) is { } node ? DiagramGeometry.SchemaText(node) : state;
+
+    private string RuleText(TransitionRule rule) => Machine.IsMachineSchema
+        ? (rule.Read.Length == 0 ? "an unlabelled arrow" : $"the arrow on {string.Join(", ", MachineSchema.ArrowSymbols(rule.Read))}")
+        : rule.Formal(Machine.Kind);
 
     private async Task RunAsync()
     {

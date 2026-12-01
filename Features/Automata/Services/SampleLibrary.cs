@@ -19,8 +19,11 @@ public static class SampleLibrary
         new("nfa-bab-or-aba", "Starts with bab or ends with aba", "L = { w ∈ {a,b}* | w starts with bab or ends with aba }", StartsBabOrEndsAba),
         new("pda-anbn", "aⁿbⁿ", "L = { aⁿbⁿ : n ≥ 0 }", AnBn),
         new("pda-wcwr", "wcwᴿ", "L = { wcwᴿ : w ∈ {a,b}* } (Example 3.3.1)", WcwReverse),
-        new("tm-anbn", "Decide aⁿbⁿ", "L = { aⁿbⁿ : n ≥ 0 }, decided with halting states y and n", TuringAnBn),
-        new("tm-a-to-b", "Rewrite every a as b", "Computes f(w) = w with each a replaced by b", RewriteAsToBs)
+        Pattern("tm-starts-aaa", "Starts with aaa", PatternRelation.StartsWith, "aaa", false),
+        Pattern("tm-ends-aaa", "Ends with aaa", PatternRelation.EndsWith, "aaa", false),
+        Pattern("tm-contains-aaa", "Contains aaa", PatternRelation.Contains, "aaa", false),
+        Pattern("tm-not-contains-bbba", "Does not contain bbba", PatternRelation.Contains, "bbba", true),
+        new("tm-length-mod-4", "|w| divisible by 4", "L = { w ∈ {a,b}* | |w| is divisible by 4 }", LengthDivisibleByFour)
     ];
 
     public static SampleMachine? Find(string id) => All.FirstOrDefault(s => s.Id == id);
@@ -126,45 +129,47 @@ public static class SampleLibrary
         return m;
     }
 
-    private static Automaton TuringAnBn()
+    private static SampleMachine Pattern(string id, string title, PatternRelation relation, string pattern, bool negated)
     {
-        var m = Make(MachineKind.Turing, "Decide aⁿbⁿ", "Mark the leftmost a as X and the matching b as Y until none remain.", "ab",
-            [("s", 90, 150), ("q1", 230, 300), ("c", 430, 150), ("y", 800, 150), ("l", 430, 300), ("n", 800, 330), ("m", 230, 450), ("r", 430, 450), ("mb", 640, 450)],
-            "s", ["y"]);
-        foreach (var halt in new[] { "y", "n" }) m.FindState(halt)!.IsHalting = true;
-
-        Tm(m, "s", Symbols.LeftEnd, "s", Symbols.MoveRight);
-        Tm(m, "s", Symbols.Blank, "q1", Symbols.MoveRight);
-        Tm(m, "q1", 'a', "m", "X");
-        Tm(m, "q1", 'Y', "c", Symbols.MoveRight);
-        Tm(m, "q1", Symbols.Blank, "y", Symbols.Blank.ToString());
-        Tm(m, "q1", 'b', "n", "b");
-        Tm(m, "m", 'X', "r", Symbols.MoveRight);
-        Tm(m, "r", 'a', "r", Symbols.MoveRight);
-        Tm(m, "r", 'Y', "r", Symbols.MoveRight);
-        Tm(m, "r", 'b', "mb", "Y");
-        Tm(m, "r", Symbols.Blank, "n", Symbols.Blank.ToString());
-        Tm(m, "mb", 'Y', "l", Symbols.MoveLeft);
-        Tm(m, "l", 'a', "l", Symbols.MoveLeft);
-        Tm(m, "l", 'Y', "l", Symbols.MoveLeft);
-        Tm(m, "l", 'X', "q1", Symbols.MoveRight);
-        Tm(m, "c", 'Y', "c", Symbols.MoveRight);
-        Tm(m, "c", Symbols.Blank, "y", Symbols.Blank.ToString());
-        Tm(m, "c", 'a', "n", "a");
-        Tm(m, "c", 'b', "n", "b");
-        return m;
+        var language = new PatternLanguage(relation, pattern, negated);
+        return new SampleMachine(id, title, language.SetNotation, () =>
+        {
+            var m = PatternMachines.TuringMachine(language);
+            m.Name = title;
+            return m;
+        });
     }
 
-    private static Automaton RewriteAsToBs()
+    /// <summary>The example from the notes: count symbols in blocks of four, accepting on # at the end of a block.</summary>
+    private static Automaton LengthDivisibleByFour()
     {
-        var m = Make(MachineKind.Turing, "Rewrite every a as b", "Scan right, writing b over each a, and halt on the first blank.", "ab",
-            [("s", 160, 280), ("q", 440, 280), ("h", 720, 280)], "s", []);
-        m.FindState("h")!.IsHalting = true;
-        Tm(m, "s", Symbols.LeftEnd, "s", Symbols.MoveRight);
-        Tm(m, "s", Symbols.Blank, "q", Symbols.MoveRight);
-        Tm(m, "q", 'a', "q", "b");
-        Tm(m, "q", 'b', "q", Symbols.MoveRight);
-        Tm(m, "q", Symbols.Blank, "h", Symbols.Blank.ToString());
+        var m = new Automaton
+        {
+            Kind = MachineKind.Turing,
+            IsMachineSchema = true,
+            Name = "|w| divisible by 4",
+            Description = "Move right in blocks of four; reaching # at the end of a block means |w| ≡ 0 (mod 4).",
+            Alphabet = ['a', 'b'],
+            States =
+            [
+                new StateNode { Name = "m0", Machine = "L# R", X = 110, Y = 230, IsInitial = true },
+                new StateNode { Name = "m1", Machine = "R", X = 280, Y = 230 },
+                new StateNode { Name = "m2", Machine = "R", X = 450, Y = 230 },
+                new StateNode { Name = "m3", Machine = "R", X = 620, Y = 230 },
+                new StateNode { Name = "m4", Machine = "R", X = 790, Y = 230 },
+                new StateNode { Name = "acc", Machine = "E Y R", X = 450, Y = 70 },
+                new StateNode { Name = "rej", Machine = "E N R", X = 450, Y = 400 }
+            ]
+        };
+        void Arrow(string from, string read, string to) => m.Transitions.Add(new TransitionRule { From = from, Read = read, To = to });
+        Arrow("m0", "a,b", "m1");
+        Arrow("m1", "a,b", "m2");
+        Arrow("m2", "a,b", "m3");
+        Arrow("m3", "a,b", "m4");
+        Arrow("m4", "a,b", "m1");
+        Arrow("m0", "#", "acc");
+        Arrow("m4", "#", "acc");
+        foreach (var node in new[] { "m1", "m2", "m3" }) Arrow(node, "#", "rej");
         return m;
     }
 }
