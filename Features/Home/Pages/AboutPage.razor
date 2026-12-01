@@ -158,7 +158,7 @@
         ("Deterministic finite automaton", "(K, Σ, δ, s, F)", "δ : K × Σ → K is total; accepts iff (s, w) ⊢* (q, e), q ∈ F"),
         ("Nondeterministic finite automaton", "(K, Σ, Δ, s, F)", "Δ ⊆ K × Σ* × K; accepts if some computation reaches a final state"),
         ("Pushdown automaton", "(K, Σ, Γ, Δ, s, F)", "accepts iff (s, w, e) ⊢* (p, e, e): final state and empty stack"),
-        ("Turing machine", "(K, Σ, δ, s, H)", "starts at (s, ▷⊔w), must move → on ▷, halts in H")
+        ("Turing machine", "(K, Σ, δ, s, H)", "starts on #w# with the head on the last #, halts writing Y or N")
     ];
 
     private static readonly (string Title, string[] Items)[] Audiences =

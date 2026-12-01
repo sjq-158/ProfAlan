@@ -205,7 +205,7 @@
         if (quiz.IsPublished && quiz.ClassId is null) list.Add("Choose the class to publish this level to.");
         if (string.IsNullOrWhiteSpace(quiz.Prompt)) list.Add("Describe the language solvers must recognise.");
         if (quiz.Alphabet.Length == 0) list.Add("Declare the alphabet Σ.");
-        if (quiz.Alphabet.Any(Symbols.IsReserved)) list.Add("Σ cannot contain e, ε, ⊔ or ▷.");
+        if (quiz.Alphabet.Any(Symbols.IsReserved)) list.Add("Σ cannot contain e, ε, # or ▷.");
         if (cases.Count < 2) list.Add("Add at least two test cases.");
         if (!cases.Any(c => !c.IsHidden)) list.Add("Keep at least one test case visible so solvers have an example.");
         if (cases.Any(c => c.Input.Any(ch => !quiz.Alphabet.Contains(ch)))) list.Add("Every test input must be a string over Σ.");

@@ -11,7 +11,7 @@ public sealed class Automaton
     public string Name { get; set; } = "Untitled machine";
     public string Description { get; set; } = "";
 
-    /// <summary>Σ. For a TM the blank ⊔ and left end ▷ are always implied.</summary>
+    /// <summary>Σ. For a TM the blank # and left end ▷ are always implied.</summary>
     public List<char> Alphabet { get; set; } = ['a', 'b'];
 
     /// <summary>Γ, used by PDAs only.</summary>
@@ -30,7 +30,7 @@ public sealed class Automaton
 
     public StateNode? FindState(string name) => States.FirstOrDefault(s => s.Name == name);
 
-    /// <summary>Σ as a TM sees it: input symbols plus ⊔ and ▷, plus anything the rules write.</summary>
+    /// <summary>Σ as a TM sees it: input symbols plus # and ▷, plus anything the rules write.</summary>
     public IReadOnlyList<char> TapeAlphabet()
     {
         var symbols = new List<char> { Symbols.LeftEnd, Symbols.Blank };

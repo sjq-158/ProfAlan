@@ -164,11 +164,11 @@ public static class TutorialLibrary
             "A finite control with an unbounded tape: the model of an algorithm.",
             "A Turing machine reads and writes on a tape that is unbounded to the right, moving its head one cell at a time. With this memory it can carry out any algorithm. It either halts with an answer or may run forever.",
             [
-                new("The quintuple",
+                new("The tape",
                 [
-                    "A Turing machine is M = (K, Σ, δ, s, H). Σ contains the blank ⊔ and the left end ▷, H is the set of halting states, and δ : (K − H) × Σ → K × (Σ ∪ {←, →}).",
-                    "Each step either writes a symbol on the scanned cell or moves the head left or right. On ▷ the machine must move right."
-                ], new("Tape at the start", ["▷ ⊔ a a b b ⊔ ⊔ ...", "  ^ the head starts on the blank before w"])),
+                    "A Turing machine has a finite control and a tape of cells that holds the input and the blank symbol #. The head reads one cell at a time, and the machine can write on the tape and move the head left or right.",
+                    "Each step either writes a symbol on the scanned cell or moves the head left or right. In class we write the blank as #, so the input w sits on the tape as #w#."
+                ], new("Tape at the start", ["# a a b b #", "          ^ the head starts on the # right after w"])),
                 new("Drawing machines from basic machines",
                 [
                     "In class, a Turing machine is drawn as a combined machine. Each node is a basic machine: R and L move one cell, R# and L# move until the head is on #, E erases the tape, a symbol such as a or Y writes it, and SL, SR and C shift or copy the string.",

@@ -4,7 +4,7 @@ namespace ProfAlan.Domain.Automata;
 public static class Symbols
 {
     public const string Empty = "e";
-    public const char Blank = '⊔';
+    public const char Blank = '#';
     public const char LeftEnd = '▷';
     public const string MoveLeft = "←";
     public const string MoveRight = "→";

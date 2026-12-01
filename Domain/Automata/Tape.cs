@@ -9,7 +9,7 @@ public sealed class Tape
 
     public int Head { get; private set; }
 
-    /// <summary>The initial configuration on input w is (s, ▷⊔w) with the head on the blank before w.</summary>
+    /// <summary>The initial configuration on input w is (s, ▷#w) with the head on the blank before w.</summary>
     public Tape(string input)
     {
         cells = new StringBuilder().Append(Symbols.LeftEnd).Append(Symbols.Blank).Append(input);

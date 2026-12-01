@@ -212,7 +212,7 @@ else
     {
         MachineKind.Nfa => "Each row is a triple (q, u, p). Write e for the empty string.",
         MachineKind.Pda => "Each row is ((p, a, β), (q, γ)). Write e for the empty string; the stack top is the leftmost symbol.",
-        _ => "Each row is δ(q, σ) = (p, b) where b is a symbol to write or a move. Type _ for ⊔, L for ←, R for →."
+        _ => "Each row is δ(q, σ) = (p, b) where b is a symbol to write or a move. Type _ or # for the blank, L for ←, R for →."
     };
 
     private static string StateLabel(StateNode q) => $"{(q.IsInitial ? "→ " : "")}{q.Name}{(q.IsFinal ? " *" : "")}";

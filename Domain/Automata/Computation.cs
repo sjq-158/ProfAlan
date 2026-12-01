@@ -56,7 +56,7 @@ public sealed record DefinitionIssue(IssueSeverity Severity, string Message, Iss
 
 public static class ConfigurationNotation
 {
-    /// <summary>Formats a configuration as it is written in the textbook, e.g. (q, aab) or (q, ▷⊔a[b]).</summary>
+    /// <summary>Formats a configuration as it is written in the textbook, e.g. (q, aab) or (q, ▷#a[b]).</summary>
     public static string Format(MachineKind kind, Configuration c) => kind switch
     {
         MachineKind.Pda => $"({c.State}, {Symbols.Show(c.Remaining)}, {Symbols.Show(c.Stack)})",
