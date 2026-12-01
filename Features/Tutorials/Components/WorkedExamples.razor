@@ -1,0 +1,317 @@
+@* The pattern problems (starts with, ends with, contains, and their negations) shown in one topic's representation. *@
+@using ProfAlan.Domain.Grammars
+@using ProfAlan.Domain.Regular
+
+<section data-reveal aria-labelledby="@($"{Topic}-examples")">
+    <h2 id="@($"{Topic}-examples")" class="lesson-heading">Worked examples</h2>
+    <p class="mt-3 leading-relaxed">
+        The same family of problems in this topic's notation: strings that start with, end with or contain a pattern,
+        and their negations. Pick one, or type your own pattern.
+    </p>
+
+    <div class="mt-4 flex flex-wrap gap-2">
+        @foreach (var preset in Presets)
+        {
+            var on = preset == language;
+            <button type="button" class="@($"rounded-full border px-3 py-1 text-sm transition {(on ? "border-ink bg-ink text-surface" : "border-line bg-card hover:shadow-sm")}")"
+                    aria-pressed="@on" @onclick="() => Choose(preset)">@preset.Describe()</button>
+        }
+    </div>
+
+    <div class="mt-4 flex flex-wrap items-end gap-3 rounded-2xl border border-line bg-card p-4">
+        <div>
+            <label class="label" for="@($"{Topic}-relation")">w</label>
+            <select id="@($"{Topic}-relation")" class="field w-auto" value="@language.Relation" @onchange="e => Update(relation: Enum.Parse<PatternRelation>(e.Value!.ToString()!))">
+                <option value="@PatternRelation.StartsWith">@(language.Negated ? "does not start with" : "starts with")</option>
+                <option value="@PatternRelation.EndsWith">@(language.Negated ? "does not end with" : "ends with")</option>
+                <option value="@PatternRelation.Contains">@(language.Negated ? "does not contain" : "contains")</option>
+            </select>
+        </div>
+        <div>
+            <label class="label" for="@($"{Topic}-pattern")">Pattern over {a, b}</label>
+            <input id="@($"{Topic}-pattern")" class="field field-mono w-28" maxlength="5" value="@language.Pattern" spellcheck="false" @oninput="e => Update(pattern: e.Value?.ToString())" />
+        </div>
+        <label class="flex h-[38px] items-center gap-2 rounded-lg border border-line px-3 text-sm">
+            <input type="checkbox" class="size-4 accent-[var(--pa-ink)]" checked="@language.Negated" @onchange="e => Update(negated: (bool)e.Value!)" />
+            Negation (not)
+        </label>
+        <p class="font-mono text-sm sm:ml-auto">@language.SetNotation</p>
+        @if (patternError is not null)
+        {
+            <p class="w-full text-xs text-fail">@patternError</p>
+        }
+    </div>
+
+    <figure class="mt-4 overflow-hidden rounded-2xl border border-line bg-card">
+        <figcaption class="flex flex-wrap items-center gap-2 border-b border-line px-5 py-2.5">
+            <span class="text-xs font-semibold uppercase tracking-[0.12em] text-muted">@Heading</span>
+            @if (PlaygroundKind is { } kind)
+            {
+                <a href="@($"playground?kind={kind}&pattern={Query}")" class="btn ml-auto px-2.5 py-1 text-xs"><Icon Name="external" Class="size-3.5" /> Open in playground</a>
+            }
+        </figcaption>
+
+        @switch (Topic)
+        {
+            case "languages":
+                <div class="grid gap-4 p-5 sm:grid-cols-2">
+                    @Strings("In L", PatternMachines.Examples(language, members: true), true)
+                    @Strings("Not in L", PatternMachines.Examples(language, members: false), false)
+                </div>
+                break;
+            case "regex":
+                <p class="overflow-x-auto px-5 py-5 font-mono text-lg">@regex</p>
+                break;
+            case "cfg":
+                <ol class="px-5 py-4 font-mono text-[15px] leading-loose">
+                    @foreach (var rule in grammarText.Split('\n'))
+                    {
+                        <li>@rule</li>
+                    }
+                </ol>
+                break;
+            default:
+                <div class="h-72 bg-surface/40">
+                    <StateDiagram @key="@($"{Topic}-{Query}")" Machine="machine!" ReadOnly="true"
+                                  ActiveState="@ActiveState" ActiveRuleId="@ActiveRule" Outcome="@(AtEnd ? result?.Verdict : null)" />
+                </div>
+                break;
+        }
+        <p class="border-t border-line px-5 py-3 text-sm leading-relaxed text-muted">@Explanation</p>
+    </figure>
+
+    <div class="mt-4 rounded-2xl border border-line bg-card p-5">
+        <form class="flex flex-wrap items-end gap-3" @onsubmit="Run" @onsubmit:preventDefault="true">
+            <div class="min-w-48 flex-1">
+                <label class="label" for="@($"{Topic}-word")">Test a string w</label>
+                <input id="@($"{Topic}-word")" class="field field-mono" @bind="word" placeholder="e (empty string)" spellcheck="false" autocomplete="off" />
+            </div>
+            <button type="submit" class="btn btn-primary"><Icon Name="play" /> Check</button>
+        </form>
+
+        @if (inputError is not null)
+        {
+            <p class="mt-3 text-sm text-fail">@inputError</p>
+        }
+        else if (verdict is { } v)
+        {
+            <div class="mt-4 flex flex-wrap items-center gap-3 text-sm">
+                <span>@Heading</span><VerdictBadge Verdict="v" />
+                <span class="ml-auto text-muted">By definition: <strong class="text-ink">@(language.Contains(ranWord) ? "w ∈ L" : "w ∉ L")</strong></span>
+            </div>
+
+            @if (derivation is not null)
+            {
+                <p class="mt-3 overflow-x-auto font-mono text-sm">@string.Join(" ⇒ ", derivation.Steps.Select(s => s.Form.Length == 0 ? "e" : s.Form))</p>
+            }
+
+            @if (result is { Path.Count: > 1 } r)
+            {
+                var c = r.Path[index];
+                <div class="mt-4 rounded-xl border border-line bg-surface/50 p-4">
+                    <div class="flex flex-wrap items-center gap-2">
+                        <p class="text-sm font-semibold">Step through it</p>
+                        <span class="badge-muted ml-auto font-mono">step @index / @(r.Path.Count - 1)</span>
+                        <button type="button" class="btn-icon" aria-label="First step" disabled="@(index == 0)" @onclick="() => index = 0"><Icon Name="reset" /></button>
+                        <button type="button" class="btn-icon" aria-label="Previous step" disabled="@(index == 0)" @onclick="() => index--"><Icon Name="step-back" /></button>
+                        <button type="button" class="btn-icon" aria-label="Next step" disabled="@AtEnd" @onclick="() => index++"><Icon Name="step-forward" /></button>
+                        <button type="button" class="btn-icon" aria-label="Last step" disabled="@AtEnd" @onclick="() => index = r.Path.Count - 1"><Icon Name="arrow-right" /></button>
+                    </div>
+                    <input type="range" class="mt-3 w-full accent-[var(--pa-ink)]" min="0" max="@(r.Path.Count - 1)" value="@index"
+                           aria-label="Step" @oninput="e => index = int.Parse(e.Value?.ToString() ?? string.Empty)" />
+                    @if (Topic == "tm")
+                    {
+                        <div class="mt-3"><TapeView Tape="@c.Tape" Head="c.Head" Blank="MachineSchema.Blank" /></div>
+                    }
+                    else
+                    {
+                        <p class="mt-3 font-mono text-sm">
+                            Read <span class="text-muted">@Symbols.Show(c.Consumed)</span> · left <strong>@Symbols.Show(c.Remaining)</strong>
+                            @if (Topic == "pda")
+                            {
+                                <span> · stack @Symbols.Show(c.Stack)</span>
+                            }
+                        </p>
+                    }
+                    <p class="mt-2 text-sm leading-relaxed">@StepNarrator.Describe(machine!, r, index).Explanation</p>
+                </div>
+            }
+        }
+    </div>
+</section>
+
+@code {
+    [Parameter, EditorRequired] public string Topic { get; set; } = "";
+
+    /// <summary>The problems from class, each with its negation, offered in every topic.</summary>
+    private static readonly PatternLanguage[] Presets =
+    [
+        new(PatternRelation.StartsWith, "aaa", false),
+        new(PatternRelation.StartsWith, "aaa", true),
+        new(PatternRelation.EndsWith, "aaa", false),
+        new(PatternRelation.EndsWith, "aaa", true),
+        new(PatternRelation.Contains, "aaa", false),
+        new(PatternRelation.Contains, "aaa", true),
+        new(PatternRelation.Contains, "aba", false),
+        new(PatternRelation.Contains, "bbba", true)
+    ];
+
+    private PatternLanguage language = Presets[0];
+    private string? patternError;
+    private Automaton? machine;
+    private string regex = "";
+    private string grammarText = "";
+
+    private string word = "aaab";
+    private string ranWord = "";
+    private string? inputError;
+    private Verdict? verdict;
+    private ComputationResult? result;
+    private Derivation? derivation;
+    private int index;
+
+    private string Query => $"{(language.Negated ? "not-" : "")}{language.Relation switch { PatternRelation.StartsWith => "starts", PatternRelation.EndsWith => "ends", _ => "contains" }}-{language.Pattern}";
+
+    private bool AtEnd => result is null || index >= result.Path.Count - 1;
+    private string? ActiveState => result is { Path.Count: > 0 } r ? r.Path[index].State : null;
+    private string? ActiveRule => result is { Path.Count: > 0 } r ? r.Path[index].RuleId : null;
+
+    private string Heading => Topic switch
+    {
+        "languages" => "The language",
+        "regex" => "Regular expression",
+        "dfa" => "DFA",
+        "nfa" => "NFA",
+        "cfg" => "Context-free grammar",
+        "pda" => "Pushdown automaton",
+        _ => "Turing machine"
+    };
+
+    private string? PlaygroundKind => Topic switch
+    {
+        "dfa" or "nfa" or "pda" or "tm" => Topic,
+        _ => null
+    };
+
+    private string Explanation
+    {
+        get
+        {
+            var p = language.Pattern;
+            var not = language.Negated;
+            return (Topic, language.Relation) switch
+            {
+                ("languages", _) => not
+                    ? $"Every string over {{a, b}} that does not have the property \"{language.Describe()[(language.Describe().IndexOf("not ", StringComparison.Ordinal) + 4)..]}\". The two lists split Σ* between them."
+                    : $"A string is in L exactly when it has the property; the lists show the shortest strings on each side.",
+                ("regex", _) when not => "A complement has no short textbook pattern, so this expression comes from the DFA by eliminating states one at a time. It is long, but it describes exactly the same language.",
+                ("regex", PatternRelation.StartsWith) => $"{p} first, then (a ∪ b)* for anything after it.",
+                ("regex", PatternRelation.EndsWith) => $"(a ∪ b)* for anything before {p}, which must come last.",
+                ("regex", _) => $"Anything, then {p}, then anything: {p} can appear at any position.",
+                ("dfa", PatternRelation.StartsWith) => $"q0 to q{p.Length} check the first {p.Length} symbols; a mismatch falls into the trap state d." + (not ? " For the negation, final and non-final states are swapped." : ""),
+                ("dfa", _) => $"Each state remembers how much of {p} has just been read." + (not ? " For the negation, final and non-final states are swapped." : ""),
+                ("nfa", _) when not => "An NFA cannot simply swap final states, because a string may have several runs. So the negation is built as a DFA first; every DFA is also an NFA.",
+                ("nfa", _) => $"The arrow labelled {p} reads the whole pattern in one move, as in the class notes; the a, b loops guess where it begins and ends.",
+                ("cfg", _) when not => "One variable per DFA state: X → aY whenever the DFA moves from X to Y on a, and X → e when X is final.",
+                ("cfg", PatternRelation.StartsWith) => $"S produces {p} first; T then produces any string.",
+                ("cfg", PatternRelation.EndsWith) => $"S produces any symbols, then finishes with {p}.",
+                ("cfg", _) => $"S produces any prefix, then {p}, then T produces any suffix.",
+                ("pda", _) => "Every regular language is context-free: this PDA is the DFA with a stack it never uses, so the stack stays empty and acceptance only depends on the final state.",
+                (_, PatternRelation.StartsWith) => "> L# R moves to the first symbol, then each R checks the next one. R# E Y R erases the tape and leaves the answer; any other symbol or # goes to E N R." + (not ? " For the negation, Y and N are swapped." : ""),
+                (_, PatternRelation.EndsWith) => $"The head starts on the last #, so each L reads the input backwards. Matching all of {p} leads to R# E Y R; anything else goes to E N R." + (not ? " For the negation, Y and N are swapped." : ""),
+                _ => $"> L# goes to the start, then R moves one symbol at a time. A mismatch falls back to the longest part of {p} still matched; reaching # first goes to E N R." + (not ? " For the negation, Y and N are swapped." : "")
+            };
+        }
+    }
+
+    private RenderFragment Strings(string title, IReadOnlyList<string> words, bool inside) => __builder =>
+    {
+        <div>
+            <p class="label">@title</p>
+            <ul class="flex flex-wrap gap-1.5">
+                @foreach (var w in words)
+                {
+                    <li class="@($"chip {(inside ? "border-pass/50 text-pass" : "border-fail/50 text-fail")}")">@Symbols.Show(w)</li>
+                }
+            </ul>
+        </div>
+    };
+
+    protected override void OnInitialized()
+    {
+        Build();
+        Run();
+    }
+
+    private void Choose(PatternLanguage preset)
+    {
+        language = preset;
+        patternError = null;
+        Build();
+        Run();
+    }
+
+    private void Update(PatternRelation? relation = null, string? pattern = null, bool? negated = null)
+    {
+        var text = pattern ?? language.Pattern;
+        if (text.Length == 0 || text.Any(c => c is not ('a' or 'b')))
+        {
+            patternError = "Use a non-empty pattern of a's and b's.";
+            return;
+        }
+        patternError = null;
+        language = language with { Relation = relation ?? language.Relation, Pattern = text, Negated = negated ?? language.Negated };
+        Build();
+        Run();
+    }
+
+    private void Build()
+    {
+        machine = Topic switch
+        {
+            "dfa" => PatternMachines.Dfa(language),
+            "nfa" => PatternMachines.Nfa(language),
+            "pda" => PatternMachines.Pda(language),
+            "tm" => PatternMachines.TuringMachine(language),
+            _ => null
+        };
+        regex = Topic == "regex" ? PatternMachines.Regex(language) : "";
+        grammarText = Topic == "cfg" ? PatternMachines.Grammar(language) : "";
+    }
+
+    private void Run()
+    {
+        var w = Symbols.IsEmpty(word) ? "" : word.Trim();
+        result = null;
+        derivation = null;
+        index = 0;
+        if (w.Any(c => c is not ('a' or 'b')))
+        {
+            inputError = "Strings must use only a and b.";
+            verdict = null;
+            return;
+        }
+        inputError = null;
+        ranWord = w;
+
+        switch (Topic)
+        {
+            case "regex":
+                verdict = EpsilonNfa.FromRegex(RegexParser.Parse(regex)).Accepts(w) ? Verdict.Accepted : Verdict.Rejected;
+                break;
+            case "cfg":
+                var grammar = ContextFreeGrammar.Parse(grammarText);
+                var member = EarleyRecognizer.Accepts(grammar, w);
+                verdict = member ? Verdict.Accepted : Verdict.Rejected;
+                derivation = member ? DerivationTracer.FindLeftmost(grammar, w) : null;
+                break;
+            case "languages":
+                verdict = language.Contains(w) ? Verdict.Accepted : Verdict.Rejected;
+                break;
+            default:
+                result = MachineEngines.For(machine!).Run(w);
+                verdict = result.Verdict;
+                break;
+        }
+    }
+}

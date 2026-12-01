@@ -62,6 +62,13 @@ else
                 </section>
             }
 
+            @if (tutorial.Slug == "tm")
+            {
+                <FunctionReference />
+            }
+
+            <WorkedExamples @key="tutorial.Slug" Topic="@tutorial.Slug" />
+
             <h2 class="lesson-heading">Check yourself</h2>
             <TutorialCheck Questions="tutorial.Questions" OnPassed="MarkPassedAsync" />
 

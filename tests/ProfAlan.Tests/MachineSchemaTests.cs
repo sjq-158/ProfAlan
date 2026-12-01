@@ -104,3 +104,69 @@ public class MachineSchemaTests
     public void Normalizes_machine_text(string text, string expected) =>
         Assert.Equal(expected, MachineSchema.Normalize(text));
 }
+
+public class BasicMachineLibraryTests
+{
+    public static TheoryData<string> Tokens()
+    {
+        var data = new TheoryData<string>();
+        foreach (var reference in BasicMachineLibrary.All) data.Add(reference.Token);
+        return data;
+    }
+
+    [Theory]
+    [MemberData(nameof(Tokens))]
+    public void Diagram_built_from_primitives_matches_the_basic_machine(string token)
+    {
+        var reference = BasicMachineLibrary.All.First(r => r.Token == token);
+        var built = reference.Build();
+        var basic = new Automaton
+        {
+            Kind = MachineKind.Turing,
+            IsMachineSchema = true,
+            Alphabet = ['a', 'b'],
+            States = [new StateNode { Name = "m0", Machine = token, IsInitial = true }]
+        };
+
+        foreach (var w in new[] { "", "a", "b", "ab", "ba", "aab", "abba", "babab" })
+        {
+            var expected = MachineEngines.For(basic).Run(w).Path[^1];
+            var actual = MachineEngines.For(built).Run(w).Path[^1];
+            Assert.True(expected.Tape.TrimEnd('#') == actual.Tape.TrimEnd('#') && expected.Head == actual.Head,
+                $"{token} on '{w}': expected {expected.Tape}@{expected.Head}, built gave {actual.Tape}@{actual.Head}");
+        }
+    }
+}
+
+public class PatternRepresentationTests
+{
+    private static IEnumerable<string> AllStrings(int maxLength)
+    {
+        var layer = new List<string> { "" };
+        for (var n = 0; n <= maxLength; n++)
+        {
+            foreach (var w in layer) yield return w;
+            layer = layer.SelectMany(w => new[] { w + "a", w + "b" }).ToList();
+        }
+    }
+
+    [Theory]
+    [MemberData(nameof(MachineSchemaTests.Languages), MemberType = typeof(MachineSchemaTests))]
+    public void Every_representation_matches_the_definition(PatternRelation relation, string pattern, bool negated)
+    {
+        var language = new PatternLanguage(relation, pattern, negated);
+        var regex = ProfAlan.Domain.Regular.EpsilonNfa.FromRegex(ProfAlan.Domain.Regular.RegexParser.Parse(PatternMachines.Regex(language)));
+        var grammar = ProfAlan.Domain.Grammars.ContextFreeGrammar.Parse(PatternMachines.Grammar(language));
+        var nfa = new NfaEngine(PatternMachines.Nfa(language));
+        var pda = new PdaEngine(PatternMachines.Pda(language));
+
+        foreach (var w in AllStrings(6))
+        {
+            var expected = language.Contains(w);
+            Assert.True(expected == regex.Accepts(w), $"regex {PatternMachines.Regex(language)} on '{w}'");
+            Assert.True(expected == ProfAlan.Domain.Grammars.EarleyRecognizer.Accepts(grammar, w), $"grammar for {language.Describe()} on '{w}'");
+            Assert.True(expected == nfa.Run(w).Accepted, $"NFA for {language.Describe()} on '{w}'");
+            Assert.True(expected == pda.Run(w).Accepted, $"PDA for {language.Describe()} on '{w}'");
+        }
+    }
+}

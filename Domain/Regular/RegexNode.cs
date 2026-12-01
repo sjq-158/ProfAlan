@@ -24,11 +24,16 @@ public abstract record RegexNode
         EmptySet => "∅",
         EmptyString => "e",
         Symbol s => s.Value.ToString(),
-        Union u => $"({u.Left} ∪ {u.Right})",
+        Union u => $"({string.Join(" ∪ ", Alternatives(u))})",
         Concat c => $"{c.Left}{c.Right}",
         Star s => s.Inner is Symbol ? $"{s.Inner}*" : $"({Unwrap(s.Inner)})*",
         _ => "?"
     };
+
+    /// <summary>Flattens nested unions so (x ∪ y) ∪ z prints as (x ∪ y ∪ z).</summary>
+    private static IEnumerable<string> Alternatives(RegexNode node) => node is Union u
+        ? Alternatives(u.Left).Concat(Alternatives(u.Right))
+        : [node.ToString()];
 
     private static string Unwrap(RegexNode node)
     {

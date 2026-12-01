@@ -382,8 +382,13 @@
         return relation is { } r ? new PatternLanguage(r, parts[1], negated) : null;
     }
 
-    private static Automaton BuildPattern(PatternLanguage language, string? kind) =>
-        kind == "dfa" ? PatternMachines.Dfa(language) : PatternMachines.TuringMachine(language);
+    private static Automaton BuildPattern(PatternLanguage language, string? kind) => kind switch
+    {
+        "dfa" => PatternMachines.Dfa(language),
+        "nfa" => PatternMachines.Nfa(language),
+        "pda" => PatternMachines.Pda(language),
+        _ => PatternMachines.TuringMachine(language)
+    };
 
     private void StartTour()
     {

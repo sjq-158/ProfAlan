@@ -1,3 +1,5 @@
+using ProfAlan.Domain.Regular;
+
 namespace ProfAlan.Domain.Automata;
 
 public enum PatternRelation
@@ -175,6 +177,131 @@ public static class PatternMachines
             }
         }
         return m;
+    }
+
+    /// <summary>
+    /// An NFA in the notation from class, with whole-string arrows such as q0 --aba--> q1. A
+    /// negation has no simpler NFA than the complemented DFA, which is itself a valid NFA.
+    /// </summary>
+    public static Automaton Nfa(PatternLanguage language)
+    {
+        Require(language);
+        if (language.Negated)
+        {
+            var complement = Dfa(language);
+            complement.Kind = MachineKind.Nfa;
+            complement.Name = $"NFA: {language.Describe()}";
+            return complement;
+        }
+
+        var p = language.Pattern;
+        var m = new Automaton
+        {
+            Kind = MachineKind.Nfa,
+            Name = $"NFA: {language.Describe()}",
+            Description = language.SetNotation,
+            Alphabet = language.Alphabet.ToList(),
+            States =
+            [
+                new StateNode { Name = "q0", X = 160, Y = Row, IsInitial = true },
+                new StateNode { Name = "q1", X = 480, Y = Row, IsFinal = true }
+            ]
+        };
+        if (language.Relation != PatternRelation.StartsWith) foreach (var c in language.Alphabet) Add(m, "q0", c, "q0");
+        m.Transitions.Add(new TransitionRule { From = "q0", To = "q1", Read = p });
+        if (language.Relation != PatternRelation.EndsWith) foreach (var c in language.Alphabet) Add(m, "q1", c, "q1");
+        return m;
+    }
+
+    /// <summary>A PDA that never touches its stack: every regular language is context-free.</summary>
+    public static Automaton Pda(PatternLanguage language)
+    {
+        var m = Dfa(language);
+        m.Kind = MachineKind.Pda;
+        m.Name = $"PDA: {language.Describe()}";
+        m.StackAlphabet = [];
+        return m;
+    }
+
+    /// <summary>A regular expression: the textbook form for the positive patterns, state elimination for negations.</summary>
+    public static string Regex(PatternLanguage language)
+    {
+        Require(language);
+        var any = $"({string.Join(" ∪ ", language.Alphabet.ToCharArray())})*";
+        if (!language.Negated)
+        {
+            return language.Relation switch
+            {
+                PatternRelation.StartsWith => $"{language.Pattern}{any}",
+                PatternRelation.EndsWith => $"{any}{language.Pattern}",
+                _ => $"{any}{language.Pattern}{any}"
+            };
+        }
+        return StateElimination.FromDfa(Dfa(language)).ToString();
+    }
+
+    /// <summary>A context-free grammar: short hand-written rules for positive patterns, one variable per DFA state for negations.</summary>
+    public static string Grammar(PatternLanguage language)
+    {
+        Require(language);
+        var p = language.Pattern;
+        var symbols = language.Alphabet.ToCharArray();
+        string Loop(char v) => string.Join(" | ", symbols.Select(c => $"{c}{v}"));
+        if (!language.Negated)
+        {
+            return language.Relation switch
+            {
+                PatternRelation.StartsWith => $"S → {p}T\nT → {Loop('T')} | e",
+                PatternRelation.EndsWith => $"S → {Loop('S')} | {p}",
+                _ => $"S → {Loop('S')} | {p}T\nT → {Loop('T')} | e"
+            };
+        }
+
+        var dfa = Dfa(language);
+        var names = new Dictionary<string, char>();
+        var letters = "SABCDFGHJKMPQRUVWXZ".Where(c => c != 'S').GetEnumerator();
+        foreach (var state in dfa.States.OrderBy(s => !s.IsInitial))
+        {
+            if (state.IsInitial) names[state.Name] = 'S';
+            else if (letters.MoveNext()) names[state.Name] = letters.Current;
+        }
+
+        // A non-final state that only loops on itself derives nothing, so it is left out.
+        bool Productive(string state) => CanReachFinal(dfa, state);
+        var lines = new List<string>();
+        foreach (var state in dfa.States.OrderBy(s => !s.IsInitial).Where(s => Productive(s.Name)))
+        {
+            var bodies = dfa.Transitions.Where(t => t.From == state.Name && Productive(t.To)).Select(t => $"{t.Read}{names[t.To]}").ToList();
+            if (state.IsFinal) bodies.Add("e");
+            lines.Add($"{names[state.Name]} → {string.Join(" | ", bodies)}");
+        }
+        return string.Join("\n", lines);
+    }
+
+    private static bool CanReachFinal(Automaton dfa, string from)
+    {
+        var seen = new HashSet<string> { from };
+        var queue = new Queue<string>([from]);
+        while (queue.Count > 0)
+        {
+            var q = queue.Dequeue();
+            if (dfa.FindState(q)?.IsFinal == true) return true;
+            foreach (var t in dfa.Transitions.Where(t => t.From == q && seen.Add(t.To))) queue.Enqueue(t.To);
+        }
+        return false;
+    }
+
+    /// <summary>The shortest strings in (or out of) the language, in shortlex order.</summary>
+    public static IReadOnlyList<string> Examples(PatternLanguage language, bool members, int count = 8)
+    {
+        var found = new List<string>();
+        var layer = new List<string> { "" };
+        for (var length = 0; length <= 8 && found.Count < count; length++)
+        {
+            found.AddRange(layer.Where(w => language.Contains(w) == members).Take(count - found.Count));
+            layer = layer.SelectMany(w => language.Alphabet.Select(c => w + c)).ToList();
+        }
+        return found;
     }
 
     /// <summary>The KMP step: how much of the pattern has been matched after reading c with j symbols matched.</summary>
