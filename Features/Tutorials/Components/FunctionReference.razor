@@ -1,0 +1,43 @@
+@* Reference card for the functions from the notes, each drawn from L, R and writes. *@
+
+<section data-reveal aria-labelledby="tm-functions">
+    <h2 id="tm-functions" class="lesson-heading">Functions you can use</h2>
+    <p class="mt-3 leading-relaxed">
+        These are the default functions from class. Use any of them as a single node, or read the diagram to see how it is
+        built from the primitive machines L, R and symbol writes. Brackets mark the cell under the head.
+    </p>
+
+    <div class="mt-4 flex flex-wrap gap-2" role="tablist" aria-label="Functions">
+        @foreach (var reference in BasicMachineLibrary.All)
+        {
+            var on = reference == chosen;
+            <button type="button" role="tab" aria-selected="@on" @onclick="() => chosen = reference"
+                    class="@($"rounded-full border px-3 py-1 text-sm transition {(on ? "border-ink bg-ink text-surface" : "border-line bg-card hover:shadow-sm")}")">
+                <span class="font-mono font-semibold">@reference.Token</span> · @reference.Name
+            </button>
+        }
+    </div>
+
+    <figure class="mt-4 overflow-hidden rounded-2xl border border-line bg-card">
+        <figcaption class="flex flex-wrap items-baseline gap-x-3 gap-y-1 border-b border-line px-5 py-3">
+            <span class="font-mono text-lg font-semibold">@chosen.Token</span>
+            <span class="font-semibold">@chosen.Name</span>
+            <span class="w-full text-sm text-muted">@chosen.Description</span>
+        </figcaption>
+        <div class="h-64 bg-surface/40">
+            <StateDiagram @key="chosen.Token" Machine="diagram" ReadOnly="true" />
+        </div>
+        <div class="flex flex-wrap items-center gap-3 border-t border-line px-5 py-3 font-mono text-sm">
+            <span class="font-sans text-xs uppercase tracking-[0.12em] text-muted">Example</span>
+            <span>@chosen.Before</span>
+            <Icon Name="arrow-right" Class="size-4 text-muted" />
+            <span>@chosen.After</span>
+        </div>
+    </figure>
+</section>
+
+@code {
+    private BasicMachineReference chosen = BasicMachineLibrary.All[0];
+    private Automaton diagram => cache.TryGetValue(chosen.Token, out var m) ? m : cache[chosen.Token] = chosen.Build();
+    private readonly Dictionary<string, Automaton> cache = [];
+}

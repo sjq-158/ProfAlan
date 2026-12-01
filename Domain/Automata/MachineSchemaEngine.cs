@@ -179,6 +179,11 @@ public sealed class MachineSchemaEngine(Automaton machine) : IMachineEngine
                 case "SL":
                 {
                     var start = BlockStart();
+                    if (start == Head)
+                    {
+                        step();
+                        break;
+                    }
                     for (var i = start; i < Head; i++) cells[i - 1] = cells[i];
                     cells[Head - 1] = MachineSchema.Blank;
                     Head--;
