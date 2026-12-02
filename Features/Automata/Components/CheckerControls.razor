@@ -1,0 +1,25 @@
+@* Auto-check switch and a Check now button, shared by every checker. *@
+@implements IDisposable
+@inject CheckerMode Mode
+
+<div class="flex items-center gap-2">
+    <label class="flex cursor-pointer items-center gap-1.5 text-xs text-muted" title="Check after every edit">
+        <input type="checkbox" class="size-3.5 accent-[var(--pa-ink)]" checked="@Mode.Auto" @onchange="e => Mode.SetAutoAsync((bool)e.Value!)" />
+        Auto
+    </label>
+    <button type="button" class="btn px-2 py-1 text-xs" title="Run the checker now" @onclick="OnCheck"><Icon Name="checks" Class="size-3.5" /> Check now</button>
+</div>
+
+@code {
+    [Parameter] public EventCallback OnCheck { get; set; }
+
+    protected override async Task OnInitializedAsync()
+    {
+        Mode.Changed += Refresh;
+        await Mode.LoadAsync();
+    }
+
+    private void Refresh() => InvokeAsync(StateHasChanged);
+
+    public void Dispose() => Mode.Changed -= Refresh;
+}

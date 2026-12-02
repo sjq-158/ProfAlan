@@ -1,23 +1,38 @@
+@* Checks a machine against its formal definition: automatically after each edit, or only when Check now is pressed. *@
+@implements IDisposable
+@inject CheckerMode Mode
+@inject Notifier Notifier
+
 <section class="card">
-    <div class="card-header">
+    <div class="card-header flex-wrap gap-2">
         <p class="eyebrow">@Machine.Kind.ShortName() checker</p>
-        @if (Issues.Count == 0)
-        {
-            <span class="badge-pass pop-in"><Icon Name="check" Class="size-3" /> Valid @Machine.Kind.ShortName()</span>
-        }
-        else if (errors > 0)
-        {
-            <span class="badge-fail">@errors @(errors == 1 ? "error" : "errors")</span>
-        }
-        else
-        {
-            <span class="badge-warn">@Issues.Count @(Issues.Count == 1 ? "warning" : "warnings")</span>
-        }
+        <div class="ml-auto flex flex-wrap items-center gap-2">
+            @if (!ReadOnly)
+            {
+                <CheckerControls OnCheck="CheckNow" />
+            }
+            @if (stale)
+            {
+                <span class="badge-muted">Edited since the last check</span>
+            }
+            else if (Issues.Count == 0)
+            {
+                <span class="badge-pass pop-in"><Icon Name="check" Class="size-3" /> Valid @Machine.Kind.ShortName()</span>
+            }
+            else if (errors > 0)
+            {
+                <span class="badge-fail">@errors @(errors == 1 ? "error" : "errors")</span>
+            }
+            else
+            {
+                <span class="badge-warn">@Issues.Count @(Issues.Count == 1 ? "warning" : "warnings")</span>
+            }
+        </div>
     </div>
 
     @if (Issues.Count > 0)
     {
-        <ul class="divide-y divide-line">
+        <ul class="@($"divide-y divide-line {(stale ? "opacity-60" : "")}")">
             @foreach (var issue in Issues)
             {
                 <li class="flex items-start gap-3 px-5 py-3.5 text-sm leading-relaxed">
@@ -44,11 +59,36 @@
 
     private IReadOnlyList<DefinitionIssue> Issues { get; set; } = [];
     private int errors;
+    private bool stale;
+    private string checkedJson = "";
+
+    protected override async Task OnInitializedAsync()
+    {
+        Mode.Changed += OnModeChanged;
+        await Mode.LoadAsync();
+    }
 
     protected override void OnParametersSet()
     {
+        if (Mode.Auto || ReadOnly || checkedJson.Length == 0) Validate();
+        else stale = Machine.ToJson() != checkedJson;
+    }
+
+    private void Validate()
+    {
         Issues = MachineEngines.For(Machine).Validate();
         errors = Issues.Count(i => i.Severity == IssueSeverity.Error);
+        checkedJson = Machine.ToJson();
+        stale = false;
+    }
+
+    private void CheckNow()
+    {
+        Validate();
+        var kind = Machine.Kind.ShortName();
+        if (errors > 0) Notifier.Error($"{errors} {(errors == 1 ? "error" : "errors")} found. The checker lists each one.");
+        else if (Issues.Count > 0) Notifier.Info($"A valid {kind}, with {Issues.Count} {(Issues.Count == 1 ? "warning" : "warnings")}.");
+        else Notifier.Success($"This is a valid {kind}.");
     }
 
     private async Task AddDeadAsync()
@@ -56,4 +96,12 @@
         Machine.AddDeadState();
         await OnChanged.InvokeAsync();
     }
+
+    private void OnModeChanged() => InvokeAsync(() =>
+    {
+        if (Mode.Auto) Validate();
+        StateHasChanged();
+    });
+
+    public void Dispose() => Mode.Changed -= OnModeChanged;
 }

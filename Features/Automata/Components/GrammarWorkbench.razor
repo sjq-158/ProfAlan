@@ -1,10 +1,18 @@
 @using ProfAlan.Domain.Grammars
+@implements IDisposable
+@inject CheckerMode Mode
+@inject Notifier Notifier
 
 <div class="grid gap-5 lg:grid-cols-[1fr_1.2fr]">
     <section class="card h-fit">
-        <div class="card-header">
+        <div class="card-header flex-wrap gap-2">
             <p class="eyebrow">Context-free grammar</p>
-            @if (grammar is not null)
+            <span class="ml-auto"><CheckerControls OnCheck="CheckNow" /></span>
+            @if (stale)
+            {
+                <span class="badge-muted">Not checked yet</span>
+            }
+            else if (grammar is not null)
             {
                 <span class="badge-pass"><Icon Name="check" Class="size-3" /> @grammar.Rules.Count rules</span>
             }
@@ -112,12 +120,40 @@
     private bool? member;
     private Derivation? derivation;
 
-    protected override void OnParametersSet() => Parse();
+    private bool stale;
+
+    protected override async Task OnInitializedAsync()
+    {
+        Mode.Changed += OnModeChanged;
+        await Mode.LoadAsync();
+    }
+
+    protected override void OnParametersSet()
+    {
+        if (!stale) Parse();
+    }
+
+    private void CheckNow()
+    {
+        Parse();
+        if (error is not null) Notifier.Error($"Syntax error: {error}");
+        else if (grammar is not null) Notifier.Success($"A well-formed grammar with {grammar.Rules.Count} rules.");
+        else Notifier.Info("Type some rules to check.");
+    }
+
+    private void OnModeChanged() => InvokeAsync(() =>
+    {
+        if (Mode.Auto) Parse();
+        StateHasChanged();
+    });
+
+    public void Dispose() => Mode.Changed -= OnModeChanged;
 
     private async Task SetRulesAsync(string? value)
     {
         Rules = value ?? "";
-        Parse();
+        if (Mode.Auto) Parse();
+        else stale = true;
         member = null;
         derivation = null;
         await RulesChanged.InvokeAsync(Rules);
@@ -125,6 +161,7 @@
 
     private void Parse()
     {
+        stale = false;
         if (string.IsNullOrWhiteSpace(Rules))
         {
             grammar = null;
