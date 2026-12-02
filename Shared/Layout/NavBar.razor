@@ -10,7 +10,7 @@
 
         <nav class="hidden items-center gap-1 md:flex">
             <NavLink class="tab" ActiveClass="tab-active" href="playground">Playground</NavLink>
-            <NavLink class="tab" ActiveClass="tab-active" href="quizzes">Quizzes</NavLink>
+            <NavLink class="tab" ActiveClass="tab-active" href="classes">Classes</NavLink>
             <NavLink class="tab" ActiveClass="tab-active" href="tutorials">Tutorials</NavLink>
         </nav>
 
@@ -37,7 +37,7 @@
                                     <span class="badge-muted mt-2">@Auth.Current?.Role</span>
                                 </div>
                                 <div class="my-1 border-t border-line"></div>
-                                <a href="quizzes" class="flex items-center gap-2 rounded-md px-2.5 py-2 text-sm hover:bg-soft" @onclick="() => menuOpen = false">
+                                <a href="classes" class="flex items-center gap-2 rounded-md px-2.5 py-2 text-sm hover:bg-soft" @onclick="() => menuOpen = false">
                                     <Icon Name="users" /> My classes
                                 </a>
                                 <button type="button" class="flex w-full items-center gap-2 rounded-md px-2.5 py-2 text-left text-sm hover:bg-soft" @onclick="SignOutAsync">
@@ -62,7 +62,7 @@
     {
         <nav class="flex flex-col gap-1 border-t border-line px-4 py-3 md:hidden" @onclick="() => mobileOpen = false">
             <NavLink class="tab" ActiveClass="tab-active" href="playground">Playground</NavLink>
-            <NavLink class="tab" ActiveClass="tab-active" href="quizzes">Quizzes</NavLink>
+            <NavLink class="tab" ActiveClass="tab-active" href="classes">Classes</NavLink>
             <NavLink class="tab" ActiveClass="tab-active" href="tutorials">Tutorials</NavLink>
             <AuthorizeView>
                 <NotAuthorized>
