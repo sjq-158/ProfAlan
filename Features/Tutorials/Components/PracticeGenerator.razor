@@ -22,7 +22,8 @@
                 }
             </div>
             <div class="space-y-3 p-5 text-sm">
-                <p class="leading-relaxed">Powered by Google Gemini on the free tier. It works right away, with nothing to set up.</p>
+                <p class="leading-relaxed">Powered by Google Gemini on the free tier, with your own API key.</p>
+                <GeminiKeyForm />
             </div>
         </section>
 
@@ -81,7 +82,7 @@
                 }
                 @if (!Ready)
                 {
-                    <p class="text-xs text-muted">The AI assistant is unavailable in this copy of the app.</p>
+                    <p class="text-xs text-muted">Add your Gemini key above to use the assistant.</p>
                 }
             </div>
         </section>

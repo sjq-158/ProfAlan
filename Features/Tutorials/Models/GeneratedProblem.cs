@@ -1,6 +1,6 @@
 namespace ProfAlan.Features.Tutorials.Models;
 
-public sealed record GeneratedCase(string Input, bool Accept, bool Hidden);
+public sealed record GeneratedCase(string Input, bool Accept);
 
 public sealed record GeneratedProblem(
     string Title,

@@ -28,6 +28,19 @@
     private bool busy;
     private string draft = "";
     private string? error;
+    private bool showKey;
+
+    protected override async Task OnInitializedAsync()
+    {
+        Gemini.KeyChanged += OnKeyChanged;
+        await Gemini.LoadKeyAsync();
+    }
+
+    private void OnKeyChanged() => InvokeAsync(() =>
+    {
+        showKey = false;
+        StateHasChanged();
+    });
 
     private void Toggle() => open = !open;
 
@@ -73,10 +86,18 @@
         </div>
 
         <form class="flex gap-2 border-t border-line p-3" @onsubmit="() => SendAsync(draft)" @onsubmit:preventDefault="true">
-            <input class="field flex-1" placeholder="@(Gemini.Ready ? "Ask a question" : "The assistant is not available right now")" @bind="draft" @bind:event="oninput"
+            <input class="field flex-1" placeholder="@(Gemini.Ready ? "Ask a question" : "Add your Gemini key below to chat")" @bind="draft" @bind:event="oninput"
                    autocomplete="off" disabled="@(!Gemini.Ready)" aria-label="Your question" />
             <button type="submit" class="btn btn-primary px-3" disabled="@(busy || !Gemini.Ready || string.IsNullOrWhiteSpace(draft))" aria-label="Send"><Icon Name="send" /></button>
         </form>
+        @if (!Gemini.Ready || showKey)
+        {
+            <div class="border-t border-line bg-soft/60 px-4 py-3"><GeminiKeyForm /></div>
+        }
+        else
+        {
+            <button type="button" class="border-t border-line px-4 py-2 text-left text-xs text-muted hover:text-ink" @onclick="() => showKey = true"><Icon Name="key" Class="inline size-3.5" /> Gemini key settings</button>
+        }
     };
 
     private async Task SendAsync(string text)
@@ -120,6 +141,7 @@
 
     public void Dispose()
     {
+        Gemini.KeyChanged -= OnKeyChanged;
         cancel.Cancel();
         cancel.Dispose();
     }

@@ -8,7 +8,6 @@ namespace ProfAlan.Features.Tutorials.Services;
 /// Defends the tutor chatbot against prompt injection. Student text is treated as data, never as
 /// instructions: it is cleaned and sealed inside delimiters, obvious attempts to rewrite the rules
 /// are refused before reaching the model, and replies that leak the rules are blocked.
-/// The server function applies the same checks, so they cannot be skipped by calling it directly.
 /// </summary>
 public static partial class PromptGuard
 {
