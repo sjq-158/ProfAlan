@@ -1,9 +1,9 @@
 using System.Text.Json.Serialization;
 using ProfAlan.Features.Auth.Services;
-using ProfAlan.Features.Quizzes.Models;
+using ProfAlan.Features.Classes.Models;
 using ProfAlan.Shared.Supabase;
 
-namespace ProfAlan.Features.Quizzes.Services;
+namespace ProfAlan.Features.Classes.Services;
 
 /// <summary>
 /// Row level security limits each user to classes they teach or have joined. Students cannot
@@ -72,6 +72,14 @@ public sealed class SupabaseClassroomRepository(SupabaseRest db, AuthSession aut
             throw new ClassroomException("No class uses that code. Check it with your instructor.");
         }
     }
+
+    private sealed record ClassRename([property: JsonPropertyName("name")] string Name);
+
+    public Task RenameAsync(Guid classId, string name) =>
+        db.PatchAsync($"classes?id=eq.{classId}", new ClassRename(name.Trim()));
+
+    public Task RemoveMemberAsync(Guid classId, string studentId) =>
+        db.DeleteAsync($"class_members?class_id=eq.{classId}&student_id=eq.{studentId}");
 
     public Task LeaveAsync(Guid classId) =>
         db.DeleteAsync($"class_members?class_id=eq.{classId}&student_id=eq.{auth.Current?.UserId}");

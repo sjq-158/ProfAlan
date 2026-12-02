@@ -6,7 +6,12 @@
 <PageTitle>Draft with AI · ProfAlan</PageTitle>
 
 <div class="mx-auto max-w-[88rem] px-4 py-6 sm:px-6">
-    <PageHeader BackHref="quizzes/create" BackLabel="Back to the level creator" Eyebrow="Quizzes" Title="Draft with AI"
-                Subtitle="Gemini drafts a problem and ProfAlan checks every expected answer. Send it to the level creator to review and publish." />
-    <PracticeGenerator />
+    <PageHeader BackHref="@(ClassQuery is { } id ? $"classes/{id}/questions/new" : "classes")" BackLabel="@(ClassQuery is null ? "Back to classes" : "Back to the question editor")"
+                Eyebrow="Classes" Title="Draft with AI"
+                Subtitle="Gemini drafts a question and its reference answer, and ProfAlan checks the example strings. Send it to the question editor to review, set the points and publish." />
+    <PracticeGenerator ClassId="ClassQuery" />
 </div>
+
+@code {
+    [SupplyParameterFromQuery(Name = "class")] public Guid? ClassQuery { get; set; }
+}

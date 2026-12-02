@@ -1,14 +1,13 @@
 using ProfAlan.Domain.Automata;
-using ProfAlan.Features.Quizzes.Models;
-using ProfAlan.Features.Quizzes.Services;
+using ProfAlan.Domain.Problems;
+using ProfAlan.Features.Classes.Models;
 using ProfAlan.Features.Tutorials.Models;
 
 namespace ProfAlan.Features.Tutorials.Services;
 
 public sealed record VerifiedProblem(
-    Quiz Quiz,
-    List<TestCase> Cases,
-    string ReferenceAnswer,
+    QuestionDraft Draft,
+    IReadOnlyList<GeneratedCase> Cases,
     string Hint,
     IReadOnlyList<string> Notes,
     bool ReferenceParsed,
@@ -19,21 +18,19 @@ public sealed record VerifiedProblem(
 }
 
 /// <summary>
-/// Never trusts the model blindly. Inputs outside Σ and duplicates are dropped, then every
+/// Never trusts the model blindly. Example strings outside Σ and duplicates are dropped, then every
 /// expected verdict is checked against the reference answer. When the two disagree it is not
 /// known which one is wrong, so nothing is overwritten: the problem is reported as unverified.
 /// </summary>
 public static class ProblemVerifier
 {
-    public static VerifiedProblem Verify(GeneratedProblem generated)
+    public static VerifiedProblem Verify(GeneratedProblem generated, AnswerKind kind)
     {
         var notes = new List<string>();
         var alphabet = new string(generated.Alphabet.Where(c => !char.IsWhiteSpace(c) && c != ',' && !Symbols.IsReserved(c)).Distinct().ToArray());
         if (alphabet.Length == 0) alphabet = "ab";
 
-        var kind = Enum.TryParse<AnswerKind>(generated.AnswerKind, ignoreCase: true, out var parsed) ? parsed : AnswerKind.Dfa;
-
-        var cases = new List<TestCase>();
+        var cases = new List<GeneratedCase>();
         var dropped = 0;
         foreach (var c in generated.TestCases)
         {
@@ -43,33 +40,25 @@ public static class ProblemVerifier
                 dropped++;
                 continue;
             }
-            cases.Add(new TestCase { Input = input, ShouldAccept = c.Accept, IsHidden = c.Hidden });
+            cases.Add(c with { Input = input });
         }
-        if (dropped > 0) notes.Add($"Dropped {dropped} test case(s) that were duplicates or used symbols outside Σ.");
+        if (dropped > 0) notes.Add($"Dropped {dropped} example string(s) that were duplicates or used symbols outside Σ.");
 
         var disagreements = new HashSet<string>();
-        var oracle = QuizGrader.ReferenceOracle(generated.ReferenceAnswer, out _);
+        var oracle = ReferenceAnswer.Oracle(generated.ReferenceAnswer, out _);
         if (oracle is null)
         {
             notes.Add("The reference answer could not be parsed, so the expected verdicts could not be checked.");
         }
         else
         {
-            foreach (var c in cases.Where(c => oracle(c.Input) != c.ShouldAccept)) disagreements.Add(c.Input);
+            foreach (var c in cases.Where(c => oracle(c.Input) != c.Accept)) disagreements.Add(c.Input);
             notes.Add(disagreements.Count == 0
                 ? "Every expected verdict agrees with the reference answer."
                 : $"The reference answer disagrees with {disagreements.Count} expected verdict(s), marked below. Review them before using this problem.");
         }
 
-        if (cases.Count > 0 && cases.All(c => c.IsHidden)) cases[0].IsHidden = false;
-
-        var quiz = new Quiz
-        {
-            Title = generated.Title.Trim(),
-            Prompt = generated.Prompt.Trim(),
-            AnswerKind = kind,
-            Alphabet = alphabet
-        };
-        return new VerifiedProblem(quiz, cases, generated.ReferenceAnswer, generated.Hint, notes, oracle is not null, disagreements);
+        var draft = new QuestionDraft(generated.Title.Trim(), generated.Prompt.Trim(), kind, alphabet, generated.ReferenceAnswer.Trim());
+        return new VerifiedProblem(draft, cases, generated.Hint, notes, oracle is not null, disagreements);
     }
 }

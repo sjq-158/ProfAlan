@@ -34,6 +34,11 @@ public sealed class SupabaseRest(HttpClient http, SupabaseOptions options, IAcce
         using var _ = await SendAsync(HttpMethod.Post, table, rows, "return=minimal");
     }
 
+    public async Task PatchAsync(string tableAndFilter, object changes)
+    {
+        using var _ = await SendAsync(HttpMethod.Patch, tableAndFilter, changes, "return=minimal");
+    }
+
     public async Task DeleteAsync(string tableAndFilter)
     {
         using var _ = await SendAsync(HttpMethod.Delete, tableAndFilter);

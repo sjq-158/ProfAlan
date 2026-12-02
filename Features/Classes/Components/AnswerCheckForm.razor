@@ -1,0 +1,91 @@
+@* The teacher's mark for one answer: correct or incorrect, the points awarded, and feedback for the student. *@
+
+<form class="space-y-4" @onsubmit="SaveAsync" @onsubmit:preventDefault="true">
+    <div class="grid grid-cols-2 gap-2" role="radiogroup" aria-label="Mark">
+        <button type="button" role="radio" aria-checked="@((correct == true) ? "true" : "false")" class="@Choice(correct == true, "pass")" @onclick="() => Mark(true)">
+            <Icon Name="check" Class="size-5" /> Correct
+        </button>
+        <button type="button" role="radio" aria-checked="@((correct == false) ? "true" : "false")" class="@Choice(correct == false, "fail")" @onclick="() => Mark(false)">
+            <Icon Name="x" Class="size-5" /> Incorrect
+        </button>
+    </div>
+    <div>
+        <label class="label" for="check-points">Points awarded (0 to @MaxPoints)</label>
+        <div class="flex items-center gap-2">
+            <input id="check-points" type="number" min="0" max="@MaxPoints" class="field field-mono w-28" @bind="points" />
+            <span class="text-sm text-muted">/ @MaxPoints</span>
+            <button type="button" class="btn ml-auto px-2 py-1 text-xs" @onclick="() => points = MaxPoints">Full</button>
+            <button type="button" class="btn px-2 py-1 text-xs" @onclick="() => points = MaxPoints / 2">Half</button>
+            <button type="button" class="btn px-2 py-1 text-xs" @onclick="() => points = 0">None</button>
+        </div>
+    </div>
+    <div>
+        <label class="label" for="check-feedback">Feedback for the student (optional)</label>
+        <textarea id="check-feedback" rows="3" class="field" maxlength="2000" @bind="feedback" placeholder="What is right, and what to fix."></textarea>
+    </div>
+    @if (Problem is { } problem)
+    {
+        <p class="text-sm text-fail">@problem</p>
+    }
+    <button type="submit" class="btn btn-primary w-full justify-center" disabled="@(busy || Problem is not null)">
+        @if (busy)
+        {
+            <Spinner />
+        }
+        else
+        {
+            <Icon Name="save" />
+        }
+        @(Answer.IsChecked ? "Update the mark" : "Save the mark")
+    </button>
+</form>
+
+@code {
+    [Parameter, EditorRequired] public ClassAnswer Answer { get; set; } = default!;
+    [Parameter, EditorRequired] public int MaxPoints { get; set; }
+    [Parameter] public EventCallback<AnswerCheck> OnSave { get; set; }
+
+    private Guid shown;
+    private bool? correct;
+    private int points;
+    private string feedback = "";
+    private bool busy;
+
+    private string? Problem =>
+        correct is null ? "Mark the answer correct or incorrect."
+        : points < 0 || points > MaxPoints ? $"Points must be from 0 to {MaxPoints}."
+        : null;
+
+    protected override void OnParametersSet()
+    {
+        if (Answer.Id == shown) return;
+        shown = Answer.Id;
+        correct = Answer.IsCorrect;
+        points = Answer.PointsAwarded ?? 0;
+        feedback = Answer.Feedback;
+    }
+
+    private void Mark(bool value)
+    {
+        // Suggest full or no points; the teacher can still give partial credit.
+        if (correct != value) points = value ? MaxPoints : 0;
+        correct = value;
+    }
+
+    private static string Choice(bool on, string tone) =>
+        $"flex items-center justify-center gap-2 rounded-xl border-2 px-4 py-3 font-semibold transition {(!on ? "border-line hover:border-ink" : tone == "pass" ? "border-pass bg-pass/10 text-pass" : "border-fail bg-fail/10 text-fail")}";
+
+    private async Task SaveAsync()
+    {
+        if (Problem is not null) return;
+        busy = true;
+        try
+        {
+            await OnSave.InvokeAsync(new AnswerCheck(correct!.Value, points, feedback));
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
+}

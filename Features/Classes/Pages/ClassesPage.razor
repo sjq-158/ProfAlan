@@ -1,0 +1,152 @@
+@page "/classes"
+@page "/dashboard"
+@page "/quizzes"
+@attribute [Authorize]
+@inject IClassroomRepository Classes
+@inject AuthSession Auth
+@inject Notifier Notifier
+@inject NavigationManager Navigation
+
+<PageTitle>Classes · ProfAlan</PageTitle>
+
+<div class="mx-auto max-w-6xl px-4 py-8 sm:px-6">
+    <PageHeader Eyebrow="@(IsTeacher ? "Teacher" : "Student")" Title="Classes"
+                Subtitle="@(IsTeacher ? "Create a class, share its code, post questions and check your students' answers." : "Join a class with the code from your teacher, then answer the questions it posts.")" />
+
+    <div class="mt-8 grid gap-8 lg:grid-cols-[minmax(0,1fr)_20rem]">
+        <main class="min-w-0">
+            @if (loading)
+            {
+                <div class="grid min-h-[30vh] place-items-center text-muted"><Spinner Class="size-6" /></div>
+            }
+            else if (classes.Count == 0)
+            {
+                <EmptyState IconName="@(IsTeacher ? "users" : "graduation")"
+                            Title="@(IsTeacher ? "No classes yet" : "You're not in a class yet")"
+                            Message="@(IsTeacher ? "Create your first class with the form on this page. Students join it with the code it gets." : "Ask your teacher for the six-character class code and enter it on this page.")" />
+            }
+            else
+            {
+                <ul class="grid gap-4 sm:grid-cols-2">
+                    @foreach (var c in classes)
+                    {
+                        var teaching = c.InstructorId == Auth.Current?.UserId;
+                        <li>
+                            <a href="@($"classes/{c.Id}")" class="card flex h-full flex-col gap-3 p-5 transition hover:-translate-y-0.5 hover:shadow-md">
+                                <span class="flex items-center gap-2">
+                                    <span class="topic-icon size-10"><Icon Name="@(teaching ? "users" : "graduation")" Class="size-5" /></span>
+                                    <span class="badge-muted ml-auto">@(teaching ? "Teaching" : "Enrolled")</span>
+                                </span>
+                                <span class="font-display text-2xl leading-tight">@c.Name</span>
+                                <span class="mt-auto flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted">
+                                    @if (teaching)
+                                    {
+                                        <span class="font-mono tracking-widest text-ink">@c.JoinCode</span>
+                                        <span>@c.MemberCount @(c.MemberCount == 1 ? "student" : "students")</span>
+                                    }
+                                    else
+                                    {
+                                        <span>Teacher: @c.InstructorName</span>
+                                    }
+                                </span>
+                            </a>
+                        </li>
+                    }
+                </ul>
+            }
+        </main>
+
+        <aside class="space-y-4">
+            @if (IsTeacher)
+            {
+                <section class="card p-5">
+                    <h2 class="font-semibold">New class</h2>
+                    <form class="mt-3 space-y-3" @onsubmit="CreateAsync" @onsubmit:preventDefault="true">
+                        <div>
+                            <label class="label" for="class-name">Class name</label>
+                            <input id="class-name" class="field" maxlength="120" @bind="newName" @bind:event="oninput" placeholder="e.g. CS 3101 Automata, Section A" />
+                        </div>
+                        <button type="submit" class="btn btn-primary w-full justify-center" disabled="@(busy || string.IsNullOrWhiteSpace(newName))">
+                            @if (busy)
+                            {
+                                <Spinner />
+                            }
+                            else
+                            {
+                                <Icon Name="plus" />
+                            }
+                            Create class
+                        </button>
+                    </form>
+                </section>
+            }
+            else
+            {
+                <section class="card p-5">
+                    <h2 class="font-semibold">Join a class</h2>
+                    <p class="mt-1 text-sm text-muted">Enter the code your teacher shared.</p>
+                    <div class="mt-3"><JoinClassForm OnJoined="OnJoined" /></div>
+                </section>
+            }
+            <section class="card p-5 text-sm leading-relaxed text-muted">
+                <p class="flex items-center gap-2 font-semibold text-ink"><Icon Name="info" Class="size-4" /> How checking works</p>
+                <p class="mt-2">
+                    @(IsTeacher
+                        ? "Each question is worth the points you set. You read every answer, mark it correct or incorrect and award points. The class performance summary updates as you check."
+                        : "Your teacher reads each answer, marks it correct or incorrect and awards points. Until then you can still change your answer.")
+                </p>
+            </section>
+        </aside>
+    </div>
+</div>
+
+@code {
+    private IReadOnlyList<Classroom> classes = [];
+    private bool loading = true;
+    private bool busy;
+    private string newName = "";
+
+    private bool IsTeacher => Auth.Current?.Role == UserRole.Instructor;
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            classes = await Classes.MyClassesAsync();
+        }
+        catch (Exception ex)
+        {
+            Notifier.Error($"Could not load your classes: {ex.Message}");
+        }
+        finally
+        {
+            loading = false;
+        }
+    }
+
+    private async Task CreateAsync()
+    {
+        if (string.IsNullOrWhiteSpace(newName)) return;
+        busy = true;
+        try
+        {
+            var created = await Classes.CreateAsync(newName);
+            Notifier.Success($"Created \"{created.Name}\". Share the code {created.JoinCode} with your students.");
+            Navigation.NavigateTo($"classes/{created.Id}");
+        }
+        catch (Exception ex)
+        {
+            Notifier.Error($"Could not create the class: {ex.Message}");
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
+
+    private void OnJoined(Classroom joined)
+    {
+        Notifier.Success($"You joined {joined.Name}.");
+        Navigation.NavigateTo($"classes/{joined.Id}");
+    }
+}

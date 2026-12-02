@@ -1,0 +1,314 @@
+@page "/classes/{ClassId:guid}/questions/new"
+@page "/classes/{ClassId:guid}/questions/{Id:guid}/edit"
+@attribute [Authorize]
+@using ProfAlan.Domain.Languages
+@using ProfAlan.Domain.Regular
+@inject IClassroomRepository Classes
+@inject IClassworkRepository Classwork
+@inject PendingQuestionDraft Pending
+@inject AuthSession Auth
+@inject Notifier Notifier
+@inject NavigationManager Navigation
+
+<PageTitle>@(Id is null ? "Add question" : "Edit question") · ProfAlan</PageTitle>
+
+<div class="mx-auto max-w-5xl px-4 py-8 sm:px-6">
+    <PageHeader BackHref="@($"classes/{ClassId}")" BackLabel="Back to the class" Eyebrow="@(classroom?.Name ?? "Class")" Title="@(Id is null ? "Add a question" : "Edit question")"
+                Subtitle="Most questions ask for a diagram. Pick a problem from the notes or write your own, and set how many points it is worth." />
+
+    @if (loading)
+    {
+        <div class="grid min-h-[40vh] place-items-center text-muted"><Spinner Class="size-6" /></div>
+    }
+    else if (!teaching)
+    {
+        <div class="mt-8"><EmptyState IconName="lock" Title="Only the class teacher can edit questions" /></div>
+    }
+    else
+    {
+        <form class="mt-8 space-y-6" @onsubmit="SaveAsync" @onsubmit:preventDefault="true">
+            <div class="flex w-fit gap-1 rounded-xl bg-soft p-1 text-sm" role="radiogroup" aria-label="Question source">
+                <button type="button" role="radio" aria-checked="@(fromSample ? "true" : "false")" class="@($"tab px-3 py-1.5 {(fromSample ? "tab-active" : "")}")" @onclick="() => UseSample(true)"><Icon Name="book" Class="inline size-4" /> Sample problems</button>
+                <button type="button" role="radio" aria-checked="@((!fromSample) ? "true" : "false")" class="@($"tab px-3 py-1.5 {(!fromSample ? "tab-active" : "")}")" @onclick="() => UseSample(false)"><Icon Name="pencil" Class="inline size-4" /> My own question</button>
+            </div>
+
+            @if (fromSample)
+            {
+                <section class="card">
+                    <div class="card-header flex-wrap gap-2">
+                        <p class="eyebrow">Pick a sample problem</p>
+                        <select class="field ml-auto w-auto py-1 text-sm" @bind="lessonFilter" aria-label="Lesson">
+                            <option value="">All lessons</option>
+                            @foreach (var l in SampleProblemLibrary.Lessons)
+                            {
+                                <option value="@l.Code">@l.Code · @l.Title</option>
+                            }
+                        </select>
+                    </div>
+                    <ul class="max-h-80 divide-y divide-line overflow-y-auto">
+                        @foreach (var p in SampleProblemLibrary.All.Where(p => lessonFilter.Length == 0 || p.Lesson == lessonFilter))
+                        {
+                            var chosen = question.SampleId == p.Id;
+                            <li>
+                                <button type="button" class="@($"flex w-full items-start gap-3 px-5 py-3 text-left transition {(chosen ? "bg-soft" : "hover:bg-soft/60")}")" aria-pressed="@(chosen ? "true" : "false")" @onclick="() => ChooseSample(p)">
+                                    <span class="@($"mt-1 grid size-4 shrink-0 place-items-center rounded-full border {(chosen ? "border-ink bg-ink" : "border-line")}")">
+                                        @if (chosen)
+                                        {
+                                            <span class="size-1.5 rounded-full bg-surface"></span>
+                                        }
+                                    </span>
+                                    <span class="min-w-0 flex-1">
+                                        <span class="block text-sm">@p.Statement</span>
+                                        <span class="text-xs text-muted">@p.Lesson · @p.Answer.Label() · @p.Source</span>
+                                    </span>
+                                </button>
+                            </li>
+                        }
+                    </ul>
+                </section>
+            }
+
+            <section class="card space-y-4 p-5">
+                <div>
+                    <label class="label" for="q-title">Title</label>
+                    <input id="q-title" class="field" maxlength="160" @bind="question.Title" placeholder="e.g. DFA for strings that end in aab" />
+                </div>
+                <div>
+                    <label class="label" for="q-prompt">Question</label>
+                    <textarea id="q-prompt" rows="4" class="field leading-relaxed" maxlength="4000" @bind="question.Prompt" placeholder="State the language and what students must hand in."></textarea>
+                </div>
+                <div class="grid gap-4 sm:grid-cols-3">
+                    <div>
+                        <label class="label" for="q-kind">Students hand in</label>
+                        <select id="q-kind" class="field" value="@question.AnswerKind" disabled="@fromSample"
+                                @onchange="e => question.AnswerKind = Enum.Parse<AnswerKind>(e.Value!.ToString()!)">
+                            <optgroup label="Diagrams">
+                                @foreach (var kind in new[] { AnswerKind.Dfa, AnswerKind.Nfa, AnswerKind.Pda, AnswerKind.Turing })
+                                {
+                                    <option value="@kind">@kind.Label()</option>
+                                }
+                            </optgroup>
+                            <optgroup label="Written">
+                                @foreach (var kind in new[] { AnswerKind.Regex, AnswerKind.Grammar, AnswerKind.RegularGrammar, AnswerKind.Text })
+                                {
+                                    <option value="@kind">@kind.Label()</option>
+                                }
+                            </optgroup>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="label" for="q-sigma">Alphabet Σ</label>
+                        <input id="q-sigma" class="field field-mono" maxlength="16" value="@question.Alphabet" disabled="@fromSample"
+                               @onchange="e => question.Alphabet = Sigma(e.Value?.ToString())" />
+                    </div>
+                    <div>
+                        <label class="label" for="q-points">Points</label>
+                        <input id="q-points" type="number" min="1" max="100" class="field field-mono" @bind="question.Points" />
+                    </div>
+                </div>
+                <label class="flex items-center gap-2 text-sm">
+                    <input type="checkbox" class="size-4 accent-[var(--pa-ink)]" @bind="question.IsPublished" />
+                    Publish now, so students can see and answer it
+                </label>
+            </section>
+
+            @if (fromSample && question.Sample is { } sample)
+            {
+                <section class="card overflow-hidden">
+                    <div class="card-header"><p class="eyebrow">What students will see</p></div>
+                    <p class="px-5 pt-4 leading-relaxed">@question.Prompt</p>
+                    @if (sample.GivenRegex is { } given)
+                    {
+                        <p class="mx-5 mt-3 rounded-xl bg-soft px-4 py-3 font-mono">R = @given</p>
+                    }
+                    @if (sample.Given is { } build)
+                    {
+                        <div class="mt-3 h-60 border-t border-line bg-surface/40"><StateDiagram Machine="build()" ReadOnly="true" /></div>
+                    }
+                    <p class="border-t border-line px-5 py-3 text-xs text-muted">The answer key comes with the sample problem, so you can compare any answer with the language while checking.</p>
+                </section>
+            }
+            else if (!fromSample)
+            {
+                <section class="card">
+                    <div class="card-header flex-wrap gap-2">
+                        <p class="eyebrow">Answer key (only you see it)</p>
+                        <div class="ml-auto flex gap-1 rounded-lg bg-soft p-0.5 text-xs">
+                            <button type="button" class="@($"tab px-2.5 py-1 {(!keyFromRule ? "tab-active" : "")}")" @onclick="() => keyFromRule = false">Write it</button>
+                            <button type="button" class="@($"tab px-2.5 py-1 {(keyFromRule ? "tab-active" : "")}")" @onclick="() => keyFromRule = true">Define the language</button>
+                        </div>
+                    </div>
+                    <div class="space-y-3 p-5">
+                        @if (keyFromRule)
+                        {
+                            <RuleEditor Value="rule" ValueChanged="OnRuleChanged" />
+                            @if (ruleRegex is not null)
+                            {
+                                <p class="rounded-xl bg-soft px-4 py-3 font-mono text-sm">Key: @ruleRegex</p>
+                            }
+                        }
+                        else
+                        {
+                            <textarea rows="4" class="field field-mono text-[14px]" @bind="answerKey" placeholder="A regular expression such as aa(a + b)*bb, a grammar such as S → aSb | e, or notes for yourself"></textarea>
+                            <p class="text-xs text-muted">
+                                @if (KeyStatus is { } status)
+                                {
+                                    @status
+                                }
+                            </p>
+                        }
+                        <p class="text-xs text-muted">Optional. A regular expression or grammar lets you compare any answer with the language while checking. You still decide the mark.</p>
+                    </div>
+                </section>
+            }
+
+            <div class="flex flex-wrap items-center gap-3">
+                @if (!fromSample)
+                {
+                    <a href="@($"tutorials/practice?class={ClassId}")" class="btn"><Icon Name="wand" /> Draft with AI</a>
+                }
+                <a href="@($"classes/{ClassId}")" class="btn ml-auto">Cancel</a>
+                <button type="submit" class="btn btn-primary" disabled="@(saving || Problem is not null)">
+                    @if (saving)
+                    {
+                        <Spinner />
+                    }
+                    else
+                    {
+                        <Icon Name="save" />
+                    }
+                    Save question
+                </button>
+            </div>
+            @if (Problem is { } problem)
+            {
+                <p class="text-right text-sm text-fail">@problem</p>
+            }
+        </form>
+    }
+</div>
+
+@code {
+    [Parameter] public Guid ClassId { get; set; }
+    [Parameter] public Guid? Id { get; set; }
+
+    private Classroom? classroom;
+    private ClassQuestion question = new();
+    private bool teaching;
+    private bool loading = true;
+    private bool saving;
+    private bool fromSample = true;
+    private string lessonFilter = "";
+    private string answerKey = "";
+    private bool keyFromRule;
+    private LanguageRule? rule;
+    private string? ruleRegex;
+
+    private string? Problem =>
+        fromSample && question.SampleId is null ? "Pick a sample problem."
+        : string.IsNullOrWhiteSpace(question.Title) ? "Give the question a title."
+        : string.IsNullOrWhiteSpace(question.Prompt) ? "Write the question."
+        : question.Points is < 1 or > 100 ? "Points must be from 1 to 100."
+        : null;
+
+    private string? KeyStatus
+    {
+        get
+        {
+            if (string.IsNullOrWhiteSpace(answerKey)) return null;
+            return ReferenceAnswer.Oracle(answerKey, out var error) is not null
+                ? "Read as a regular expression or grammar: answers can be compared with it."
+                : $"Kept as notes (not a regular expression or grammar: {error}).";
+        }
+    }
+
+    protected override async Task OnParametersSetAsync()
+    {
+        loading = true;
+        try
+        {
+            classroom = (await Classes.MyClassesAsync()).FirstOrDefault(c => c.Id == ClassId);
+            teaching = classroom?.InstructorId == Auth.Current?.UserId;
+            if (!teaching) return;
+
+            if (Id is { } id && await Classwork.QuestionAsync(id) is { } existing)
+            {
+                question = existing.Copy();
+                fromSample = question.SampleId is not null;
+                answerKey = await Classwork.AnswerKeyAsync(id);
+            }
+            else
+            {
+                var count = (await Classwork.QuestionsAsync(ClassId)).Count;
+                question = new ClassQuestion { ClassId = ClassId, Position = count };
+                if (Pending.Take() is { } draft)
+                {
+                    fromSample = false;
+                    question.Title = draft.Title;
+                    question.Prompt = draft.Prompt;
+                    question.AnswerKind = draft.AnswerKind;
+                    question.Alphabet = draft.Alphabet;
+                    answerKey = draft.AnswerKey;
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            Notifier.Error($"Could not load the question: {ex.Message}");
+        }
+        finally
+        {
+            loading = false;
+        }
+    }
+
+    private void UseSample(bool value)
+    {
+        fromSample = value;
+        if (!value) question.SampleId = null;
+    }
+
+    private void ChooseSample(SampleProblem p)
+    {
+        question.SampleId = p.Id;
+        question.Title = $"{p.Lesson} · {SampleProblemLibrary.LessonFor(p.Lesson).Title}";
+        question.Prompt = p.Statement;
+        question.AnswerKind = p.Answer;
+        question.Alphabet = p.Alphabet;
+    }
+
+    private void OnRuleChanged(LanguageRule value)
+    {
+        rule = value;
+        ruleRegex = value.Problem() is null ? StateElimination.FromDfa(value.ToDfa().ToAutomaton()).ToString() : null;
+        question.Alphabet = value.Alphabet;
+    }
+
+    private static string Sigma(string? text)
+    {
+        var symbols = new string((text ?? "").Where(c => !char.IsWhiteSpace(c) && c != ',' && !Symbols.IsReserved(c)).Distinct().ToArray());
+        return symbols.Length == 0 ? "ab" : symbols;
+    }
+
+    private async Task SaveAsync()
+    {
+        if (Problem is not null) return;
+        saving = true;
+        try
+        {
+            var saved = await Classwork.SaveQuestionAsync(question);
+            var key = fromSample ? "" : keyFromRule ? ruleRegex ?? "" : answerKey;
+            if (!fromSample || Id is not null) await Classwork.SaveAnswerKeyAsync(saved.Id, key);
+            Notifier.Success(question.IsPublished ? "Question saved and published." : "Question saved as a draft.");
+            Navigation.NavigateTo($"classes/{ClassId}");
+        }
+        catch (Exception ex)
+        {
+            Notifier.Error($"Could not save: {ex.Message}");
+        }
+        finally
+        {
+            saving = false;
+        }
+    }
+}

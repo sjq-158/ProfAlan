@@ -4,7 +4,7 @@ using Microsoft.AspNetCore.Components.WebAssembly.Hosting;
 using ProfAlan;
 using ProfAlan.Features.Auth.Services;
 using ProfAlan.Features.Automata.Services;
-using ProfAlan.Features.Quizzes.Services;
+using ProfAlan.Features.Classes.Services;
 using ProfAlan.Features.Tutorials.Services;
 using ProfAlan.Shared.Services;
 using ProfAlan.Shared.Supabase;
@@ -28,7 +28,7 @@ builder.Services.AddScoped<AuthenticationStateProvider>(sp => sp.GetRequiredServ
 builder.Services.AddScoped<IAccessTokenSource>(sp => sp.GetRequiredService<AuthSession>());
 builder.Services.AddScoped<SandboxDrafts>();
 builder.Services.AddScoped<CheckerMode>();
-builder.Services.AddScoped<PendingQuizDraft>();
+builder.Services.AddScoped<PendingQuestionDraft>();
 builder.Services.AddScoped<GeminiClient>();
 builder.Services.AddScoped<TutorialProgress>();
 
@@ -37,7 +37,7 @@ if (supabase.IsConfigured)
     builder.Services.AddScoped<SupabaseRest>();
     builder.Services.AddScoped<IAuthGateway, SupabaseAuthGateway>();
     builder.Services.AddScoped<IAutomatonLibrary, SupabaseAutomatonLibrary>();
-    builder.Services.AddScoped<IQuizRepository, SupabaseQuizRepository>();
+    builder.Services.AddScoped<IClassworkRepository, SupabaseClassworkRepository>();
     builder.Services.AddScoped<IClassroomRepository, SupabaseClassroomRepository>();
 }
 else
@@ -45,7 +45,7 @@ else
     builder.Services.AddScoped<IAuthGateway, DemoAuthGateway>();
     builder.Services.AddScoped<IAutomatonLibrary, DemoAutomatonLibrary>();
     builder.Services.AddScoped<IClassroomRepository, DemoClassroomRepository>();
-    builder.Services.AddScoped<IQuizRepository, DemoQuizRepository>();
+    builder.Services.AddScoped<IClassworkRepository, DemoClassworkRepository>();
 }
 
 await builder.Build().RunAsync();

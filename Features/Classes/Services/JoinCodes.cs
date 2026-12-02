@@ -1,6 +1,6 @@
 using System.Security.Cryptography;
 
-namespace ProfAlan.Features.Quizzes.Services;
+namespace ProfAlan.Features.Classes.Services;
 
 /// <summary>Six-character class codes without look-alike characters such as 0/O and 1/I.</summary>
 public static class JoinCodes

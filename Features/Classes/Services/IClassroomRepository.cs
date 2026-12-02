@@ -1,6 +1,6 @@
-using ProfAlan.Features.Quizzes.Models;
+using ProfAlan.Features.Classes.Models;
 
-namespace ProfAlan.Features.Quizzes.Services;
+namespace ProfAlan.Features.Classes.Services;
 
 public interface IClassroomRepository
 {
@@ -12,7 +12,9 @@ public interface IClassroomRepository
     /// <summary>Joins the class with this code, or throws <see cref="ClassroomException"/> when no class uses it.</summary>
     Task<Classroom> JoinAsync(string joinCode);
 
+    Task RenameAsync(Guid classId, string name);
     Task LeaveAsync(Guid classId);
+    Task RemoveMemberAsync(Guid classId, string studentId);
     Task DeleteAsync(Guid classId);
     Task<IReadOnlyList<ClassMember>> MembersAsync(Guid classId);
 }

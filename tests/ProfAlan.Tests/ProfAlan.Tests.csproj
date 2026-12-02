@@ -17,9 +17,12 @@
   <!-- The domain layer is plain C#, so it is compiled straight into the tests without the Blazor host. -->
   <ItemGroup>
     <Compile Include="..\..\Domain\**\*.cs" Link="Domain\%(RecursiveDir)%(Filename)%(Extension)" />
-    <Compile Include="..\..\Features\Quizzes\Models\Quiz.cs" Link="Quizzes\Quiz.cs" />
-    <Compile Include="..\..\Features\Quizzes\Services\LearnerStats.cs" Link="Quizzes\LearnerStats.cs" />
-    <Compile Include="..\..\Features\Quizzes\Services\JoinCodes.cs" Link="Quizzes\JoinCodes.cs" />
+    <Compile Include="..\..\Features\Classes\Models\Classroom.cs" Link="Classes\Classroom.cs" />
+    <Compile Include="..\..\Features\Classes\Models\ClassQuestion.cs" Link="Classes\ClassQuestion.cs" />
+    <Compile Include="..\..\Features\Classes\Models\ClassAnswer.cs" Link="Classes\ClassAnswer.cs" />
+    <Compile Include="..\..\Features\Classes\Models\ClassStanding.cs" Link="Classes\ClassStanding.cs" />
+    <Compile Include="..\..\Features\Classes\Services\ClassStandings.cs" Link="Classes\ClassStandings.cs" />
+    <Compile Include="..\..\Features\Classes\Services\JoinCodes.cs" Link="Classes\JoinCodes.cs" />
     <Compile Include="..\..\Features\Tutorials\Services\PromptGuard.cs" Link="Tutorials\PromptGuard.cs" />
   </ItemGroup>
 

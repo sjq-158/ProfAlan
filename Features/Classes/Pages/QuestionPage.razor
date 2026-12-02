@@ -1,0 +1,322 @@
+@page "/classes/{ClassId:guid}/questions/{Id:guid}"
+@attribute [Authorize]
+@inject IClassroomRepository Classes
+@inject IClassworkRepository Classwork
+@inject AuthSession Auth
+@inject BrowserStorage Storage
+@inject Notifier Notifier
+@inject NavigationManager Navigation
+
+<PageTitle>@(question?.Title ?? "Question") · ProfAlan</PageTitle>
+
+<div class="mx-auto max-w-[96rem] px-4 py-8 sm:px-6">
+    <a href="@($"classes/{ClassId}")" class="inline-flex items-center gap-1.5 text-sm text-muted transition hover:text-ink"><Icon Name="arrow-left" Class="size-4" /> Back to @(classroom?.Name ?? "the class")</a>
+
+    @if (loading)
+    {
+        <div class="grid min-h-[40vh] place-items-center text-muted"><Spinner Class="size-6" /></div>
+    }
+    else if (question is null || classroom is null)
+    {
+        <div class="mt-8">
+            <EmptyState IconName="alert" Title="Question not found" Message="It may have been removed or hidden by the teacher.">
+                <a href="@($"classes/{ClassId}")" class="btn">Back to the class</a>
+            </EmptyState>
+        </div>
+    }
+    else
+    {
+        <section class="card mt-4">
+            <div class="space-y-3 p-5">
+                <div class="flex flex-wrap items-center gap-2">
+                    <span class="chip">@question.AnswerKind.Label()</span>
+                    <span class="chip">Σ = {@string.Join(", ", question.Alphabet.ToCharArray())}</span>
+                    <span class="chip font-semibold">@question.Points pts</span>
+                    @if (teaching && !question.IsPublished)
+                    {
+                        <span class="badge-muted">Draft: students cannot see it yet</span>
+                    }
+                    @if (teaching)
+                    {
+                        <a href="@($"classes/{ClassId}/questions/{Id}/edit")" class="btn ml-auto px-2.5 py-1 text-xs"><Icon Name="pencil" Class="size-3.5" /> Edit question</a>
+                    }
+                </div>
+                <h1 class="font-display text-3xl">@question.Title</h1>
+                <p class="whitespace-pre-line text-lg leading-relaxed">@question.Prompt</p>
+                @if (question.Sample?.GivenRegex is { } givenRegex)
+                {
+                    <p class="rounded-xl bg-soft px-4 py-3 font-mono text-lg">R = @givenRegex</p>
+                }
+            </div>
+            @if (given is not null)
+            {
+                <div class="h-64 border-t border-line bg-surface/40"><StateDiagram Machine="given" ReadOnly="true" /></div>
+            }
+        </section>
+
+        @if (teaching)
+        {
+            @TeacherView
+        }
+        else
+        {
+            @StudentView
+        }
+    }
+</div>
+
+@code {
+    [Parameter] public Guid ClassId { get; set; }
+    [Parameter] public Guid Id { get; set; }
+    [SupplyParameterFromQuery(Name = "answer")] public Guid? AnswerQuery { get; set; }
+
+    private Classroom? classroom;
+    private ClassQuestion? question;
+    private Automaton? given;
+    private IReadOnlyList<ClassAnswer> answers = [];
+    private IReadOnlyList<ClassMember> members = [];
+    private bool teaching;
+    private bool loading = true;
+
+    private ClassAnswer? mine;
+    private string draft = "";
+    private bool submitting;
+
+    private ClassAnswer? selected;
+    private string answerKey = "";
+    private CheckResult? comparison;
+
+    private string DraftKey => $"profalan.class-answer.{Auth.Current?.UserId}.{Id}";
+
+    protected override async Task OnParametersSetAsync()
+    {
+        loading = true;
+        try
+        {
+            classroom = (await Classes.MyClassesAsync()).FirstOrDefault(c => c.Id == ClassId);
+            question = classroom is null ? null : await Classwork.QuestionAsync(Id);
+            if (question is null) return;
+            teaching = classroom!.InstructorId == Auth.Current?.UserId;
+            given = question.Sample?.Given?.Invoke();
+            answers = (await Classwork.AnswersAsync(ClassId)).Where(a => a.QuestionId == Id).ToList();
+
+            if (teaching)
+            {
+                members = await Classes.MembersAsync(ClassId);
+                answerKey = await Classwork.AnswerKeyAsync(Id);
+                selected = answers.FirstOrDefault(a => a.Id == AnswerQuery) ?? answers.Where(a => !a.IsChecked).MinBy(a => a.SubmittedAt) ?? answers.FirstOrDefault();
+            }
+            else
+            {
+                mine = answers.FirstOrDefault(a => a.StudentId == Auth.Current?.UserId);
+                draft = await Storage.GetAsync(DraftKey) ?? mine?.Answer ?? "";
+            }
+        }
+        catch (Exception ex)
+        {
+            Notifier.Error($"Could not load the question: {ex.Message}");
+        }
+        finally
+        {
+            loading = false;
+        }
+    }
+
+    private RenderFragment StudentView => __builder =>
+    {
+        <div class="mt-5 space-y-5">
+            @if (mine is { IsChecked: true } checkedAnswer)
+            {
+                <section class="@($"card flex flex-wrap items-start gap-4 p-5 {(checkedAnswer.IsCorrect == true ? "border-pass/40" : "border-fail/40")}")">
+                    <span class="@($"grid size-12 shrink-0 place-items-center rounded-full text-white {(checkedAnswer.IsCorrect == true ? "bg-pass" : "bg-fail")}")">
+                        <Icon Name="@(checkedAnswer.IsCorrect == true ? "check" : "x")" Class="size-6" StrokeWidth="3" />
+                    </span>
+                    <div class="min-w-0 flex-1">
+                        <p class="font-display text-2xl">@(checkedAnswer.IsCorrect == true ? "Correct" : "Incorrect") · @checkedAnswer.PointsAwarded of @question!.Points points</p>
+                        <p class="text-sm text-muted">Checked by your teacher on @checkedAnswer.CheckedAt!.Value.ToLocalTime().ToString("MMM d, h:mm tt"). The answer can no longer be changed.</p>
+                        @if (checkedAnswer.Feedback.Length > 0)
+                        {
+                            <p class="mt-3 whitespace-pre-line rounded-xl bg-soft px-4 py-3 text-sm leading-relaxed"><strong>Feedback:</strong> @checkedAnswer.Feedback</p>
+                        }
+                    </div>
+                </section>
+                <AnswerEditor Kind="question!.AnswerKind" Alphabet="@question.Alphabet" Answer="@checkedAnswer.Answer" ReadOnly="true" />
+            }
+            else
+            {
+                <AnswerEditor Kind="question!.AnswerKind" Alphabet="@question.Alphabet" Answer="@draft" AnswerChanged="SaveDraftAsync" />
+                <section class="card sticky bottom-4 z-10 flex flex-wrap items-center gap-3 p-4 shadow-lg">
+                    <p class="min-w-0 flex-1 text-sm text-muted">
+                        @if (mine is null)
+                        {
+                            <span>Your work is kept in this browser until you submit. Your teacher checks the answer and awards points.</span>
+                        }
+                        else
+                        {
+                            <span><Icon Name="clock" Class="inline size-4" /> Submitted @mine.SubmittedAt.ToLocalTime().ToString("MMM d, h:mm tt"). Your teacher hasn't checked it yet, so you can still change it.</span>
+                        }
+                    </p>
+                    <button type="button" class="btn btn-primary" disabled="@(submitting || draft.Trim().Length == 0 || draft == mine?.Answer)" @onclick="SubmitAsync">
+                        @if (submitting)
+                        {
+                            <Spinner />
+                        }
+                        else
+                        {
+                            <Icon Name="send" />
+                        }
+                        @(mine is null ? "Submit answer" : "Update answer")
+                    </button>
+                </section>
+            }
+        </div>
+    };
+
+    private RenderFragment TeacherView => __builder =>
+    {
+        <div class="mt-5 grid gap-5 lg:grid-cols-[17rem_minmax(0,1fr)]">
+            <aside class="card h-fit overflow-hidden">
+                <div class="card-header"><p class="eyebrow">Answers</p><span class="font-mono text-xs text-muted">@answers.Count / @members.Count</span></div>
+                @if (members.Count == 0)
+                {
+                    <p class="px-5 py-4 text-sm text-muted">No students have joined yet.</p>
+                }
+                <ul class="max-h-[60vh] divide-y divide-line overflow-y-auto">
+                    @foreach (var m in members.OrderBy(m => answers.FirstOrDefault(a => a.StudentId == m.StudentId)?.IsChecked ?? true).ThenBy(m => m.StudentName))
+                    {
+                        var answer = answers.FirstOrDefault(a => a.StudentId == m.StudentId);
+                        <li>
+                            <button type="button" disabled="@(answer is null)" class="@($"flex w-full items-center gap-2 px-4 py-2.5 text-left text-sm transition disabled:cursor-default disabled:opacity-60 {(answer is not null && answer.Id == selected?.Id ? "bg-soft font-semibold" : "hover:bg-soft/60")}")"
+                                    @onclick="() => Select(answer)">
+                                <span class="min-w-0 flex-1 truncate">@m.StudentName</span>
+                                @if (answer is null)
+                                {
+                                    <span class="text-xs text-muted">no answer</span>
+                                }
+                                else if (!answer.IsChecked)
+                                {
+                                    <span class="badge-warn">to check</span>
+                                }
+                                else
+                                {
+                                    <span class="@(answer.IsCorrect == true ? "badge-pass" : "badge-fail")">@answer.PointsAwarded/@question!.Points</span>
+                                }
+                            </button>
+                        </li>
+                    }
+                </ul>
+            </aside>
+
+            <div class="min-w-0 space-y-5">
+                @if (selected is null)
+                {
+                    <EmptyState IconName="clock" Title="No answers yet" Message="Answers appear here as students submit them." />
+                }
+                else
+                {
+                    <div class="flex flex-wrap items-baseline gap-2">
+                        <h2 class="font-display text-2xl">@selected.StudentName</h2>
+                        <span class="text-sm text-muted">submitted @selected.SubmittedAt.ToLocalTime().ToString("MMM d, h:mm tt")</span>
+                    </div>
+                    <div class="grid gap-5 2xl:grid-cols-[minmax(0,1fr)_22rem]">
+                        <AnswerEditor @key="selected.Id" Kind="question!.AnswerKind" Alphabet="@question.Alphabet" Answer="@selected.Answer" ReadOnly="true" />
+                        <div class="space-y-5">
+                            <section class="card p-5">
+                                <p class="eyebrow mb-4">Your mark</p>
+                                <AnswerCheckForm Answer="selected" MaxPoints="question.Points" OnSave="SaveCheckAsync" />
+                            </section>
+                            @if (question.AnswerKind.IsTestable() && HasKey)
+                            {
+                                <section class="card p-5">
+                                    <p class="eyebrow">Compare with the answer key</p>
+                                    <p class="mt-2 text-sm text-muted">A helper, not the mark: it looks for a string the answer gets wrong.</p>
+                                    <button type="button" class="btn mt-3" @onclick="Compare"><Icon Name="checks" /> Compare</button>
+                                    @if (comparison is { } c)
+                                    {
+                                        <p class="@($"mt-3 flex items-start gap-2 text-sm {(c.Correct ? "text-pass" : "text-fail")}")">
+                                            <Icon Name="@(c.Correct ? "check" : "x")" Class="mt-0.5 size-4 shrink-0" /> @c.Summary
+                                        </p>
+                                    }
+                                </section>
+                            }
+                            @if (KeyText is { } key)
+                            {
+                                <details class="card px-5 py-4">
+                                    <summary class="cursor-pointer text-sm font-semibold">Answer key</summary>
+                                    <pre class="mt-3 whitespace-pre-wrap break-words font-mono text-sm">@key</pre>
+                                </details>
+                            }
+                        </div>
+                    </div>
+                }
+            </div>
+        </div>
+    };
+
+    private bool HasKey => question?.Sample is not null || ReferenceAnswer.Oracle(answerKey, out _) is not null;
+
+    private string? KeyText => question?.Sample is { } sample ? sample.ModelAnswer ?? "The sample problem's language (compare to check an answer)." : answerKey.Length > 0 ? answerKey : null;
+
+    private void Select(ClassAnswer? answer)
+    {
+        if (answer is null) return;
+        selected = answer;
+        comparison = null;
+    }
+
+    private void Compare()
+    {
+        if (selected is null || question is null) return;
+        if (question.Sample is { } sample)
+        {
+            comparison = sample.Check(selected.Answer);
+            return;
+        }
+        var oracle = ReferenceAnswer.Oracle(answerKey, out var error);
+        comparison = oracle is null
+            ? new CheckResult(false, $"The answer key could not be read: {error}")
+            : AnswerChecker.Check(question.AnswerKind, selected.Answer, question.Alphabet, oracle, ReferenceAnswer.RegularForm(answerKey, question.Alphabet));
+    }
+
+    private async Task SaveCheckAsync(AnswerCheck check)
+    {
+        if (selected is null) return;
+        try
+        {
+            var updated = await Classwork.CheckAsync(selected.Id, check);
+            answers = answers.Select(a => a.Id == updated.Id ? updated : a).ToList();
+            Notifier.Success($"Saved: {updated.PointsAwarded} of {question!.Points} points for {updated.StudentName}.");
+            selected = answers.Where(a => !a.IsChecked).MinBy(a => a.SubmittedAt) ?? updated;
+            comparison = null;
+        }
+        catch (Exception ex)
+        {
+            Notifier.Error(ex.Message);
+        }
+    }
+
+    private async Task SaveDraftAsync(string value)
+    {
+        draft = value;
+        await Storage.SetAsync(DraftKey, value);
+    }
+
+    private async Task SubmitAsync()
+    {
+        submitting = true;
+        try
+        {
+            mine = await Classwork.SubmitAsync(Id, draft);
+            await Storage.RemoveAsync(DraftKey);
+            Notifier.Success("Answer submitted. Your teacher will check it.");
+        }
+        catch (Exception ex)
+        {
+            Notifier.Error(ex.Message);
+        }
+        finally
+        {
+            submitting = false;
+        }
+    }
+}

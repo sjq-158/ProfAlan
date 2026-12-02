@@ -1,0 +1,413 @@
+@page "/classes/{Id:guid}"
+@attribute [Authorize]
+@inject IClassroomRepository Classes
+@inject IClassworkRepository Classwork
+@inject AuthSession Auth
+@inject Notifier Notifier
+@inject NavigationManager Navigation
+@inject IJSRuntime JS
+
+<PageTitle>@(classroom?.Name ?? "Class") · ProfAlan</PageTitle>
+
+<div class="mx-auto max-w-6xl px-4 py-8 sm:px-6">
+    <a href="classes" class="inline-flex items-center gap-1.5 text-sm text-muted transition hover:text-ink"><Icon Name="arrow-left" Class="size-4" /> All classes</a>
+
+    @if (loading)
+    {
+        <div class="grid min-h-[40vh] place-items-center text-muted"><Spinner Class="size-6" /></div>
+    }
+    else if (classroom is null)
+    {
+        <div class="mt-8">
+            <EmptyState IconName="alert" Title="Class not found" Message="It may have been deleted, or you are not part of it.">
+                <a href="classes" class="btn">Back to classes</a>
+            </EmptyState>
+        </div>
+    }
+    else
+    {
+        <header class="mt-4 flex flex-wrap items-end gap-4 border-b border-line pb-6">
+            <div class="min-w-0 flex-1">
+                <p class="eyebrow">@(teaching ? "Your class" : $"Teacher: {classroom.InstructorName}")</p>
+                @if (teaching)
+                {
+                    <input class="mt-1 w-full max-w-2xl border-b border-transparent bg-transparent font-display text-4xl outline-none transition hover:border-line focus:border-ink"
+                           value="@classroom.Name" aria-label="Class name" maxlength="120" @onchange="e => RenameAsync(e.Value?.ToString())" />
+                }
+                else
+                {
+                    <h1 class="mt-1 font-display text-4xl">@classroom.Name</h1>
+                }
+            </div>
+            @if (teaching)
+            {
+                <div class="flex items-center gap-2 rounded-xl border border-line bg-card px-4 py-2">
+                    <span class="text-xs text-muted">Class code</span>
+                    <span class="font-mono text-xl font-semibold tracking-[0.25em]">@classroom.JoinCode</span>
+                    <button type="button" class="btn-icon" title="Copy the code" aria-label="Copy the class code" @onclick="CopyCodeAsync"><Icon Name="copy" /></button>
+                </div>
+                <a href="@($"classes/{Id}/questions/new")" class="btn btn-primary"><Icon Name="plus" /> Add question</a>
+            }
+            else
+            {
+                <div class="rounded-xl border border-line bg-card px-4 py-2 text-right">
+                    <p class="text-xs text-muted">Your points so far</p>
+                    <p class="font-display text-2xl">@MyEarned <span class="text-base text-muted">/ @Possible</span></p>
+                </div>
+            }
+        </header>
+
+        <nav class="mt-5 flex flex-wrap gap-1 rounded-xl bg-soft p-1 text-sm sm:w-fit" role="tablist" aria-label="Class sections">
+            @foreach (var (key, label) in Tabs)
+            {
+                <button type="button" role="tab" aria-selected="@((tab == key) ? "true" : "false")" class="@($"tab px-3 py-1.5 {(tab == key ? "tab-active" : "")}")" @onclick="() => tab = key">@label</button>
+            }
+        </nav>
+
+        <div class="mt-6">
+            @switch (tab)
+            {
+                case "questions" when teaching:
+                    @TeacherQuestions
+                    break;
+                case "questions":
+                    @StudentQuestions
+                    break;
+                case "check":
+                    @ToCheck
+                    break;
+                case "students":
+                    @Roster
+                    break;
+                case "performance":
+                    <PerformanceSummary Summary="summary!" />
+                    break;
+            }
+        </div>
+
+        @if (confirm is { } pending)
+        {
+            <div class="fixed inset-0 z-50 grid place-items-center bg-ink/40 p-4" role="dialog" aria-modal="true" aria-labelledby="confirm-title">
+                <div class="card pop-in w-full max-w-md p-6">
+                    <h2 id="confirm-title" class="font-display text-2xl">@pending.Title</h2>
+                    <p class="mt-2 text-sm text-muted">@pending.Message</p>
+                    <div class="mt-6 flex justify-end gap-2">
+                        <button type="button" class="btn" @onclick="() => confirm = null">Cancel</button>
+                        <button type="button" class="btn btn-primary bg-fail" @onclick="RunConfirmedAsync">@pending.Action</button>
+                    </div>
+                </div>
+            </div>
+        }
+    }
+</div>
+
+@code {
+    [Parameter] public Guid Id { get; set; }
+
+    private sealed record Confirmation(string Title, string Message, string Action, Func<Task> Run);
+
+    private Classroom? classroom;
+    private IReadOnlyList<ClassQuestion> questions = [];
+    private IReadOnlyList<ClassAnswer> answers = [];
+    private IReadOnlyList<ClassMember> members = [];
+    private ClassSummary? summary;
+    private bool teaching;
+    private bool loading = true;
+    private string tab = "questions";
+    private Confirmation? confirm;
+
+    private (string Key, string Label)[] Tabs => teaching
+        ? [("questions", "Questions"), ("check", $"To check ({Unchecked.Count})"), ("students", $"Students ({members.Count})"), ("performance", "Performance")]
+        : [("questions", "Questions")];
+
+    private List<ClassAnswer> Unchecked => answers.Where(a => !a.IsChecked).OrderBy(a => a.SubmittedAt).ToList();
+    private int Possible => questions.Where(q => q.IsPublished).Sum(q => q.Points);
+    private int MyEarned => answers.Where(a => a.StudentId == Auth.Current?.UserId && a.IsChecked).Sum(a => a.PointsAwarded ?? 0);
+
+    protected override async Task OnParametersSetAsync()
+    {
+        loading = true;
+        try
+        {
+            classroom = (await Classes.MyClassesAsync()).FirstOrDefault(c => c.Id == Id);
+            if (classroom is null) return;
+            teaching = classroom.InstructorId == Auth.Current?.UserId;
+            await ReloadAsync();
+        }
+        catch (Exception ex)
+        {
+            Notifier.Error($"Could not load the class: {ex.Message}");
+        }
+        finally
+        {
+            loading = false;
+        }
+    }
+
+    private async Task ReloadAsync()
+    {
+        questions = await Classwork.QuestionsAsync(Id);
+        answers = await Classwork.AnswersAsync(Id);
+        if (teaching)
+        {
+            members = await Classes.MembersAsync(Id);
+            summary = ClassStandings.Summarize(members, questions, answers);
+        }
+    }
+
+    private RenderFragment TeacherQuestions => __builder =>
+    {
+        if (questions.Count == 0)
+        {
+            <EmptyState IconName="checks" Title="No questions yet" Message="Add a question from the sample problems in the notes, or write your own. Each one is worth the points you set.">
+                <a href="@($"classes/{Id}/questions/new")" class="btn btn-primary"><Icon Name="plus" /> Add question</a>
+            </EmptyState>
+            return;
+        }
+        <ol class="space-y-3">
+            @for (var i = 0; i < questions.Count; i++)
+            {
+                var index = i;
+                var q = questions[i];
+                var submitted = answers.Count(a => a.QuestionId == q.Id);
+                var waiting = answers.Count(a => a.QuestionId == q.Id && !a.IsChecked);
+                <li class="card flex flex-wrap items-center gap-4 p-4">
+                    <span class="grid size-9 shrink-0 place-items-center rounded-full bg-soft font-mono text-sm">@(i + 1)</span>
+                    <a href="@($"classes/{Id}/questions/{q.Id}")" class="min-w-0 flex-1">
+                        <span class="block truncate font-semibold">@q.Title</span>
+                        <span class="mt-0.5 flex flex-wrap items-center gap-x-3 text-xs text-muted">
+                            <span>@q.AnswerKind.Label()</span>
+                            <span>@q.Points pts</span>
+                            @if (q.Sample is { } sample)
+                            {
+                                <span>Sample problem @sample.Lesson</span>
+                            }
+                            <span>@submitted of @members.Count answered</span>
+                            @if (waiting > 0)
+                            {
+                                <span class="font-semibold text-highlight">@waiting to check</span>
+                            }
+                        </span>
+                    </a>
+                    <button type="button" class="@(q.IsPublished ? "badge-pass" : "badge-muted")" title="@(q.IsPublished ? "Students can see it. Click to hide it." : "Only you can see it. Click to publish.")"
+                            @onclick="() => TogglePublishedAsync(q)">@(q.IsPublished ? "Published" : "Draft")</button>
+                    <div class="flex items-center gap-1">
+                        <button type="button" class="btn-icon" title="Move up" aria-label="Move up" disabled="@(index == 0)" @onclick="() => MoveAsync(index, -1)"><Icon Name="chevron-down" Class="size-4 rotate-180" /></button>
+                        <button type="button" class="btn-icon" title="Move down" aria-label="Move down" disabled="@(index == questions.Count - 1)" @onclick="() => MoveAsync(index, 1)"><Icon Name="chevron-down" Class="size-4" /></button>
+                        <a href="@($"classes/{Id}/questions/{q.Id}/edit")" class="btn-icon" title="Edit" aria-label="Edit @q.Title"><Icon Name="pencil" /></a>
+                        <button type="button" class="btn-icon text-fail" title="Delete" aria-label="Delete @q.Title" @onclick="() => AskDeleteQuestion(q)"><Icon Name="trash" /></button>
+                    </div>
+                </li>
+            }
+        </ol>
+        <div class="mt-6 flex justify-end">
+            <button type="button" class="text-xs font-semibold text-fail underline-offset-4 hover:underline" @onclick="AskDeleteClass">Delete this class</button>
+        </div>
+    };
+
+    private RenderFragment StudentQuestions => __builder =>
+    {
+        if (questions.Count == 0)
+        {
+            <EmptyState IconName="clock" Title="No questions yet" Message="Your teacher hasn't posted any questions. Check back soon." />
+            <div class="mt-6 flex justify-end">
+                <button type="button" class="text-xs font-semibold text-fail underline-offset-4 hover:underline" @onclick="AskLeave">Leave this class</button>
+            </div>
+            return;
+        }
+        <ol class="space-y-3">
+            @for (var i = 0; i < questions.Count; i++)
+            {
+                var q = questions[i];
+                var mine = answers.FirstOrDefault(a => a.QuestionId == q.Id && a.StudentId == Auth.Current?.UserId);
+                <li>
+                    <a href="@($"classes/{Id}/questions/{q.Id}")" class="card flex flex-wrap items-center gap-4 p-4 transition hover:shadow-md">
+                        <span class="grid size-9 shrink-0 place-items-center rounded-full bg-soft font-mono text-sm">@(i + 1)</span>
+                        <span class="min-w-0 flex-1">
+                            <span class="block truncate font-semibold">@q.Title</span>
+                            <span class="text-xs text-muted">@q.AnswerKind.Label() · @q.Points pts</span>
+                        </span>
+                        @if (mine is null)
+                        {
+                            <span class="badge-muted">Not answered</span>
+                        }
+                        else if (!mine.IsChecked)
+                        {
+                            <span class="badge-warn"><Icon Name="clock" Class="size-3" /> Waiting for your teacher</span>
+                        }
+                        else
+                        {
+                            <span class="@(mine.IsCorrect == true ? "badge-pass" : "badge-fail")">@(mine.IsCorrect == true ? "Correct" : "Incorrect") · @mine.PointsAwarded/@q.Points</span>
+                        }
+                    </a>
+                </li>
+            }
+        </ol>
+        <div class="mt-6 flex justify-end">
+            <button type="button" class="text-xs font-semibold text-fail underline-offset-4 hover:underline" @onclick="AskLeave">Leave this class</button>
+        </div>
+    };
+
+    private RenderFragment ToCheck => __builder =>
+    {
+        if (Unchecked.Count == 0)
+        {
+            <EmptyState IconName="check" Title="All caught up" Message="Every submitted answer has been checked." />
+            return;
+        }
+        <ul class="card divide-y divide-line">
+            @foreach (var a in Unchecked)
+            {
+                var q = questions.FirstOrDefault(x => x.Id == a.QuestionId);
+                <li>
+                    <a href="@($"classes/{Id}/questions/{a.QuestionId}?answer={a.Id}")" class="flex flex-wrap items-center gap-3 px-5 py-3 transition hover:bg-soft/60">
+                        <span class="font-medium">@a.StudentName</span>
+                        <span class="text-sm text-muted">answered</span>
+                        <span class="min-w-0 flex-1 truncate text-sm font-semibold">@(q?.Title ?? "a question")</span>
+                        <span class="text-xs text-muted">@a.SubmittedAt.ToLocalTime().ToString("MMM d, h:mm tt")</span>
+                        <span class="btn px-2.5 py-1 text-xs">Check <Icon Name="arrow-right" Class="size-3.5" /></span>
+                    </a>
+                </li>
+            }
+        </ul>
+    };
+
+    private RenderFragment Roster => __builder =>
+    {
+        if (members.Count == 0)
+        {
+            <EmptyState IconName="users" Title="Nobody has joined yet" Message="@($"Share the class code {classroom!.JoinCode} with your students.")" />
+            return;
+        }
+        <ul class="card divide-y divide-line">
+            @foreach (var m in members)
+            {
+                var standing = summary?.Standings.FirstOrDefault(s => s.StudentId == m.StudentId);
+                <li class="flex flex-wrap items-center gap-3 px-5 py-3">
+                    <span class="grid size-8 place-items-center rounded-full bg-soft text-xs font-semibold">@Initials(m.StudentName)</span>
+                    <span class="font-medium">@m.StudentName</span>
+                    <span class="text-xs text-muted">joined @m.JoinedAt.ToLocalTime().ToString("MMM d")</span>
+                    <span class="ml-auto font-mono text-sm">@(standing?.Earned ?? 0) / @Possible pts</span>
+                    <button type="button" class="btn-icon text-fail" title="Remove from class" aria-label="Remove @m.StudentName" @onclick="() => AskRemove(m)"><Icon Name="trash" /></button>
+                </li>
+            }
+        </ul>
+    };
+
+    private static string Initials(string name) =>
+        string.Concat(name.Split(' ', StringSplitOptions.RemoveEmptyEntries).Take(2).Select(w => char.ToUpperInvariant(w[0])));
+
+    private async Task RenameAsync(string? name)
+    {
+        if (classroom is null || string.IsNullOrWhiteSpace(name) || name.Trim() == classroom.Name) return;
+        try
+        {
+            await Classes.RenameAsync(Id, name);
+            classroom.Name = name.Trim();
+            Notifier.Success("Class renamed.");
+        }
+        catch (Exception ex)
+        {
+            Notifier.Error($"Could not rename the class: {ex.Message}");
+        }
+    }
+
+    private async Task CopyCodeAsync()
+    {
+        await JS.InvokeVoidAsync("navigator.clipboard.writeText", classroom!.JoinCode);
+        Notifier.Success("Class code copied.");
+    }
+
+    private async Task TogglePublishedAsync(ClassQuestion q)
+    {
+        var updated = q.Copy();
+        updated.IsPublished = !q.IsPublished;
+        await SaveQuestionAsync(updated, updated.IsPublished ? "Published. Students can now answer it." : "Hidden from students.");
+    }
+
+    private async Task MoveAsync(int index, int direction)
+    {
+        var list = questions.ToList();
+        (list[index], list[index + direction]) = (list[index + direction], list[index]);
+        try
+        {
+            for (var i = 0; i < list.Count; i++)
+            {
+                if (list[i].Position == i) continue;
+                var updated = list[i].Copy();
+                updated.Position = i;
+                await Classwork.SaveQuestionAsync(updated);
+            }
+            await ReloadAsync();
+        }
+        catch (Exception ex)
+        {
+            Notifier.Error($"Could not reorder: {ex.Message}");
+        }
+    }
+
+    private async Task SaveQuestionAsync(ClassQuestion q, string message)
+    {
+        try
+        {
+            await Classwork.SaveQuestionAsync(q);
+            await ReloadAsync();
+            Notifier.Success(message);
+        }
+        catch (Exception ex)
+        {
+            Notifier.Error(ex.Message);
+        }
+    }
+
+    private void AskDeleteQuestion(ClassQuestion q) => confirm = new("Delete this question?",
+        $"\"{q.Title}\" and every answer to it will be deleted, along with the points awarded for it.", "Delete question",
+        async () =>
+        {
+            await Classwork.DeleteQuestionAsync(q.Id);
+            await ReloadAsync();
+            Notifier.Success("Question deleted.");
+        });
+
+    private void AskRemove(ClassMember m) => confirm = new($"Remove {m.StudentName}?",
+        "They leave the class and stop seeing its questions. Their answers stay until the class is deleted.", "Remove student",
+        async () =>
+        {
+            await Classes.RemoveMemberAsync(Id, m.StudentId);
+            await ReloadAsync();
+            Notifier.Success($"Removed {m.StudentName}.");
+        });
+
+    private void AskDeleteClass() => confirm = new("Delete this class?",
+        "Every question, answer and point in it is deleted for you and your students. This cannot be undone.", "Delete class",
+        async () =>
+        {
+            await Classes.DeleteAsync(Id);
+            Notifier.Success("Class deleted.");
+            Navigation.NavigateTo("classes");
+        });
+
+    private void AskLeave() => confirm = new("Leave this class?",
+        "You stop seeing its questions. You can join again with the code.", "Leave class",
+        async () =>
+        {
+            await Classes.LeaveAsync(Id);
+            Notifier.Success("You left the class.");
+            Navigation.NavigateTo("classes");
+        });
+
+    private async Task RunConfirmedAsync()
+    {
+        var pending = confirm;
+        confirm = null;
+        if (pending is null) return;
+        try
+        {
+            await pending.Run();
+        }
+        catch (Exception ex)
+        {
+            Notifier.Error(ex.Message);
+        }
+    }
+}

@@ -3,7 +3,7 @@
 @using ProfAlan.Features.Tutorials.Services
 @implements IDisposable
 @inject GeminiClient Gemini
-@inject PendingQuizDraft Pending
+@inject PendingQuestionDraft Pending
 @inject AuthSession Auth
 @inject NavigationManager Navigation
 
@@ -98,15 +98,15 @@
             <article class="card">
                 <div class="card-header">
                     <div class="flex flex-wrap gap-2">
-                        <span class="chip">@problem.Quiz.AnswerKind.Label()</span>
-                        <span class="chip">Σ = {@string.Join(", ", problem.Quiz.Alphabet.ToCharArray())}</span>
+                        <span class="chip">@problem.Draft.AnswerKind.Label()</span>
+                        <span class="chip">Σ = {@string.Join(", ", problem.Draft.Alphabet.ToCharArray())}</span>
                     </div>
                     <span class="@(problem.IsVerified ? "badge-pass" : "badge-warn")">@(problem.IsVerified ? "Verified by ProfAlan" : "Needs review")</span>
                 </div>
                 <div class="space-y-5 p-5">
                     <div>
-                        <h2 class="font-display text-2xl">@problem.Quiz.Title</h2>
-                        <p class="mt-2 leading-relaxed">@problem.Quiz.Prompt</p>
+                        <h2 class="font-display text-2xl">@problem.Draft.Title</h2>
+                        <p class="mt-2 leading-relaxed">@problem.Draft.Prompt</p>
                     </div>
 
                     @foreach (var note in problem.Notes)
@@ -120,13 +120,13 @@
                     </details>
                     <details class="rounded-lg border border-line px-4 py-3">
                         <summary class="cursor-pointer text-sm font-medium">Reference answer (spoiler)</summary>
-                        <p class="mt-2 whitespace-pre-line font-mono text-sm">@problem.ReferenceAnswer</p>
+                        <p class="mt-2 whitespace-pre-line font-mono text-sm">@problem.Draft.AnswerKey</p>
                     </details>
 
                     <div class="overflow-hidden rounded-lg border border-line">
                         <table class="w-full text-left text-sm">
                             <thead class="bg-soft text-xs text-muted">
-                                <tr><th class="px-4 py-2 font-medium">Input</th><th class="px-4 py-2 font-medium">Expected</th><th class="px-4 py-2 font-medium">Visibility</th></tr>
+                                <tr><th class="px-4 py-2 font-medium">Input</th><th class="px-4 py-2 font-medium">Expected</th></tr>
                             </thead>
                             <tbody>
                                 @foreach (var c in problem.Cases)
@@ -140,8 +140,7 @@
                                                 <Icon Name="alert" Class="ml-1 inline size-3.5 text-warn" />
                                             }
                                         </td>
-                                        <td class="px-4 py-1.5 font-medium @(c.ShouldAccept ? "text-pass" : "text-fail")">@(c.ShouldAccept ? "Accept" : "Reject")</td>
-                                        <td class="px-4 py-1.5 text-muted">@(c.IsHidden ? "Hidden" : "Visible")</td>
+                                        <td class="px-4 py-1.5 font-medium @(c.Accept ? "text-pass" : "text-fail")">@(c.Accept ? "Accept" : "Reject")</td>
                                     </tr>
                                 }
                             </tbody>
@@ -150,7 +149,7 @@
 
                     <div class="flex flex-wrap gap-2">
                         <a href="@PlaygroundHref" class="btn"><Icon Name="flask" /> Open in the playground</a>
-                        <button type="button" class="btn btn-primary" @onclick="SaveAsQuiz"><Icon Name="save" /> Turn into a quiz</button>
+                        <button type="button" class="btn btn-primary" @onclick="UseInClass"><Icon Name="save" /> Use as a class question</button>
                     </div>
                 </div>
             </article>
@@ -177,7 +176,7 @@
         else if (!busy)
         {
             <EmptyState IconName="wand" Title="Generate a practice problem"
-                        Message="Gemini drafts the language, a reference answer and a test suite. ProfAlan re-checks every expected verdict against the reference before you use it." />
+                        Message="Gemini drafts the language, a reference answer and example strings. ProfAlan re-checks every expected verdict against the reference before you use it." />
         }
         else
         {
@@ -195,6 +194,9 @@
 </div>
 
 @code {
+    /// <summary>The class the drafted question is for, when the teacher came from its question editor.</summary>
+    [Parameter] public Guid? ClassId { get; set; }
+
     private string mode = "problem";
     private AnswerKind answerKind = AnswerKind.Dfa;
     private string difficulty = "intermediate";
@@ -214,10 +216,11 @@
 
     private bool Ready => Gemini.Ready;
 
-    private string PlaygroundHref => problem?.Quiz.AnswerKind switch
+    private string PlaygroundHref => problem?.Draft.AnswerKind switch
     {
         AnswerKind.Regex => "playground?kind=regex",
-        AnswerKind.Grammar => "playground?kind=cfg",
+        AnswerKind.Grammar or AnswerKind.RegularGrammar => "playground?kind=cfg",
+        AnswerKind.Text => "playground?kind=problems",
         { } kind => $"playground?kind={kind.Machine()!.Value.Slug()}",
         _ => "playground"
     };
@@ -237,7 +240,7 @@
                 attemptsUsed = attempt;
                 StateHasChanged();
                 var generated = await Gemini.GenerateProblemAsync(request, cancel.Token);
-                problem = ProblemVerifier.Verify(generated with { AnswerKind = answerKind.ToString() });
+                problem = ProblemVerifier.Verify(generated, answerKind);
                 if (problem.IsVerified) break;
             }
         }
@@ -263,7 +266,7 @@
         {
             explanation = await Gemini.ExplainLanguageAsync(languageText, cancel.Token);
             explainedText = languageText;
-            explainOracle = QuizGrader.ReferenceOracle(languageText, out _);
+            explainOracle = ReferenceAnswer.Oracle(languageText, out _);
         }
         catch (GeminiException ex)
         {
@@ -293,11 +296,11 @@
         </div>
     };
 
-    private void SaveAsQuiz()
+    private void UseInClass()
     {
         if (problem is null) return;
-        Pending.Offer(problem.Quiz, problem.Cases);
-        Navigation.NavigateTo(Auth.Current is null ? "login?returnUrl=quizzes%2Fcreate" : "quizzes/create");
+        Pending.Offer(problem.Draft);
+        Navigation.NavigateTo(ClassId is { } id ? $"classes/{id}/questions/new" : "classes");
     }
 
     public void Dispose()

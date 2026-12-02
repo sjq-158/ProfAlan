@@ -1,8 +1,8 @@
 using ProfAlan.Features.Auth.Services;
-using ProfAlan.Features.Quizzes.Models;
+using ProfAlan.Features.Classes.Models;
 using ProfAlan.Shared.Services;
 
-namespace ProfAlan.Features.Quizzes.Services;
+namespace ProfAlan.Features.Classes.Services;
 
 /// <summary>
 /// Browser-only classes for demo mode. Shared by every demo account in this browser, so an
@@ -61,6 +61,20 @@ public sealed class DemoClassroomRepository(BrowserStorage storage, AuthSession 
             await storage.SetJsonAsync(MembersKey, members);
         }
         return WithCount(target, members);
+    }
+
+    public async Task RenameAsync(Guid classId, string name)
+    {
+        var classes = await ClassesAsync();
+        foreach (var c in classes.Where(c => c.Id == classId && c.InstructorId == auth.Current?.UserId)) c.Name = name.Trim();
+        await storage.SetJsonAsync(ClassesKey, classes);
+    }
+
+    public async Task RemoveMemberAsync(Guid classId, string studentId)
+    {
+        var members = await MembershipsAsync();
+        members.RemoveAll(m => m.ClassId == classId && m.StudentId == studentId);
+        await storage.SetJsonAsync(MembersKey, members);
     }
 
     public async Task LeaveAsync(Guid classId)

@@ -1,4 +1,4 @@
-namespace ProfAlan.Features.Quizzes.Models;
+namespace ProfAlan.Features.Classes.Models;
 
 /// <summary>An instructor's class. Students join it with the six-character join code.</summary>
 public sealed class Classroom
