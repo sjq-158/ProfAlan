@@ -50,6 +50,28 @@ window.profAlan = {
         }
     },
 
+    toggleFullscreen: function (element) {
+        if (!element) return;
+        if (document.fullscreenElement) document.exitFullscreen();
+        else if (element.requestFullscreen) element.requestFullscreen().catch(function () { });
+    },
+
+    watchFullscreen: function (element, dotnet) {
+        if (!element || element.__profAlanFullscreen) return;
+        var handler = function () {
+            dotnet.invokeMethodAsync("OnFullscreenChanged", document.fullscreenElement === element);
+        };
+        document.addEventListener("fullscreenchange", handler);
+        element.__profAlanFullscreen = handler;
+    },
+
+    unwatchFullscreen: function (element) {
+        if (element && element.__profAlanFullscreen) {
+            document.removeEventListener("fullscreenchange", element.__profAlanFullscreen);
+            delete element.__profAlanFullscreen;
+        }
+    },
+
     svgScale: function (svg) {
         var ctm = svg && svg.getScreenCTM ? svg.getScreenCTM() : null;
         return ctm ? ctm.a : 1;

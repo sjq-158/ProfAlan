@@ -2,7 +2,7 @@
 @implements IAsyncDisposable
 @inject IJSRuntime JS
 
-<div class="flex h-full flex-col">
+<div @ref="board" class="flex h-full flex-col">
     @if (!ReadOnly)
     {
         <div data-tour="tools" class="flex flex-wrap items-center gap-1.5 border-b border-line px-3 py-2">
@@ -86,7 +86,7 @@
                 {
                     var isActive = s.Name == ActiveState;
                     var isSelected = selectedState == s.Name;
-                    <g class="@(ReadOnly ? "" : tool == DiagramTool.Transition ? "cursor-cell" : "cursor-grab")"
+                    <g class="@(ReadOnly ? (dragging == s.Name ? "cursor-grabbing" : "cursor-grab") : tool == DiagramTool.Transition ? "cursor-cell" : "cursor-grab")"
                        @onpointerdown="e => OnStatePointerDown(e, s)" @onpointerdown:stopPropagation="true"
                        @onpointerup="() => OnStatePointerUp(s)" @onpointerup:stopPropagation="true"
                        @onclick:stopPropagation="true" @ondblclick="() => ToggleFinal(s)">
@@ -169,6 +169,14 @@
                 <button type="button" class="grid size-7 place-items-center rounded-full hover:bg-soft" title="Fit diagram to screen" aria-label="Fit to screen" @onclick="FitToScreen">
                     <Icon Name="fit" Class="size-3.5" />
                 </button>
+                @FullscreenButton
+            </div>
+        }
+        else
+        {
+            <div class="absolute right-2 top-2 flex items-center gap-1 rounded-full border border-line bg-card/95 p-1 shadow-sm">
+                <span class="hidden px-2 text-[11px] text-muted sm:inline">Drag states to move them</span>
+                @FullscreenButton
             </div>
         }
 
@@ -306,7 +314,7 @@
         {
             if (ReadOnly)
             {
-                var (x, y, w, h) = Bounds(Machine, Style);
+                var (x, y, w, h) = previewBox ??= Bounds(Machine, Style);
                 return $"{F(x)} {F(y)} {F(w)} {F(h)}";
             }
             return $"{F(pan.X)} {F(pan.Y)} {F(Width / zoom)} {F(Height / zoom)}";
@@ -349,6 +357,7 @@
         if (!ReferenceEquals(shownMachine, Machine))
         {
             shownMachine = Machine;
+            previewBox = null;
             ClearSelection();
             FitToScreen();
         }
@@ -358,11 +367,10 @@
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        if (firstRender && !ReadOnly)
-        {
-            self = DotNetObjectReference.Create(this);
-            await JS.InvokeVoidAsync("profAlan.attachWheelZoom", canvas, self);
-        }
+        if (!firstRender) return;
+        self = DotNetObjectReference.Create(this);
+        await JS.InvokeVoidAsync("profAlan.watchFullscreen", board, self);
+        if (!ReadOnly) await JS.InvokeVoidAsync("profAlan.attachWheelZoom", canvas, self);
     }
 
     private RenderFragment StateShape(StateNode s, bool isActive, bool isSelected) => __builder =>
@@ -554,9 +562,17 @@
 
     private void OnStatePointerDown(PointerEventArgs e, StateNode s)
     {
-        if (ReadOnly || e.Button != 0) return;
+        if (e.Button != 0) return;
         var p = ToWorld(e.ClientX, e.ClientY);
         pointer = p;
+
+        if (ReadOnly)
+        {
+            dragging = s.Name;
+            moved = false;
+            dragOffset = (s.X - p.X, s.Y - p.Y);
+            return;
+        }
 
         if (tool == DiagramTool.Transition)
         {
@@ -587,7 +603,7 @@
 
     private void OnPointerMove(PointerEventArgs e)
     {
-        if (ReadOnly) return;
+        if (ReadOnly && dragging is null) return;
 
         // A palette drag survives crossing overlays; it ends only when the button is released.
         if (placing is not null && e.Buttons == 0)
@@ -618,7 +634,6 @@
 
     private async Task OnStatePointerUp(StateNode s)
     {
-        if (ReadOnly) return;
         if (pendingFrom is not null)
         {
             var from = pendingFrom;
@@ -674,7 +689,9 @@
         var wasMoving = dragging is not null && moved;
         dragging = null;
         moved = false;
-        if (wasMoving) await NotifyChangedAsync();
+        if (!wasMoving) return;
+        if (ReadOnly) GrowPreviewBox();
+        else await NotifyChangedAsync();
     }
 
     private async Task AddTransitionAsync(string from, string to)
@@ -800,6 +817,7 @@
         try
         {
             await JS.InvokeVoidAsync("profAlan.detachWheelZoom", canvas);
+            await JS.InvokeVoidAsync("profAlan.unwatchFullscreen", board);
         }
         catch (JSDisconnectedException)
         {
@@ -808,4 +826,36 @@
     }
 
     private sealed record SvgPoint(double X, double Y);
+
+    private ElementReference board;
+    private bool fullscreen;
+    private (double X, double Y, double W, double H)? previewBox;
+
+    private RenderFragment FullscreenButton => __builder =>
+    {
+        <button type="button" class="grid size-7 place-items-center rounded-full hover:bg-soft" title="@(fullscreen ? "Exit full screen" : "Full screen")"
+                aria-label="@(fullscreen ? "Exit full screen" : "Show the diagram full screen")" aria-pressed="@(fullscreen ? "true" : "false")" @onclick="ToggleFullscreenAsync">
+            <Icon Name="@(fullscreen ? "shrink" : "expand")" Class="size-3.5" />
+        </button>
+    };
+
+    private async Task ToggleFullscreenAsync() => await JS.InvokeVoidAsync("profAlan.toggleFullscreen", board);
+
+    [JSInvokable]
+    public void OnFullscreenChanged(bool on)
+    {
+        fullscreen = on;
+        if (!ReadOnly) FitToScreen();
+        StateHasChanged();
+    }
+
+    /// <summary>After a state is dropped outside the preview frame, the frame grows to include it.</summary>
+    private void GrowPreviewBox()
+    {
+        var (x, y, w, h) = Bounds(Machine, Style);
+        if (previewBox is not { } old) return;
+        var minX = Math.Min(old.X, x);
+        var minY = Math.Min(old.Y, y);
+        previewBox = (minX, minY, Math.Max(old.X + old.W, x + w) - minX, Math.Max(old.Y + old.H, y + h) - minY);
+    }
 }
