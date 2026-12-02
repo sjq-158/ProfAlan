@@ -1,5 +1,6 @@
 @page "/tutorials/{Slug}"
 @using ProfAlan.Features.Tutorials.Components
+@using ProfAlan.Features.Tutorials.Components.Demos
 @using ProfAlan.Features.Tutorials.Models
 @using ProfAlan.Features.Tutorials.Services
 @inject TutorialProgress Progress
@@ -49,19 +50,33 @@ else
                     }
                     @if (lesson.Example is { } example)
                     {
-                        <figure class="mt-5 overflow-hidden rounded-2xl border border-line bg-card">
-                            <figcaption class="border-b border-line px-5 py-2.5 text-xs font-semibold uppercase tracking-[0.12em] text-muted">@example.Caption</figcaption>
-                            <ol class="py-3 font-mono text-[14px]">
-                                @for (var i = 0; i < example.Lines.Count; i++)
-                                {
-                                    <li class="flex gap-4 px-5 py-0.5">
-                                        <span class="w-5 shrink-0 select-none text-right text-highlight/80">@(i + 1)</span>
-                                        <span class="whitespace-pre-wrap">@example.Lines[i]</span>
-                                    </li>
-                                }
-                            </ol>
-                        </figure>
+                        <ExampleListing Example="example" />
                     }
+                </section>
+            }
+
+            @foreach (var sub in subtopics)
+            {
+                <section data-reveal aria-labelledby="@sub.Anchor">
+                    <h2 id="@sub.Anchor" class="lesson-heading">
+                        @if (sub.Code.Length > 0)
+                        {
+                            <span class="rounded-md bg-ink px-2 py-0.5 font-mono text-base text-surface">@sub.Code</span>
+                        }
+                        @sub.Title
+                    </h2>
+                    @foreach (var paragraph in sub.Paragraphs)
+                    {
+                        <p class="mt-3 leading-relaxed">@paragraph</p>
+                    }
+                    @if (sub.Example is { } listing)
+                    {
+                        <ExampleListing Example="listing" />
+                    }
+                    <div class="mt-5">
+                        <p class="mb-3 flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.12em] text-muted"><Icon Name="flask" Class="size-3.5" /> Try it</p>
+                        <LessonDemo Demo="@sub.Demo" />
+                    </div>
                 </section>
             }
 
@@ -73,7 +88,7 @@ else
             <WorkedExamples @key="tutorial.Slug" Topic="@tutorial.Slug" />
 
             <h2 id="check" class="lesson-heading">Check yourself</h2>
-            <TutorialCheck @key="@($"check-{tutorial.Slug}")" Slug="@tutorial.Slug" Questions="tutorial.Questions" OnFinished="MarkFinishedAsync" />
+            <TutorialCheck @key="@($"check-{tutorial.Slug}")" Slug="@tutorial.Slug" Questions="questions" OnFinished="MarkFinishedAsync" />
 
             <div class="mt-10 flex flex-wrap items-center justify-between gap-3 border-t border-line pt-6">
                 @if (Previous is { } previous)
@@ -104,12 +119,15 @@ else
     [Parameter] public string Slug { get; set; } = "";
 
     private Tutorial? tutorial;
+    private IReadOnlyList<Subtopic> subtopics = [];
+    private IReadOnlyList<CheckQuestion> questions = [];
     private IReadOnlySet<string> completed = new HashSet<string>();
 
     private IReadOnlyList<(string Id, string Title)> Sections => tutorial is null ? [] :
     [
         ("illustration", "Illustration"),
         .. tutorial.Lessons.Select((lesson, i) => ($"lesson-{i + 1}", lesson.Heading)),
+        .. subtopics.Select(s => (s.Anchor, s.Heading)),
         .. tutorial.Slug == "tm" ? new[] { ("tm-functions", "Functions you can use") } : [],
         ($"{tutorial.Slug}-examples", "Worked examples"),
         ("check", "Check yourself")
@@ -128,6 +146,8 @@ else
     protected override async Task OnParametersSetAsync()
     {
         tutorial = TutorialLibrary.Find(Slug);
+        subtopics = tutorial is null ? [] : LessonLibrary.For(tutorial.Slug);
+        questions = tutorial is null ? [] : [.. tutorial.Questions, .. subtopics.SelectMany(s => s.Questions)];
         if (tutorial is not null) await Progress.MarkOpenedAsync(tutorial.Slug);
         completed = await Progress.CompletedAsync();
     }
@@ -137,6 +157,6 @@ else
         if (tutorial is null) return;
         await Progress.MarkCompletedAsync(tutorial.Slug);
         completed = await Progress.CompletedAsync();
-        Notifier.Success($"{tutorial.Title} complete: {score} of {tutorial.Questions.Count} correct.");
+        Notifier.Success($"{tutorial.Title} complete: {score} of {questions.Count} correct.");
     }
 }

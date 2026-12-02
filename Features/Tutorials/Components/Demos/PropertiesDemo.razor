@@ -1,0 +1,85 @@
+@* L8: closure properties. Union, concatenation and star are joined with e-arrows; complement and intersection use a DFA. *@
+@using ProfAlan.Domain.Languages
+@using ProfAlan.Domain.Regular
+
+<div class="space-y-4">
+    <div class="grid gap-4 xl:grid-cols-2">
+        <div class="rounded-2xl border border-line bg-card p-4">
+            <p class="mb-2 text-sm font-semibold">L₁</p>
+            <RuleEditor Value="first" ValueChanged="v => { first = v; Build(); }" />
+        </div>
+        <div class="rounded-2xl border border-line bg-card p-4">
+            <p class="mb-2 text-sm font-semibold">L₂</p>
+            <RuleEditor Value="second" ValueChanged="v => { second = v; Build(); }" />
+        </div>
+    </div>
+
+    <div class="flex flex-wrap gap-1.5" role="radiogroup" aria-label="Operation">
+        @foreach (var (key, label) in Operations)
+        {
+            <button type="button" role="radio" aria-checked="@(operation == key ? "true" : "false")" @onclick="() => { operation = key; Build(); }"
+                    class="@($"rounded-full border px-3 py-1 text-sm transition {(operation == key ? "border-ink bg-ink text-surface" : "border-line bg-card hover:shadow-sm")}")">@label</button>
+        }
+    </div>
+
+    @if (error is not null)
+    {
+        <p class="text-sm text-fail">@error</p>
+    }
+    else if (result is not null)
+    {
+        <figure class="overflow-hidden rounded-2xl border border-line bg-card">
+            <figcaption class="border-b border-line px-4 py-2 text-xs font-semibold uppercase tracking-[0.12em] text-muted">@result.Name</figcaption>
+            <div class="h-72"><StateDiagram @key="version" Machine="result" ReadOnly="true" /></div>
+            <p class="border-t border-line px-4 py-3 text-sm text-muted">@Explanation</p>
+        </figure>
+        <StringTester Label="Test a string on the result" Decide="@(w => MachineEngines.For(result).Run(w).Verdict)" />
+    }
+</div>
+
+@code {
+    private static readonly (string Key, string Label)[] Operations =
+    [
+        ("union", "L₁ + L₂"), ("concat", "L₁L₂"), ("star", "L₁*"), ("complement", "complement of L₁"), ("intersection", "L₁ ∩ L₂")
+    ];
+
+    private LanguageRule first = LanguageRule.Single(new Condition(ConditionKind.StartsWith, "ab"));
+    private LanguageRule second = LanguageRule.Single(new Condition(ConditionKind.EndsWith, "ba"));
+    private string operation = "union";
+    private Automaton? result;
+    private string? error;
+    private int version;
+
+    private string Explanation => operation switch
+    {
+        "union" => "A new start s with e-arrows into both machines: the NFA guesses which language w belongs to.",
+        "concat" => "e-arrows from every final state of M₁ into the start of M₂: the NFA guesses where the first part ends.",
+        "star" => "A new start that is also final (for e), an e-arrow into M₁, and e-arrows from M₁'s final states back to its start.",
+        "complement" => "The complete DFA for L₁ with final and non-final states swapped, so the dead state becomes final.",
+        _ => "The product construction: each state is a pair (p, q), final when both p and q are final."
+    };
+
+    protected override void OnInitialized() => Build();
+
+    private void Build()
+    {
+        error = first.Problem() ?? second.Problem()
+            ?? (first.Alphabet != second.Alphabet ? "Use the same Σ for L₁ and L₂." : null);
+        if (error is not null)
+        {
+            result = null;
+            return;
+        }
+        var a = first.ToDfa();
+        var b = second.ToDfa();
+        result = operation switch
+        {
+            "union" => Construction.Union(a.ToAutomaton(), b.ToAutomaton()),
+            "concat" => Construction.Concat(a.ToAutomaton(), b.ToAutomaton()),
+            "star" => Construction.Star(a.ToAutomaton()),
+            "complement" => a.Complement().ToAutomaton(MachineKind.Dfa, "Complement of L₁"),
+            _ => a.Intersect(b).Minimize().ToAutomaton(MachineKind.Dfa, "Intersection L₁ ∩ L₂ (product construction)")
+        };
+        version++;
+    }
+}

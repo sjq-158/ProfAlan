@@ -1,0 +1,125 @@
+@* L10: the pumping game. Choose p and a split w = xyz, then pump y and see whether xyⁱz stays in L. *@
+
+<div class="space-y-4">
+    <div class="flex flex-wrap items-end gap-3">
+        <div>
+            <label class="label" for="pump-lang">Language</label>
+            <select id="pump-lang" class="field w-auto" value="@chosen.Key" @onchange="e => Choose(e.Value?.ToString())">
+                @foreach (var l in Languages)
+                {
+                    <option value="@l.Key">@l.Title</option>
+                }
+            </select>
+        </div>
+        <div>
+            <label class="label" for="pump-p">Pumping length p</label>
+            <input id="pump-p" type="number" min="1" max="8" class="field field-mono w-20" value="@p" @onchange="e => SetP(e.Value?.ToString())" />
+        </div>
+        <div>
+            <label class="label" for="pump-x">|x|</label>
+            <input id="pump-x" type="number" min="0" max="@(p - 1)" class="field field-mono w-20" value="@x" @onchange="e => SetSplit(e.Value?.ToString(), null)" />
+        </div>
+        <div>
+            <label class="label" for="pump-y">|y|</label>
+            <input id="pump-y" type="number" min="1" max="@(p - x)" class="field field-mono w-20" value="@y" @onchange="e => SetSplit(null, e.Value?.ToString())" />
+        </div>
+    </div>
+
+    <div class="rounded-2xl border border-line bg-card p-4">
+        <p class="text-sm text-muted">w = @chosen.Choice(p), with |w| = @w.Length ≥ p. The rules: |xy| ≤ p and |y| ≥ 1.</p>
+        <p class="mt-3 flex flex-wrap font-mono text-2xl tracking-wider">
+            @if (x > 0)
+            {
+                <span class="rounded-l-lg bg-soft px-1.5" title="x">@w[..x]</span>
+            }
+            <span class="bg-highlight px-1.5 text-white" title="y">@w.Substring(x, y)</span>
+            @if (x + y < w.Length)
+            {
+                <span class="rounded-r-lg bg-soft px-1.5" title="z">@w[(x + y)..]</span>
+            }
+        </p>
+        <p class="mt-2 font-mono text-xs text-muted">x = @Show(w[..x])   y = @w.Substring(x, y)   z = @Show(w[(x + y)..])</p>
+    </div>
+
+    <div class="overflow-x-auto rounded-2xl border border-line bg-card">
+        <table class="w-full text-left text-sm">
+            <thead class="bg-soft text-xs text-muted"><tr><th class="px-4 py-2 font-medium">i</th><th class="px-4 py-2 font-medium">xyⁱz</th><th class="px-4 py-2 font-medium">In L?</th></tr></thead>
+            <tbody>
+                @for (var i = 0; i <= 3; i++)
+                {
+                    var pumped = w[..x] + string.Concat(Enumerable.Repeat(w.Substring(x, y), i)) + w[(x + y)..];
+                    var inside = chosen.Member(pumped);
+                    <tr class="border-t border-line">
+                        <td class="px-4 py-1.5 font-mono">@i</td>
+                        <td class="break-all px-4 py-1.5 font-mono">@Show(pumped)</td>
+                        <td class="@($"px-4 py-1.5 font-semibold {(inside ? "text-pass" : "text-fail")}")">@(inside ? "yes" : "no")</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+
+    <p class="@($"flex items-start gap-2 text-sm {(Breaks ? "text-fail" : "text-pass")}")">
+        <Icon Name="@(Breaks ? "x" : "check")" Class="mt-0.5 size-4 shrink-0" />
+        @if (Breaks)
+        {
+            <span>This split fails: some xyⁱz leaves L. @(chosen.Regular ? "For a regular language another split works, so try a different |x| and |y|." : $"Try every split: each one fails for {chosen.Title}, so the theorem cannot hold and L is not regular.")</span>
+        }
+        else
+        {
+            <span>This split pumps: xyⁱz stays in L for every i shown. @(chosen.Regular ? "That is what the theorem promises for a regular language." : "Is that true for every allowed split? For this language there is always a split that fails.")</span>
+        }
+    </p>
+</div>
+
+@code {
+    private sealed record PumpLanguage(string Key, string Title, bool Regular, Func<int, string> Word, Func<int, string> Choice, Func<string, bool> Member);
+
+    private static readonly PumpLanguage[] Languages =
+    [
+        new("anbn", "{ aⁿbⁿ | n ≥ 0 }", false, p => new string('a', p) + new string('b', p), _ => "aᵖbᵖ",
+            s => s.Length % 2 == 0 && s == new string('a', s.Length / 2) + new string('b', s.Length / 2)),
+        new("wwr", "{ wwᴿ | w ∈ {a, b}* }", false, p => new string('a', p) + "bb" + new string('a', p), _ => "aᵖbbaᵖ",
+            s => s.Length % 2 == 0 && s.SequenceEqual(s.Reverse())),
+        new("equal", "{ w | w has as many a's as b's }", false, p => new string('a', p) + new string('b', p), _ => "aᵖbᵖ",
+            s => s.Count(c => c == 'a') == s.Count(c => c == 'b')),
+        new("ab-star", "(ab)*, which is regular", true, p => string.Concat(Enumerable.Repeat("ab", p)), _ => "(ab)ᵖ",
+            s => s.Length % 2 == 0 && Enumerable.Range(0, s.Length / 2).All(i => s[2 * i] == 'a' && s[2 * i + 1] == 'b'))
+    ];
+
+    private PumpLanguage chosen = Languages[0];
+    private int p = 3;
+    private int x;
+    private int y = 1;
+    private string w = Languages[0].Word(3);
+
+    private bool Breaks => Enumerable.Range(0, 4).Any(i => !chosen.Member(w[..x] + string.Concat(Enumerable.Repeat(w.Substring(x, y), i)) + w[(x + y)..]));
+
+    private static string Show(string s) => s.Length == 0 ? "e" : s;
+
+    private void Choose(string? key)
+    {
+        chosen = Languages.FirstOrDefault(l => l.Key == key) ?? chosen;
+        Reset();
+    }
+
+    private void SetP(string? text)
+    {
+        p = Math.Clamp(int.TryParse(text, out var n) ? n : p, 1, 8);
+        Reset();
+    }
+
+    private void SetSplit(string? xText, string? yText)
+    {
+        if (xText is not null) x = Math.Clamp(int.TryParse(xText, out var a) ? a : x, 0, p - 1);
+        if (yText is not null) y = int.TryParse(yText, out var b) ? b : y;
+        y = Math.Clamp(y, 1, p - x);
+    }
+
+    private void Reset()
+    {
+        w = chosen.Word(p);
+        x = 0;
+        y = Math.Min(chosen.Regular ? 2 : 1, p);
+    }
+}

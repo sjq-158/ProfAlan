@@ -1,0 +1,167 @@
+@* L4 and L5: the subset construction, with e-closures when the NFA has e-moves. *@
+@using ProfAlan.Domain.Regular
+
+<div class="space-y-4">
+    <div class="flex flex-wrap items-end gap-3">
+        @if (Epsilon)
+        {
+            <div class="min-w-48 flex-1">
+                <label class="label" for="@($"{id}-regex")">Regular expression (built with Thompson's construction)</label>
+                <input id="@($"{id}-regex")" class="field field-mono" value="@regex" spellcheck="false" @onchange="e => SetRegex(e.Value?.ToString())" />
+            </div>
+        }
+        else
+        {
+            <div>
+                <label class="label" for="@($"{id}-nfa")">NFA</label>
+                <select id="@($"{id}-nfa")" class="field w-auto" value="@choice" @onchange="e => Choose(e.Value?.ToString())">
+                    @foreach (var (key, title, _) in Presets)
+                    {
+                        <option value="@key">@title</option>
+                    }
+                </select>
+            </div>
+        }
+        @if (error is not null)
+        {
+            <p class="w-full text-sm text-fail">@error</p>
+        }
+    </div>
+
+    @if (nfa is not null && dfa is not null)
+    {
+        <div class="grid gap-4 xl:grid-cols-2">
+            <figure class="overflow-hidden rounded-2xl border border-line bg-card">
+                <figcaption class="border-b border-line px-4 py-2 text-xs font-semibold uppercase tracking-[0.12em] text-muted">The NFA</figcaption>
+                <div class="h-64"><StateDiagram @key="@($"nfa-{version}")" Machine="nfa" ReadOnly="true" /></div>
+            </figure>
+            <figure class="overflow-hidden rounded-2xl border border-line bg-card">
+                <figcaption class="border-b border-line px-4 py-2 text-xs font-semibold uppercase tracking-[0.12em] text-muted">The DFA, each state a set of NFA states</figcaption>
+                <div class="h-64"><StateDiagram @key="@($"dfa-{version}")" Machine="dfa" ReadOnly="true" /></div>
+            </figure>
+        </div>
+
+        @if (Epsilon)
+        {
+            <div class="overflow-x-auto rounded-2xl border border-line bg-card">
+                <p class="border-b border-line px-4 py-2 text-xs font-semibold uppercase tracking-[0.12em] text-muted">e-closures</p>
+                <p class="flex flex-wrap gap-x-5 gap-y-1 px-4 py-3 font-mono text-sm">
+                    @for (var q = 0; q < nfa.States.Count; q++)
+                    {
+                        <span>E(@nfa.States[q].Name) = @Set(closures[q])</span>
+                    }
+                </p>
+            </div>
+        }
+
+        <div class="overflow-x-auto rounded-2xl border border-line bg-card">
+            <table class="w-full min-w-[30rem] text-left font-mono text-sm">
+                <thead class="bg-soft font-sans text-xs text-muted">
+                    <tr>
+                        <th class="px-4 py-2 font-medium">DFA state</th>
+                        @foreach (var c in Alphabet)
+                        {
+                            <th class="px-4 py-2 font-medium">on @c</th>
+                        }
+                        <th class="px-4 py-2 font-medium">Final?</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @for (var q = 0; q < table!.StateCount; q++)
+                    {
+                        <tr class="border-t border-line">
+                            <td class="px-4 py-1.5">@(q == table.Start ? "> " : "")@labels[q]</td>
+                            @foreach (var c in Alphabet)
+                            {
+                                <td class="px-4 py-1.5">@labels[table.Next(q, c)]</td>
+                            }
+                            <td class="px-4 py-1.5 font-sans">@(table.Accepting.Contains(q) ? "yes" : "no")</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+        <StringTester Label="Test a string on the DFA" Decide="@(w => table.Accepts(w) ? Verdict.Accepted : Verdict.Rejected)" />
+    }
+</div>
+
+@code {
+    [Parameter] public bool Epsilon { get; set; }
+
+    private const string Alphabet = "ab";
+
+    private static readonly (string Key, string Title, Func<Automaton> Build)[] Presets =
+    [
+        ("ends-ab", "w ends with ab", () => Nfa(("q0", "a", "q0"), ("q0", "b", "q0"), ("q0", "a", "q1"), ("q1", "b", "q2!"))),
+        ("contains-aa", "w contains aa", () => Nfa(("q0", "a", "q0"), ("q0", "b", "q0"), ("q0", "a", "q1"), ("q1", "a", "q2!"), ("q2!", "a", "q2!"), ("q2!", "b", "q2!"))),
+        ("third-a", "the third symbol from the end is a", () => Nfa(("q0", "a", "q0"), ("q0", "b", "q0"), ("q0", "a", "q1"), ("q1", "a", "q2"), ("q1", "b", "q2"), ("q2", "a", "q3!"), ("q2", "b", "q3!")))
+    ];
+
+    private readonly string id = $"subset-{Guid.NewGuid():N}"[..15];
+    private string choice = "ends-ab";
+    private string regex = "(a + b)*ab";
+    private string? error;
+    private Automaton? nfa;
+    private Automaton? dfa;
+    private Dfa? table;
+    private List<string> labels = [];
+    private List<SortedSet<int>> closures = [];
+    private int version;
+
+    protected override void OnInitialized() => Build();
+
+    /// <summary>A small NFA from arrows; a name ending in ! is a final state.</summary>
+    private static Automaton Nfa(params (string From, string Read, string To)[] arrows)
+    {
+        var m = new Automaton { Kind = MachineKind.Nfa, Name = "NFA", Alphabet = [.. Alphabet] };
+        foreach (var name in arrows.SelectMany(a => new[] { a.From, a.To }).Distinct())
+        {
+            m.States.Add(new StateNode { Name = name.TrimEnd('!'), IsFinal = name.EndsWith('!'), IsInitial = m.States.Count == 0 });
+        }
+        foreach (var (from, read, to) in arrows) m.Transitions.Add(new TransitionRule { From = from.TrimEnd('!'), To = to.TrimEnd('!'), Read = read });
+        m.ArrangeLeftToRight();
+        return m;
+    }
+
+    private void Choose(string? key)
+    {
+        choice = key ?? choice;
+        Build();
+    }
+
+    private void SetRegex(string? text)
+    {
+        regex = text ?? "";
+        Build();
+    }
+
+    private void Build()
+    {
+        error = null;
+        if (Epsilon)
+        {
+            if (!RegexParser.TryParse(regex, out var node, out var message))
+            {
+                error = message;
+                nfa = dfa = null;
+                return;
+            }
+            nfa = EpsilonNfa.FromRegex(node!).ToAutomaton(Alphabet);
+        }
+        else
+        {
+            nfa = Presets.First(p => p.Key == choice).Build();
+        }
+
+        var engine = EpsilonNfa.FromAutomaton(nfa);
+        closures = Enumerable.Range(0, nfa.States.Count).Select(q => engine.Closure([q])).ToList();
+        var (built, subsets) = Dfa.Determinize(engine, Alphabet);
+        table = built;
+        labels = subsets.Select(Set).ToList();
+        dfa = built.ToAutomaton(MachineKind.Dfa, "DFA from the subset construction", labels);
+        version++;
+    }
+
+    private string Set(SortedSet<int> states) =>
+        states.Count == 0 ? "∅" : "{" + string.Join(",", states.Select(q => nfa!.States[q].Name)) + "}";
+}

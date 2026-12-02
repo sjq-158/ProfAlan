@@ -6,12 +6,18 @@ namespace ProfAlan.Domain.Regular;
 /// Turns a DFA into an equivalent regular expression by eliminating states one at a time
 /// (the generalized-NFA construction), simplifying ∅ and e as it goes.
 /// </summary>
+/// <summary>One state removed during elimination, and the arrows that replace the paths through it.</summary>
+public sealed record EliminationStep(string State, IReadOnlyList<string> NewArrows);
+
 public static class StateElimination
 {
     private const string Start = "\u0001start";
     private const string Finish = "\u0001finish";
 
-    public static RegexNode FromDfa(Automaton dfa)
+    public static RegexNode FromDfa(Automaton dfa) => FromDfa(dfa, null);
+
+    /// <summary>The same conversion, recording each eliminated state in <paramref name="steps"/>.</summary>
+    public static RegexNode FromDfa(Automaton dfa, List<EliminationStep>? steps)
     {
         var live = LiveStates(dfa);
         if (dfa.InitialState is not { } initial || !live.Contains(initial.Name)) return new RegexNode.EmptySet();
@@ -40,13 +46,16 @@ public static class StateElimination
             var loop = edges.TryGetValue((k, k), out var self) ? Star(self) : new RegexNode.EmptyString();
             var incoming = edges.Where(e => e.Key.Item2 == k && e.Key.Item1 != k).ToList();
             var outgoing = edges.Where(e => e.Key.Item1 == k && e.Key.Item2 != k).ToList();
+            var created = new List<string>();
             foreach (var (inKey, inNode) in incoming)
             {
                 foreach (var (outKey, outNode) in outgoing)
                 {
                     Add(inKey.Item1, outKey.Item2, Concat(Concat(inNode, loop), outNode));
+                    created.Add($"{Show(inKey.Item1)} → {Show(outKey.Item2)} : {edges[(inKey.Item1, outKey.Item2)]}");
                 }
             }
+            steps?.Add(new EliminationStep(k, created));
             foreach (var key in edges.Keys.Where(e => e.Item1 == k || e.Item2 == k).ToList()) edges.Remove(key);
         }
 
@@ -82,6 +91,8 @@ public static class StateElimination
         reachable.IntersectWith(productive);
         return reachable;
     }
+
+    private static string Show(string state) => state == Start ? "s" : state == Finish ? "f" : state;
 
     private static RegexNode Word(string text) =>
         text.Select(c => (RegexNode)new RegexNode.Symbol(c)).Aggregate(Concat);

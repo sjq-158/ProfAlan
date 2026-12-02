@@ -1,0 +1,89 @@
+@* L11: grammars for the languages in the prefinal review, with a leftmost derivation of any string. *@
+@using ProfAlan.Domain.Grammars
+
+<div class="space-y-4">
+    <div class="flex flex-wrap gap-1.5" role="radiogroup" aria-label="Language">
+        @foreach (var problem in Problems)
+        {
+            var on = problem.Id == chosen.Id;
+            <button type="button" role="radio" aria-checked="@(on ? "true" : "false")" @onclick="() => Choose(problem)"
+                    class="@($"rounded-full border px-3 py-1 text-sm transition {(on ? "border-ink bg-ink text-surface" : "border-line bg-card hover:shadow-sm")}")">@Short(problem)</button>
+        }
+    </div>
+    <p class="text-sm">@chosen.Statement</p>
+    <div>
+        <label class="label" for="grammar-demo">Rules (edit them to experiment)</label>
+        <textarea id="grammar-demo" rows="4" class="field field-mono text-[14px]" value="@rules" spellcheck="false" @onchange="e => SetRules(e.Value?.ToString())"></textarea>
+        @if (error is not null)
+        {
+            <p class="mt-1 text-sm text-fail">@error</p>
+        }
+    </div>
+
+    <form class="flex flex-wrap items-end gap-3" @onsubmit="Derive" @onsubmit:preventDefault="true">
+        <div class="min-w-40 flex-1">
+            <label class="label" for="grammar-demo-word">Derive a string</label>
+            <input id="grammar-demo-word" class="field field-mono" @bind="word" spellcheck="false" autocomplete="off" />
+        </div>
+        <button type="submit" class="btn btn-primary" disabled="@(grammar is null)"><Icon Name="play" /> Derive</button>
+    </form>
+    @if (member is { } inside)
+    {
+        <p class="flex flex-wrap items-center gap-2 text-sm">
+            <VerdictBadge Verdict="@(inside ? Verdict.Accepted : Verdict.Rejected)" />
+            <span>@(inside ? "S ⇒* w" : "No derivation of w exists.") @(inside == chosen.Contains(tested) ? "" : "This differs from the language in the statement, so the rules need a fix.")</span>
+        </p>
+        @if (derivation is not null)
+        {
+            <p class="overflow-x-auto rounded-xl bg-soft px-4 py-3 font-mono text-sm">@string.Join(" ⇒ ", derivation.Steps.Select(s => s.Form.Length == 0 ? "e" : s.Form))</p>
+        }
+    }
+</div>
+
+@code {
+    private static readonly IReadOnlyList<SampleProblem> Problems = SampleProblemLibrary.All.Where(p => p.Lesson == "L11" && p.ModelAnswer is not null).ToList();
+
+    private SampleProblem chosen = Problems[0];
+    private string rules = Problems[0].ModelAnswer!;
+    private ContextFreeGrammar? grammar;
+    private string? error;
+    private string word = "aabb";
+    private string tested = "";
+    private bool? member;
+    private Derivation? derivation;
+
+    private static string Short(SampleProblem p) => p.Statement.Split('.')[0].Replace("L = ", "").Replace("{ ", "").Replace(" }", "");
+
+    protected override void OnInitialized() => SetRules(rules);
+
+    private void Choose(SampleProblem problem)
+    {
+        chosen = problem;
+        word = problem.Alphabet == "abcd" ? "abcd" : "aabb";
+        SetRules(problem.ModelAnswer);
+    }
+
+    private void SetRules(string? text)
+    {
+        rules = text ?? "";
+        member = null;
+        try
+        {
+            grammar = ContextFreeGrammar.Parse(rules);
+            error = null;
+        }
+        catch (GrammarSyntaxException ex)
+        {
+            grammar = null;
+            error = ex.Message;
+        }
+    }
+
+    private void Derive()
+    {
+        if (grammar is null) return;
+        tested = Symbols.IsEmpty(word) ? "" : word.Trim();
+        member = EarleyRecognizer.Accepts(grammar, tested);
+        derivation = member == true ? DerivationTracer.FindLeftmost(grammar, tested) : null;
+    }
+}

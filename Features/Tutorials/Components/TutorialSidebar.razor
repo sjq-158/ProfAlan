@@ -50,7 +50,13 @@
                 <li>
                     <a href="@($"tutorials/{tutorial.Slug}")" class="@Item(here)" aria-current="@(here ? "page" : null)">
                         <span class="w-4 shrink-0 text-center font-mono text-xs opacity-70">@tutorial.Number</span>
-                        <span class="min-w-0 flex-1 leading-snug">@tutorial.Title</span>
+                        <span class="min-w-0 flex-1 leading-snug">
+                            @tutorial.Title
+                            @if (LessonLibrary.For(tutorial.Slug).Where(s => s.Code.Length > 0).Select(s => s.Code).ToList() is { Count: > 0 } codes)
+                            {
+                                <span class="@($"block font-mono text-[11px] {(here ? "opacity-80" : "text-muted")}")">@string.Join(" · ", codes)</span>
+                            }
+                        </span>
                         @if (Completed.Contains(tutorial.Slug))
                         {
                             <span class="grid size-5 shrink-0 place-items-center rounded-full bg-pass text-white" title="Check completed"><Icon Name="check" Class="size-3" StrokeWidth="3" /></span>

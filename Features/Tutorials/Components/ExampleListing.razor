@@ -1,0 +1,19 @@
+@* A short worked example shown as numbered lines, like a code listing. *@
+@using ProfAlan.Features.Tutorials.Models
+
+<figure class="mt-5 overflow-hidden rounded-2xl border border-line bg-card">
+    <figcaption class="border-b border-line px-5 py-2.5 text-xs font-semibold uppercase tracking-[0.12em] text-muted">@Example.Caption</figcaption>
+    <ol class="overflow-x-auto py-3 font-mono text-[14px]">
+        @for (var i = 0; i < Example.Lines.Count; i++)
+        {
+            <li class="flex gap-4 px-5 py-0.5">
+                <span class="w-5 shrink-0 select-none text-right text-highlight/80">@(i + 1)</span>
+                <span class="whitespace-pre-wrap">@Example.Lines[i]</span>
+            </li>
+        }
+    </ol>
+</figure>
+
+@code {
+    [Parameter, EditorRequired] public Example Example { get; set; } = default!;
+}

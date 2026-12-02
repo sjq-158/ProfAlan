@@ -17,12 +17,19 @@
     {
         <section class="card overflow-hidden">
             <div class="card-header flex-wrap gap-2">
-                <div class="flex flex-wrap gap-1 rounded-lg bg-soft p-0.5 text-sm" role="tablist" aria-label="Model">
-                    @foreach (var (key, label) in Views)
-                    {
-                        <button type="button" role="tab" aria-selected="@((view == key) ? "true" : "false")" class="@($"tab px-2.5 py-1 {(view == key ? "tab-active" : "")}")" @onclick="() => view = key">@label</button>
-                    }
-                </div>
+                @if (Only is null)
+                {
+                    <div class="flex flex-wrap gap-1 rounded-lg bg-soft p-0.5 text-sm" role="tablist" aria-label="Model">
+                        @foreach (var (key, label) in Views)
+                        {
+                            <button type="button" role="tab" aria-selected="@(view == key ? "true" : "false")" class="@($"tab px-2.5 py-1 {(view == key ? "tab-active" : "")}")" @onclick="() => view = key">@label</button>
+                        }
+                    </div>
+                }
+                else
+                {
+                    <p class="eyebrow">@Views.First(v => v.Key == view).Label</p>
+                }
                 @if (Diagram is { } shown && OnOpenMachine.HasDelegate)
                 {
                     <button type="button" class="btn ml-auto px-2.5 py-1 text-xs" @onclick="() => OnOpenMachine.InvokeAsync(shown.Clone())"><Icon Name="external" Class="size-3.5" /> Open in the builder</button>
@@ -65,6 +72,9 @@
     [Parameter] public EventCallback<LanguageRule> RuleChanged { get; set; }
     [Parameter] public EventCallback<Automaton> OnOpenMachine { get; set; }
 
+    /// <summary>Shows only one model (regex, dfa, nfa, rg, pda or tm), as a lesson does.</summary>
+    [Parameter] public string? Only { get; set; }
+
     private static readonly (string Key, string Label)[] Views =
     [
         ("regex", "Regex"), ("dfa", "DFA"), ("nfa", "NFA"), ("rg", "Regular grammar"), ("pda", "PDA"), ("tm", "Turing machine")
@@ -92,7 +102,9 @@
     {
         "regex" => "Found by eliminating the states of the minimal DFA one at a time, then simplified.",
         "dfa" => "The minimal DFA: conditions in a group are combined with the product construction, groups with union or concatenation. d is the dead state.",
-        "nfa" => "Every DFA is also an NFA. For a union of groups, the NFA could instead start with e-arrows into each group's machine.",
+        "nfa" => rule.Groups.Count > 1
+            ? "Built from the groups: e-arrows from a new start choose a group for +, and e-arrows from one group's final states lead into the next for concatenation."
+            : "For a single group the NFA is the DFA itself, since every DFA is also an NFA.",
         "rg" => "One variable per live state: A → aB for each arrow, A → e for each final state. This right-linear grammar is also a context-free grammar.",
         "pda" => "Regular languages are context-free: this PDA is the DFA with a stack it never uses.",
         _ => "In the class notation: > L# goes to the start, each R reads one symbol, and on # the machine leaves Y or N."
@@ -100,6 +112,7 @@
 
     protected override void OnParametersSet()
     {
+        if (Only is not null) view = Only;
         if (Rule is not null && !ReferenceEquals(Rule, rule))
         {
             rule = Rule;
@@ -134,7 +147,7 @@
             dfa = rule.ToDfa();
             error = null;
             diagrams["dfa"] = dfa.ToAutomaton(MachineKind.Dfa, $"DFA: {rule.Describe()}");
-            diagrams["nfa"] = dfa.ToAutomaton(MachineKind.Nfa, $"NFA: {rule.Describe()}");
+            diagrams["nfa"] = StructuredNfa();
             diagrams["pda"] = DfaConversions.ToPda(dfa, $"PDA: {rule.Describe()}");
             diagrams["tm"] = DfaConversions.ToTuringMachine(dfa, $"TM: {rule.Describe()}");
             regex = StateElimination.FromDfa(diagrams["dfa"]).ToString();
@@ -145,6 +158,17 @@
             error = ex.Message;
             dfa = null;
         }
+    }
+
+    /// <summary>An NFA that mirrors the definition: each group as a DFA, joined by e-arrows for + and concatenation.</summary>
+    private Automaton StructuredNfa()
+    {
+        if (rule.Groups.Count == 1) return dfa!.ToAutomaton(MachineKind.Nfa, $"NFA: {rule.Describe()}");
+        Automaton Group(ConditionGroup g) => new LanguageRule([g], [], rule.Alphabet).ToDfa().ToAutomaton();
+        var terms = rule.Terms().Select(term => term.Select(Group).Aggregate(Construction.Concat)).ToList();
+        var nfa = terms.Aggregate(Construction.Union);
+        nfa.Name = $"NFA: {rule.Describe()}";
+        return nfa;
     }
 
     private void Test()

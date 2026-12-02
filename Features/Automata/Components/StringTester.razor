@@ -1,0 +1,39 @@
+@* Tests a string on whatever is shown above it. The verdict always comes from running that model, never from a stored answer. *@
+
+<form class="flex flex-wrap items-end gap-3" @onsubmit="Test" @onsubmit:preventDefault="true">
+    <div class="min-w-40 flex-1">
+        <label class="label" for="@id">@Label</label>
+        <input id="@id" class="field field-mono" @bind="word" placeholder="e (empty string)" spellcheck="false" autocomplete="off" />
+    </div>
+    <button type="submit" class="btn" disabled="@(Decide is null)"><Icon Name="play" /> Test</button>
+    @if (verdict is { } v)
+    {
+        <span class="flex items-center gap-2 text-sm"><span class="font-mono">w = @Symbols.Show(tested)</span> <VerdictBadge Verdict="v" /></span>
+    }
+</form>
+
+@code {
+    [Parameter] public Func<string, Verdict>? Decide { get; set; }
+    [Parameter] public string Label { get; set; } = "Test a string";
+
+    private readonly string id = $"tester-{Guid.NewGuid():N}"[..15];
+    private Func<string, Verdict>? decided;
+    private string word = "";
+    private string tested = "";
+    private Verdict? verdict;
+
+    protected override void OnParametersSet()
+    {
+        // A new model means the last verdict no longer applies.
+        if (ReferenceEquals(Decide, decided)) return;
+        decided = Decide;
+        verdict = null;
+    }
+
+    private void Test()
+    {
+        if (Decide is null) return;
+        tested = Symbols.IsEmpty(word) ? "" : word.Trim();
+        verdict = Decide(tested);
+    }
+}

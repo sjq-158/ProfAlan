@@ -18,3 +18,20 @@ public sealed record Tutorial(
     IReadOnlyList<Lesson> Lessons,
     IReadOnlyList<CheckQuestion> Questions,
     string PlaygroundKind);
+
+/// <summary>
+/// One lesson inside a topic, such as "L4 NFA to DFA", with its explanation, a short listing,
+/// an interactive demo and a check question. Code is empty for an unnumbered lesson.
+/// </summary>
+public sealed record Subtopic(
+    string TopicSlug,
+    string Code,
+    string Title,
+    IReadOnlyList<string> Paragraphs,
+    Example? Example,
+    string Demo,
+    IReadOnlyList<CheckQuestion> Questions)
+{
+    public string Anchor => Code.Length > 0 ? Code.ToLowerInvariant() : Demo;
+    public string Heading => Code.Length > 0 ? $"{Code} · {Title}" : Title;
+}

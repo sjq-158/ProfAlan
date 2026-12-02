@@ -1,0 +1,73 @@
+@* L6: a DFA turned into a regular expression by eliminating its states one at a time. *@
+@using ProfAlan.Domain.Languages
+@using ProfAlan.Domain.Regular
+
+<div class="space-y-4">
+    <div class="rounded-2xl border border-line bg-card p-4"><RuleEditor Value="rule" ValueChanged="OnRuleChanged" /></div>
+
+    @if (dfa is not null)
+    {
+        <figure class="overflow-hidden rounded-2xl border border-line bg-card">
+            <figcaption class="border-b border-line px-4 py-2 text-xs font-semibold uppercase tracking-[0.12em] text-muted">The DFA</figcaption>
+            <div class="h-64"><StateDiagram @key="version" Machine="dfa" ReadOnly="true" /></div>
+        </figure>
+
+        <ol class="space-y-2">
+            <li class="rounded-xl bg-soft px-4 py-2 text-sm">Add a new start s with s → @dfa.InitialState?.Name : e, and a new final f with an e-arrow from every final state.@(dfa.States.Any(s => s.Name.StartsWith('d')) ? " The dead state is dropped: no path through it reaches f." : "")</li>
+            @for (var i = 0; i < steps.Count; i++)
+            {
+                var step = steps[i];
+                <li class="rounded-xl border border-line bg-card px-4 py-3">
+                    <p class="text-sm font-semibold">Step @(i + 1): eliminate @step.State</p>
+                    @if (step.NewArrows.Count == 0)
+                    {
+                        <p class="mt-1 text-sm text-muted">No path passes through it, so it simply disappears.</p>
+                    }
+                    else
+                    {
+                        <ul class="mt-1 space-y-0.5 font-mono text-[13px]">
+                            @foreach (var arrow in step.NewArrows)
+                            {
+                                <li class="break-all">@arrow</li>
+                            }
+                        </ul>
+                    }
+                </li>
+            }
+        </ol>
+        <p class="rounded-xl bg-ink px-4 py-3 font-mono text-surface">R = @regex</p>
+        <StringTester Label="Test a string on R" Decide="@(w => nfa!.Accepts(w) ? Verdict.Accepted : Verdict.Rejected)" />
+    }
+</div>
+
+@code {
+    private LanguageRule rule = LanguageRule.Single(new Condition(ConditionKind.EndsWith, "ab"));
+    private Automaton? dfa;
+    private List<EliminationStep> steps = [];
+    private string regex = "";
+    private EpsilonNfa? nfa;
+    private int version;
+
+    protected override void OnInitialized() => Build();
+
+    private void OnRuleChanged(LanguageRule value)
+    {
+        rule = value;
+        Build();
+    }
+
+    private void Build()
+    {
+        if (rule.Problem() is not null)
+        {
+            dfa = null;
+            return;
+        }
+        dfa = rule.ToDfa().ToAutomaton();
+        steps = [];
+        var node = StateElimination.FromDfa(dfa, steps);
+        regex = node.ToString();
+        nfa = EpsilonNfa.FromRegex(node);
+        version++;
+    }
+}

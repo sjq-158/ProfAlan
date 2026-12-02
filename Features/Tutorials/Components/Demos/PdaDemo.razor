@@ -1,0 +1,60 @@
+@* L13: pushdown automata for the prefinal review languages, run on any string. *@
+@using ProfAlan.Domain.Grammars
+
+<div class="space-y-4">
+    <div class="flex flex-wrap gap-1.5" role="radiogroup" aria-label="Language">
+        @foreach (var preset in Presets)
+        {
+            var on = preset.Key == chosen.Key;
+            <button type="button" role="radio" aria-checked="@(on ? "true" : "false")" @onclick="() => Choose(preset)"
+                    class="@($"rounded-full border px-3 py-1 text-sm transition {(on ? "border-ink bg-ink text-surface" : "border-line bg-card hover:shadow-sm")}")">@preset.Title</button>
+        }
+    </div>
+    <p class="text-sm leading-relaxed text-muted">@chosen.Idea</p>
+    <figure class="overflow-hidden rounded-2xl border border-line bg-card">
+        <div class="h-72"><StateDiagram @key="chosen.Key" Machine="machine" ReadOnly="true" /></div>
+    </figure>
+    <StringTester Label="Run the PDA on a string" Decide="@(w => MachineEngines.For(machine).Run(w).Verdict)" />
+</div>
+
+@code {
+    private sealed record Preset(string Key, string Title, string Idea, Func<Automaton> Build);
+
+    private static readonly Preset[] Presets =
+    [
+        new("anbn", "aⁿbⁿ", "Push a for every a. The first b switches to f, and every b pops one a. The PDA accepts in a final state with an empty stack.",
+            () => Pda(("s", "a", "", "s", "a"), ("s", "b", "a", "f", ""), ("f", "b", "a", "f", ""))),
+        new("wwr", "wwᴿ", "Push the first half. Guess the middle with an e-move, then pop while the second half matches. Only a correct guess empties the stack.",
+            () => Pda(("s", "a", "", "s", "a"), ("s", "b", "", "s", "b"), ("s", "", "", "f", ""), ("f", "a", "a", "f", ""), ("f", "b", "b", "f", ""))),
+        new("equal", "as many a's as b's", "Built from the grammar S → aSbS | bSaS | e by Lemma 3.4.1: one looping state keeps the leftmost derivation on the stack.",
+            () => GrammarToPda.Build(ContextFreeGrammar.Parse("S → aSbS | bSaS | e")))
+    ];
+
+    private Preset chosen = Presets[0];
+    private Automaton machine = Presets[0].Build();
+
+    private void Choose(Preset preset)
+    {
+        chosen = preset;
+        machine = preset.Build();
+    }
+
+    /// <summary>A PDA from transitions ((p, a, β), (q, γ)); the first state starts, and both s and f are final.</summary>
+    private static Automaton Pda(params (string From, string Read, string Pop, string To, string Push)[] rules)
+    {
+        var m = new Automaton
+        {
+            Kind = MachineKind.Pda,
+            Name = "PDA",
+            Alphabet = ['a', 'b'],
+            StackAlphabet = ['a', 'b'],
+            States =
+            [
+                new StateNode { Name = "s", X = 200, Y = 260, IsInitial = true, IsFinal = true },
+                new StateNode { Name = "f", X = 520, Y = 260, IsFinal = true }
+            ]
+        };
+        foreach (var r in rules) m.Transitions.Add(new TransitionRule { From = r.From, Read = r.Read, Pop = r.Pop, To = r.To, Push = r.Push });
+        return m;
+    }
+}

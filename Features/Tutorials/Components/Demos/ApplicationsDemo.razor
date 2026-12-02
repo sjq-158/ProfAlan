@@ -1,0 +1,111 @@
+@* L9: finite-state machines in practice, each shown as a DFA, as the code that runs it, and as a trace of states. *@
+@using ProfAlan.Domain.Languages
+@using ProfAlan.Domain.Regular
+
+<div class="space-y-4">
+    <div class="flex flex-wrap gap-1.5" role="radiogroup" aria-label="Application">
+        @foreach (var app in Apps)
+        {
+            var on = app.Key == chosen.Key;
+            <button type="button" role="radio" aria-checked="@(on ? "true" : "false")" @onclick="() => Choose(app)"
+                    class="@($"rounded-full border px-3 py-1 text-sm transition {(on ? "border-ink bg-ink text-surface" : "border-line bg-card hover:shadow-sm")}")">@app.Title</button>
+        }
+    </div>
+    <p class="text-sm leading-relaxed text-muted">@chosen.Story</p>
+
+    <div class="grid gap-4 xl:grid-cols-2">
+        <figure class="overflow-hidden rounded-2xl border border-line bg-card">
+            <figcaption class="border-b border-line px-4 py-2 text-xs font-semibold uppercase tracking-[0.12em] text-muted">The machine</figcaption>
+            <div class="h-64"><StateDiagram @key="chosen.Key" Machine="machine" ReadOnly="true" ActiveState="@ActiveState" /></div>
+        </figure>
+        <figure class="overflow-hidden rounded-2xl border border-line bg-card">
+            <figcaption class="border-b border-line px-4 py-2 text-xs font-semibold uppercase tracking-[0.12em] text-muted">The same machine as C# code</figcaption>
+            <pre class="max-h-64 overflow-auto px-4 py-3 font-mono text-[12.5px] leading-relaxed">@program</pre>
+        </figure>
+    </div>
+
+    <form class="flex flex-wrap items-end gap-3" @onsubmit="Run" @onsubmit:preventDefault="true">
+        <div class="min-w-40 flex-1">
+            <label class="label" for="app-input">Input over {@string.Join(", ", chosen.Dfa.Alphabet.ToCharArray())}</label>
+            <input id="app-input" class="field field-mono" @bind="input" spellcheck="false" autocomplete="off" />
+        </div>
+        <button type="submit" class="btn btn-primary"><Icon Name="play" /> Run</button>
+    </form>
+    @if (trace.Count > 0)
+    {
+        <div class="flex flex-wrap items-center gap-1.5 font-mono text-sm">
+            @for (var i = 0; i < trace.Count; i++)
+            {
+                var step = i;
+                if (i > 0)
+                {
+                    <span class="text-muted">--@input[i - 1]--></span>
+                }
+                <button type="button" class="@($"chip {(step == shown ? "border-ink bg-ink text-surface" : "")}")" @onclick="() => shown = step">@trace[i]</button>
+            }
+            <span class="ml-2"><VerdictBadge Verdict="verdict" /></span>
+        </div>
+    }
+    else if (error is not null)
+    {
+        <p class="text-sm text-fail">@error</p>
+    }
+</div>
+
+@code {
+    private sealed record App(string Key, string Title, string Story, Dfa Dfa);
+
+    private static readonly App[] Apps =
+    [
+        new("div3", "Binary numbers divisible by 3",
+            "A checksum unit reads a binary number from its first bit. Appending bit b turns value v into 2v + b, so the machine only needs v mod 3: three states.",
+            Dfa.FromFunction("01", 0, (r, c) => (r * 2 + (c - '0')) % 3, r => r == 0)),
+        new("parity", "Parity checker",
+            "A serial line adds a parity bit so that every message has an even number of 1s. Two states remember whether the 1s seen so far are even or odd.",
+            Dfa.FromFunction("01", 0, (r, c) => c == '1' ? 1 - r : r, r => r == 0)),
+        new("detect", "Sequence detector for 101",
+            "A circuit raises its output when the input ends in 101. Each state remembers how much of 101 has just been seen, as in the contains and ends-with DFAs.",
+            new LanguageRule([new ConditionGroup([new Condition(ConditionKind.EndsWith, "101")])], [], "01").ToDfa()),
+        new("turnstile", "Coin turnstile (c = coin, p = push)",
+            "A turnstile is locked until a coin arrives; pushing then lets one person through and locks it again. The machine accepts when the turnstile ends locked.",
+            Dfa.FromFunction("cp", 0, (s, c) => c == 'c' ? 1 : 0, s => s == 0))
+    ];
+
+    private App chosen = Apps[0];
+    private Automaton machine = Apps[0].Dfa.ToAutomaton();
+    private string program = DfaConversions.ToCode(Apps[0].Dfa);
+    private string input = "110";
+    private List<string> trace = [];
+    private int shown;
+    private Verdict verdict;
+    private string? error;
+
+    private string? ActiveState => trace.Count > 0 ? trace[shown] : null;
+
+    protected override void OnInitialized() => Run();
+
+    private void Choose(App app)
+    {
+        chosen = app;
+        machine = app.Dfa.ToAutomaton(MachineKind.Dfa, app.Title);
+        program = DfaConversions.ToCode(app.Dfa);
+        input = app.Key == "turnstile" ? "cpcp" : "1101";
+        Run();
+    }
+
+    private void Run()
+    {
+        trace = [];
+        var w = input.Trim();
+        if (w.Any(c => !chosen.Dfa.Alphabet.Contains(c)))
+        {
+            error = $"Use only the symbols {string.Join(", ", chosen.Dfa.Alphabet.ToCharArray())}.";
+            return;
+        }
+        error = null;
+        var result = MachineEngines.For(machine).Run(w);
+        trace = result.Path.Select(c => c.State).ToList();
+        shown = trace.Count - 1;
+        verdict = result.Verdict;
+    }
+}

@@ -1,0 +1,54 @@
+@* L7: Thompson's construction draws an NFA with e-moves for any regular expression. *@
+@using ProfAlan.Domain.Regular
+
+<div class="space-y-4">
+    <div class="flex flex-wrap items-end gap-3">
+        <div class="min-w-48 flex-1">
+            <label class="label" for="thompson-regex">Regular expression</label>
+            <input id="thompson-regex" class="field field-mono" value="@regex" spellcheck="false" @onchange="e => Set(e.Value?.ToString())" />
+        </div>
+        @foreach (var preset in new[] { "a + b", "ab", "a*", "aa(a + b)*bb" })
+        {
+            <button type="button" class="chip hover:bg-soft" @onclick="() => Set(preset)">@preset</button>
+        }
+    </div>
+    @if (error is not null)
+    {
+        <p class="text-sm text-fail">@error</p>
+    }
+    else if (machine is not null)
+    {
+        <figure class="overflow-hidden rounded-2xl border border-line bg-card">
+            <figcaption class="flex flex-wrap gap-x-4 border-b border-line px-4 py-2 text-xs text-muted">
+                <span class="font-semibold uppercase tracking-[0.12em]">NFA with e-moves</span>
+                <span>@machine.States.Count states · @machine.Transitions.Count(t => t.Read.Length == 0) e-arrows</span>
+            </figcaption>
+            <div class="h-72"><StateDiagram @key="regex" Machine="machine" ReadOnly="true" /></div>
+        </figure>
+        <StringTester Label="Test a string on this NFA" Decide="@(w => MachineEngines.For(machine).Run(w).Verdict)" />
+    }
+</div>
+
+@code {
+    private string regex = "aa(a + b)*bb";
+    private string? error;
+    private Automaton? machine;
+
+    protected override void OnInitialized() => Set(regex);
+
+    private void Set(string? text)
+    {
+        regex = text ?? "";
+        if (RegexParser.TryParse(regex, out var node, out var message))
+        {
+            error = null;
+            machine = EpsilonNfa.FromRegex(node!).ToAutomaton("ab");
+            machine.Name = $"NFA for {regex}";
+        }
+        else
+        {
+            error = message;
+            machine = null;
+        }
+    }
+}

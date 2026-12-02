@@ -1,0 +1,59 @@
+@* Picks the interactive demo for a lesson. Each demo computes its results from what the student builds or types. *@
+
+@switch (Demo)
+{
+    case "language-ops":
+        <LanguageBuilder />
+        break;
+    case "L1":
+        <LanguageBuilder Only="regex" />
+        break;
+    case "L2":
+        <LanguageBuilder Only="dfa" />
+        break;
+    case "L3":
+        <LanguageBuilder Only="nfa" Rule="startsBabOrEndsAba" />
+        break;
+    case "L4":
+        <SubsetDemo />
+        break;
+    case "L5":
+        <SubsetDemo Epsilon="true" />
+        break;
+    case "L6":
+        <EliminationDemo />
+        break;
+    case "L7":
+        <ThompsonDemo />
+        break;
+    case "L8":
+        <PropertiesDemo />
+        break;
+    case "L9":
+        <ApplicationsDemo />
+        break;
+    case "L10":
+        <PumpingDemo />
+        break;
+    case "L11":
+        <GrammarDemo />
+        break;
+    case "L12":
+        <LanguageBuilder Only="rg" />
+        break;
+    case "L13":
+        <PdaDemo />
+        break;
+    case "L14":
+        <LanguageBuilder Only="tm" />
+        break;
+}
+
+@code {
+    [Parameter, EditorRequired] public string Demo { get; set; } = "";
+
+    // The NFA lesson opens on the union from the notes, so the e-arrows of the construction show.
+    private static readonly ProfAlan.Domain.Languages.LanguageRule startsBabOrEndsAba = new(
+        new ProfAlan.Domain.Languages.ConditionGroup([new(ProfAlan.Domain.Languages.ConditionKind.StartsWith, "bab")]),
+        new ProfAlan.Domain.Languages.ConditionGroup([new(ProfAlan.Domain.Languages.ConditionKind.EndsWith, "aba")]));
+}
