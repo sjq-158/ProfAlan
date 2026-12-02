@@ -311,9 +311,11 @@
     protected override async Task OnInitializedAsync()
     {
         sidebarOpen = await Storage.GetAsync(SidebarKey) != "hidden";
-        if (await Storage.GetAsync(TourSeenKey) is null)
+        // The walkthrough opens once per login: not again after visiting other pages, but again after signing in anew.
+        var login = await Auth.LoginIdAsync();
+        if (await Storage.GetAsync(TourSeenKey) != login)
         {
-            await Storage.SetAsync(TourSeenKey, "seen");
+            await Storage.SetAsync(TourSeenKey, login);
             autoTour = true;
         }
         if (Auth.Current is null) return;

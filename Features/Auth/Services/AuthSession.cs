@@ -11,6 +11,7 @@ public sealed class AuthSession(IAuthGateway gateway, BrowserStorage storage)
     : AuthenticationStateProvider, IAccessTokenSource
 {
     private const string SessionKey = "profalan.session";
+    private const string LoginKey = "profalan.login";
 
     private UserSession? current;
     private bool restored;
@@ -27,14 +28,14 @@ public sealed class AuthSession(IAuthGateway gateway, BrowserStorage storage)
     public async Task<AuthOutcome> SignInAsync(string email, string password)
     {
         var outcome = await gateway.SignInAsync(email, password);
-        if (outcome.Session is not null) await SetAsync(outcome.Session);
+        if (outcome.Session is not null) await StartLoginAsync(outcome.Session);
         return outcome;
     }
 
     public async Task<AuthOutcome> SignUpAsync(string email, string password, string displayName, UserRole role)
     {
         var outcome = await gateway.SignUpAsync(email, password, displayName, role);
-        if (outcome.Session is not null) await SetAsync(outcome.Session);
+        if (outcome.Session is not null) await StartLoginAsync(outcome.Session);
         return outcome;
     }
 
@@ -42,7 +43,7 @@ public sealed class AuthSession(IAuthGateway gateway, BrowserStorage storage)
     {
         var session = await gateway.SessionFromRedirectAsync(accessToken, refreshToken, expiresIn);
         if (session is null) return false;
-        await SetAsync(session);
+        await StartLoginAsync(session);
         return true;
     }
 
@@ -51,6 +52,7 @@ public sealed class AuthSession(IAuthGateway gateway, BrowserStorage storage)
         if (current is not null) await gateway.SignOutAsync(current);
         current = null;
         await storage.RemoveAsync(SessionKey);
+        await storage.RemoveAsync(LoginKey);
         NotifyAuthenticationStateChanged(Task.FromResult(BuildState(null)));
     }
 
@@ -69,6 +71,29 @@ public sealed class AuthSession(IAuthGateway gateway, BrowserStorage storage)
             await SetAsync(refreshed);
         }
         return current.AccessToken;
+    }
+
+    /// <summary>
+    /// Identifies the current login: a new id each time the user signs in, kept until sign-out.
+    /// Visitors who are not signed in get one per browser tab session.
+    /// </summary>
+    public async Task<string> LoginIdAsync()
+    {
+        await RestoreAsync();
+        var signedIn = current is not null;
+        var id = await storage.GetAsync(LoginKey, session: !signedIn);
+        if (id is null)
+        {
+            id = $"{(signedIn ? current!.UserId : "guest")}:{Guid.NewGuid():N}";
+            await storage.SetAsync(LoginKey, id, session: !signedIn);
+        }
+        return id;
+    }
+
+    private async Task StartLoginAsync(UserSession session)
+    {
+        await storage.SetAsync(LoginKey, $"{session.UserId}:{Guid.NewGuid():N}");
+        await SetAsync(session);
     }
 
     private async Task RestoreAsync()
