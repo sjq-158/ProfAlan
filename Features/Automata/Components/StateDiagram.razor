@@ -134,7 +134,7 @@
         {
             <div data-tour="palette" class="@($"absolute left-3 top-3 rounded-xl border border-line bg-card/95 p-1.5 shadow-sm {(Machine.IsMachineSchema ? "grid w-40 grid-cols-3 gap-0.5" : "flex flex-col gap-1")}")" role="group" aria-label="Shapes">
                 <button type="button" class="col-span-3 flex items-center justify-between gap-2 px-1.5 pb-1 pt-0.5 text-xs font-semibold uppercase tracking-[0.12em] text-muted hover:text-ink"
-                        aria-expanded="@PaletteOpen" @onclick="() => paletteOpen = !PaletteOpen">
+                        aria-expanded="@(PaletteOpen ? "true" : "false")" @onclick="() => paletteOpen = !PaletteOpen">
                     @(Machine.IsMachineSchema ? "Machines" : "Shapes")
                     <Icon Name="chevron-down" Class="@($"size-3.5 transition {(PaletteOpen ? "rotate-180" : "")}")" />
                 </button>
@@ -468,7 +468,7 @@
 
     private RenderFragment ToolButton(DiagramTool value, string icon, string title) => __builder =>
     {
-        <button type="button" title="@title" aria-label="@title" aria-pressed="@(tool == value)"
+        <button type="button" title="@title" aria-label="@title" aria-pressed="@((tool == value) ? "true" : "false")"
                 class="@($"grid size-8 place-items-center rounded-md transition {(tool == value ? "bg-ink text-surface" : "hover:bg-soft")}")"
                 @onclick="() => SetTool(value)">
             <Icon Name="@icon" />

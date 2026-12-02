@@ -39,7 +39,7 @@
                 @for (var i = 0; i < Steps.Count; i++)
                 {
                     var target = i;
-                    <button type="button" role="tab" aria-selected="@(i == index)" aria-label="@($"Step {i + 1}")" @onclick="() => GoToAsync(target)"
+                    <button type="button" role="tab" aria-selected="@((i == index) ? "true" : "false")" aria-label="@($"Step {i + 1}")" @onclick="() => GoToAsync(target)"
                             class="@($"h-1.5 rounded-full transition-all {(i == index ? "w-5 bg-ink" : "w-1.5 bg-line hover:bg-muted")}")"></button>
                 }
             </div>

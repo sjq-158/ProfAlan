@@ -39,7 +39,7 @@
 
     private RenderFragment ViewTab(BuilderView value, string icon, string label) => __builder =>
     {
-        <button type="button" role="tab" aria-selected="@(view == value)" @onclick="() => view = value"
+        <button type="button" role="tab" aria-selected="@((view == value) ? "true" : "false")" @onclick="() => view = value"
                 class="@($"tab flex items-center gap-1.5 px-2.5 py-1 {(view == value ? "tab-active" : "")}")">
             <Icon Name="@icon" Class="size-3.5" /> <span class="hidden sm:inline">@label</span>
         </button>

@@ -13,7 +13,7 @@
         @for (var i = 0; i < Slides.Length; i++)
         {
             var slide = i;
-            <button type="button" role="tab" aria-selected="@(slide == index)" aria-label="@Slides[slide].Title" @onclick="() => Show(slide)"
+            <button type="button" role="tab" aria-selected="@((slide == index) ? "true" : "false")" aria-label="@Slides[slide].Title" @onclick="() => Show(slide)"
                     class="@($"h-1.5 rounded-full transition-all duration-500 {(slide == index ? "w-6 bg-surface" : "w-1.5 bg-surface/35 hover:bg-surface/60")}")"></button>
         }
     </div>

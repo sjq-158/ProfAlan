@@ -11,7 +11,7 @@
         @foreach (var reference in BasicMachineLibrary.All)
         {
             var on = reference == chosen;
-            <button type="button" role="tab" aria-selected="@on" @onclick="() => chosen = reference"
+            <button type="button" role="tab" aria-selected="@(on ? "true" : "false")" @onclick="() => chosen = reference"
                     class="@($"rounded-full border px-3 py-1 text-sm transition {(on ? "border-ink bg-ink text-surface" : "border-line bg-card hover:shadow-sm")}")">
                 <span class="font-mono font-semibold">@reference.Token</span> · @reference.Name
             </button>

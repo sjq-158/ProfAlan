@@ -13,7 +13,7 @@
 }
 
 <button type="button" class="@($"fixed bottom-6 right-4 z-40 grid size-14 place-items-center rounded-full shadow-xl transition hover:-translate-y-0.5 sm:right-6 {(open ? "bg-card text-ink ring-1 ring-line" : "bg-ink text-surface")}")"
-        aria-expanded="@open" aria-controls="tutor-chat" aria-label="@(open ? "Close the ProfAlan chat" : "Open the ProfAlan chat")"
+        aria-expanded="@(open ? "true" : "false")" aria-controls="tutor-chat" aria-label="@(open ? "Close the ProfAlan chat" : "Open the ProfAlan chat")"
         title="@(open ? "Close chat" : "Ask ProfAlan")" @onclick="Toggle">
     <Icon Name="@(open ? "x" : "chat")" Class="size-6" />
 </button>
