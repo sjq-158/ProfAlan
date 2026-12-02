@@ -15,6 +15,7 @@
         </nav>
 
         <div class="ml-auto flex items-center gap-2">
+            <ThemeToggle />
             @if (Auth.IsDemo)
             {
                 <span class="badge-muted hidden lg:inline-flex" title="No Supabase project is configured. Accounts and data are stored in this browser.">Demo mode</span>

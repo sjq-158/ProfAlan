@@ -1,0 +1,24 @@
+@* Switches between light and dark mode. The choice is remembered in this browser. *@
+@inject IJSRuntime JS
+
+<button type="button" class="grid size-9 place-items-center rounded-lg text-muted transition hover:bg-soft hover:text-ink"
+        aria-label="@(dark ? "Switch to light mode" : "Switch to dark mode")" title="@(dark ? "Light mode" : "Dark mode")" @onclick="ToggleAsync">
+    <Icon Name="@(dark ? "sun" : "moon")" />
+</button>
+
+@code {
+    private bool dark;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender) return;
+        dark = await JS.InvokeAsync<string>("profAlan.currentTheme") == "dark";
+        StateHasChanged();
+    }
+
+    private async Task ToggleAsync()
+    {
+        dark = !dark;
+        await JS.InvokeVoidAsync("profAlan.setTheme", dark ? "dark" : "light");
+    }
+}

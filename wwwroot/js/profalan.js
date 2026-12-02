@@ -1,4 +1,14 @@
 window.profAlan = {
+    /** Light or dark, as chosen with the switch, or as the system prefers when nothing was chosen. */
+    currentTheme() {
+        const chosen = document.documentElement.dataset.theme;
+        if (chosen === "dark" || chosen === "light") return chosen;
+        return matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+    },
+    setTheme(theme) {
+        document.documentElement.dataset.theme = theme;
+        try { localStorage.setItem("profalan.theme", theme); } catch { }
+    },
     storage: {
         area: function (session) { return session ? window.sessionStorage : window.localStorage; },
         get: function (key, session) {

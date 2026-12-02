@@ -14,6 +14,13 @@
     <link rel="stylesheet" href="css/app.css" />
     <link rel="icon" type="image/png" href="favicon.png" />
 
+    <script>
+        // Apply the saved theme before the first paint, so dark mode never flashes light.
+        try {
+            const theme = localStorage.getItem("profalan.theme");
+            if (theme === "dark" || theme === "light") document.documentElement.dataset.theme = theme;
+        } catch { }
+    </script>
     <script src="js/profalan.js"></script>
 </head>
 

@@ -41,11 +41,43 @@
   --pa-highlight: #c1121f;
 }
 
+/* Dark mode: chosen with the theme switch, or following the system when no choice was made. */
+:root[data-theme="dark"] {
+  --pa-surface: #111214;
+  --pa-panel: #2b2d31;
+  --pa-ink: #ececec;
+  --pa-card: #1b1c1f;
+  --pa-soft: #26282c;
+  --pa-line: #34363b;
+  --pa-muted: #a4a6ab;
+  --pa-highlight: #f2555a;
+  --color-pass: #3fb36b;
+  --color-fail: #f2555a;
+  --color-warn: #e0a03a;
+  color-scheme: dark;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --pa-surface: #111214;
+    --pa-panel: #2b2d31;
+    --pa-ink: #ececec;
+    --pa-card: #1b1c1f;
+    --pa-soft: #26282c;
+    --pa-line: #34363b;
+    --pa-muted: #a4a6ab;
+    --pa-highlight: #f2555a;
+    --color-pass: #3fb36b;
+    --color-fail: #f2555a;
+    --color-warn: #e0a03a;
+    color-scheme: dark;
+  }
+}
+
 @layer base {
   html {
     font-family: var(--font-sans);
     -webkit-font-smoothing: antialiased;
-    color-scheme: light;
   }
 
   body {
@@ -784,4 +816,9 @@
   position: absolute;
   right: 1rem;
   top: 0.65rem;
+}
+
+/* A diagram shown full screen keeps the card background. */
+:fullscreen {
+  background: var(--pa-card);
 }
