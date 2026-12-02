@@ -26,6 +26,14 @@
                 }
             </nav>
 
+            <p class="eyebrow mt-7">Practice</p>
+            <nav data-tour="practice" class="mt-3 grid gap-1 sm:grid-cols-2 lg:grid-cols-1" aria-label="Practice">
+                @foreach (var (slug, label, icon) in Practice)
+                {
+                    @ModelLink(slug, label, icon)
+                }
+            </nav>
+
             <p class="eyebrow mt-7">Language checkers</p>
             <nav class="mt-3 grid gap-1 sm:grid-cols-2 lg:grid-cols-1" aria-label="Language checkers">
                 @foreach (var (slug, label, icon) in Checkers)
@@ -83,6 +91,47 @@
     {
         <div class="grid min-h-[50vh] place-items-center text-muted xl:col-span-2"><Spinner Class="size-6" /></div>
     }
+    else if (mode == "problems")
+    {
+        <main class="min-w-0 px-4 py-6 sm:px-6 lg:overflow-y-auto xl:col-span-2">
+            <div class="flex items-start gap-3">
+                @ShowSidebarButton
+                <div class="min-w-0 flex-1">
+                    @if (problem is null)
+                    {
+                        <p class="eyebrow">Practice</p>
+                        <h1 class="mt-1 font-display text-3xl">Sample problems</h1>
+                        <p class="mt-2 max-w-3xl text-muted">Problems from the midterm and prefinal review notes, grouped by lesson. Pick one, build your answer, and check it against the language.</p>
+                    }
+                    else
+                    {
+                        <a href="playground?kind=problems" class="inline-flex items-center gap-1.5 text-sm text-muted transition hover:text-ink"><Icon Name="arrow-left" Class="size-4" /> All sample problems</a>
+                    }
+                </div>
+            </div>
+            <div class="mt-6">
+                @if (problem is null)
+                {
+                    <SampleProblemList Solved="snapshot.SolvedProblems" />
+                }
+                else
+                {
+                    <ProblemWorkspace Problem="problem" Answer="@(snapshot.ProblemAnswers.GetValueOrDefault(problem.Id) ?? string.Empty)"
+                                      AnswerChanged="SaveProblemAnswerAsync" OnSolved="MarkSolvedAsync" />
+                }
+            </div>
+        </main>
+    }
+    else if (mode == "builder")
+    {
+        <main class="min-w-0 px-4 py-6 sm:px-6 lg:overflow-y-auto xl:col-span-2">
+            <div class="flex items-start gap-3">
+                @ShowSidebarButton
+                <Intro Title="Language builder" Text="Define a language with conditions such as starts with, contains, at least N of, or |w| divisible by N. Join groups with + (union) or concatenation, and see the regular expression, DFA, NFA, regular grammar, PDA and Turing machine for it." />
+            </div>
+            <div class="mt-6"><LanguageBuilder OnOpenMachine="OpenMachineAsync" /></div>
+        </main>
+    }
     else if (mode is "cfg" or "regex")
     {
         <main class="min-w-0 px-4 py-6 sm:px-6 lg:overflow-y-auto xl:col-span-2">
@@ -117,7 +166,7 @@
                     }
                     <button type="button" class="btn" title="Take the guided tour" @onclick="StartTour"><Icon Name="help" /> <span class="hidden sm:inline">How it works</span></button>
                     <div class="relative" data-tour="examples">
-                        <button type="button" class="btn" aria-expanded="@examplesOpen" @onclick="() => examplesOpen = !examplesOpen">
+                        <button type="button" class="btn" aria-expanded="@(examplesOpen ? "true" : "false")" @onclick="() => examplesOpen = !examplesOpen">
                             <Icon Name="book" /> Examples <Icon Name="chevron-down" Class="size-3.5" />
                         </button>
                         @if (examplesOpen)
@@ -187,6 +236,7 @@
     [SupplyParameterFromQuery(Name = "kind")] public string? KindQuery { get; set; }
     [SupplyParameterFromQuery(Name = "id")] public Guid? SavedQuery { get; set; }
     [SupplyParameterFromQuery(Name = "sample")] public string? SampleQuery { get; set; }
+    [SupplyParameterFromQuery(Name = "problem")] public string? ProblemQuery { get; set; }
 
     /// <summary>A generated pattern machine, e.g. "contains-aaa" or "not-ends-aba", opened in the kind given by ?kind.</summary>
     [SupplyParameterFromQuery(Name = "pattern")] public string? PatternQuery { get; set; }
@@ -197,12 +247,18 @@
         ("pda", "Pushdown Automaton", "stack"), ("tm", "Turing Machine", "tape")
     ];
 
+    private static readonly (string Slug, string Label, string Icon)[] Practice =
+    [
+        ("problems", "Sample Problems", "target"), ("builder", "Language Builder", "wand")
+    ];
+
     private static readonly (string Slug, string Label, string Icon)[] Checkers =
     [
         ("cfg", "Context-Free Grammar", "grammar"), ("regex", "Regular Expression", "regex")
     ];
 
     private SandboxDrafts.Snapshot? snapshot;
+    private ProfAlan.Domain.Problems.SampleProblem? problem;
     private string mode = "dfa";
     private Automaton? machine;
     private Configuration? active;
@@ -276,9 +332,16 @@
     {
         snapshot ??= await Drafts.LoadAsync();
 
-        var query = $"{KindQuery}|{SavedQuery}|{SampleQuery}|{PatternQuery}";
+        var query = $"{KindQuery}|{SavedQuery}|{SampleQuery}|{PatternQuery}|{ProblemQuery}";
         if (query == handledQuery) return;
         handledQuery = query;
+
+        problem = ProfAlan.Domain.Problems.SampleProblemLibrary.Find(ProblemQuery);
+        if (problem is not null)
+        {
+            SwitchTo("problems");
+            return;
+        }
 
         if (SavedQuery is { } id)
         {
@@ -298,7 +361,7 @@
             return;
         }
 
-        SwitchTo(Machines.Concat(Checkers).Any(m => m.Slug == KindQuery) ? KindQuery! : mode);
+        SwitchTo(Machines.Concat(Checkers).Concat(Practice).Any(m => m.Slug == KindQuery) ? KindQuery! : mode);
     }
 
     private void SwitchTo(string slug)
@@ -465,6 +528,17 @@
         await Drafts.SaveAsync();
         Navigation.NavigateTo($"playground?kind={built.Kind.Slug()}");
         Notifier.Info($"Opened \"{built.Name}\" in the {built.Kind.ShortName()} builder.");
+    }
+
+    private async Task SaveProblemAnswerAsync(string answer)
+    {
+        snapshot!.ProblemAnswers[problem!.Id] = answer;
+        await Drafts.SaveAsync();
+    }
+
+    private async Task MarkSolvedAsync()
+    {
+        if (snapshot!.SolvedProblems.Add(problem!.Id)) await Drafts.SaveAsync();
     }
 
     private async Task SaveGrammarAsync(string rules)

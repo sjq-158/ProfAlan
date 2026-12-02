@@ -18,6 +18,11 @@ public sealed class SandboxDrafts(BrowserStorage storage)
         public Dictionary<MachineKind, Guid> SavedIds { get; set; } = [];
         public string Grammar { get; set; } = "";
         public string Regex { get; set; } = "";
+
+        /// <summary>The student's answer to each sample problem, by problem id.</summary>
+        public Dictionary<string, string> ProblemAnswers { get; set; } = [];
+
+        public HashSet<string> SolvedProblems { get; set; } = [];
     }
 
     private Snapshot? current;

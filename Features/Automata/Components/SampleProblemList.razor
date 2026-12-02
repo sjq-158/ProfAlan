@@ -1,0 +1,49 @@
+@* The sample problems from the review notes, grouped by lesson L1–L14. *@
+@using ProfAlan.Domain.Problems
+
+<div class="space-y-5">
+    <div class="flex flex-wrap gap-1.5" role="group" aria-label="Filter by lesson">
+        <button type="button" class="@Chip(lesson is null)" aria-pressed="@((lesson is null) ? "true" : "false")" @onclick="() => lesson = null">All</button>
+        @foreach (var l in SampleProblemLibrary.Lessons)
+        {
+            var lessonCode = l.Code;
+            <button type="button" class="@Chip(lesson == lessonCode)" aria-pressed="@((lesson == lessonCode) ? "true" : "false")" title="@l.Title" @onclick="() => lesson = lessonCode">@lessonCode</button>
+        }
+    </div>
+
+    @foreach (var group in SampleProblemLibrary.All.Where(p => lesson is null || p.Lesson == lesson).GroupBy(p => p.Lesson))
+    {
+        <section>
+            <h2 class="flex items-baseline gap-2 font-semibold">
+                <span class="font-mono text-sm text-highlight">@group.Key</span> @SampleProblemLibrary.LessonFor(group.Key).Title
+            </h2>
+            <ul class="mt-2 grid gap-2 md:grid-cols-2">
+                @foreach (var problem in group)
+                {
+                    var done = Solved.Contains(problem.Id);
+                    <li>
+                        <a href="@($"playground?problem={problem.Id}")" class="flex h-full items-start gap-3 rounded-xl border border-line bg-card px-4 py-3 transition hover:shadow-sm">
+                            <span class="min-w-0 flex-1">
+                                <span class="block text-sm leading-relaxed">@problem.Statement</span>
+                                <span class="mt-1 block text-xs text-muted">@problem.Answer.Label() · @problem.Source</span>
+                            </span>
+                            @if (done)
+                            {
+                                <span class="grid size-5 shrink-0 place-items-center rounded-full bg-pass text-white" title="Solved"><Icon Name="check" Class="size-3" StrokeWidth="3" /></span>
+                            }
+                        </a>
+                    </li>
+                }
+            </ul>
+        </section>
+    }
+</div>
+
+@code {
+    [Parameter] public IReadOnlySet<string> Solved { get; set; } = new HashSet<string>();
+
+    private string? lesson;
+
+    private static string Chip(bool on) =>
+        $"rounded-full border px-3 py-1 font-mono text-xs transition {(on ? "border-ink bg-ink text-surface" : "border-line bg-card hover:shadow-sm")}";
+}

@@ -1,0 +1,179 @@
+@* Turns a language defined by rules into every model: regular expression, DFA, NFA, regular grammar, PDA and Turing machine. *@
+@using ProfAlan.Domain.Grammars
+@using ProfAlan.Domain.Languages
+@using ProfAlan.Domain.Regular
+
+<div class="space-y-5">
+    <section class="card">
+        <div class="card-header"><p class="eyebrow">Define the language</p></div>
+        <div class="p-5"><RuleEditor Value="rule" ValueChanged="OnRuleChanged" /></div>
+    </section>
+
+    @if (error is not null)
+    {
+        <p class="flex items-center gap-2 rounded-xl border border-fail/30 bg-fail/10 px-4 py-3 text-sm text-fail"><Icon Name="alert" Class="size-4" /> @error</p>
+    }
+    else if (dfa is not null)
+    {
+        <section class="card overflow-hidden">
+            <div class="card-header flex-wrap gap-2">
+                <div class="flex flex-wrap gap-1 rounded-lg bg-soft p-0.5 text-sm" role="tablist" aria-label="Model">
+                    @foreach (var (key, label) in Views)
+                    {
+                        <button type="button" role="tab" aria-selected="@((view == key) ? "true" : "false")" class="@($"tab px-2.5 py-1 {(view == key ? "tab-active" : "")}")" @onclick="() => view = key">@label</button>
+                    }
+                </div>
+                @if (Diagram is { } shown && OnOpenMachine.HasDelegate)
+                {
+                    <button type="button" class="btn ml-auto px-2.5 py-1 text-xs" @onclick="() => OnOpenMachine.InvokeAsync(shown.Clone())"><Icon Name="external" Class="size-3.5" /> Open in the builder</button>
+                }
+            </div>
+            @if (Diagram is { } diagram)
+            {
+                <div class="h-80 bg-surface/40"><StateDiagram @key="@($"{view}-{version}")" Machine="diagram" ReadOnly="true" /></div>
+                <p class="border-t border-line px-5 py-3 text-sm text-muted">@Caption</p>
+            }
+            else
+            {
+                <pre class="overflow-x-auto whitespace-pre-wrap break-words px-5 py-5 font-mono text-[15px] leading-relaxed">@Text</pre>
+                <p class="border-t border-line px-5 py-3 text-sm text-muted">@Caption</p>
+            }
+        </section>
+
+        <section class="card">
+            <form class="flex flex-wrap items-end gap-3 p-5" @onsubmit="Test" @onsubmit:preventDefault="true">
+                <div class="min-w-48 flex-1">
+                    <label class="label" for="builder-word">Test a string on the @ViewName above</label>
+                    <input id="builder-word" class="field field-mono" @bind="word" placeholder="e (empty string)" spellcheck="false" autocomplete="off" />
+                </div>
+                <button type="submit" class="btn btn-primary"><Icon Name="play" /> Test</button>
+                @if (tested is { } verdict)
+                {
+                    <span class="flex items-center gap-2 text-sm"><span class="font-mono">w = @Symbols.Show(testedWord)</span> <VerdictBadge Verdict="verdict" /></span>
+                }
+            </form>
+            <div class="grid gap-4 border-t border-line px-5 py-4 sm:grid-cols-2">
+                @Words("Shortest strings in L", true)
+                @Words("Shortest strings not in L", false)
+            </div>
+        </section>
+    }
+</div>
+
+@code {
+    [Parameter] public LanguageRule? Rule { get; set; }
+    [Parameter] public EventCallback<LanguageRule> RuleChanged { get; set; }
+    [Parameter] public EventCallback<Automaton> OnOpenMachine { get; set; }
+
+    private static readonly (string Key, string Label)[] Views =
+    [
+        ("regex", "Regex"), ("dfa", "DFA"), ("nfa", "NFA"), ("rg", "Regular grammar"), ("pda", "PDA"), ("tm", "Turing machine")
+    ];
+
+    private LanguageRule rule = LanguageRule.Single(new Condition(ConditionKind.StartsWith, "a"));
+    private Dfa? dfa;
+    private string? error;
+    private string view = "regex";
+    private int version;
+    private readonly Dictionary<string, Automaton> diagrams = [];
+    private string regex = "";
+    private string grammar = "";
+    private string word = "";
+    private string testedWord = "";
+    private Verdict? tested;
+
+    private string ViewName => Views.First(v => v.Key == view).Label.ToLowerInvariant() switch { "regex" => "regular expression", var name => name };
+
+    private Automaton? Diagram => view is "dfa" or "nfa" or "pda" or "tm" ? diagrams.GetValueOrDefault(view) : null;
+
+    private string Text => view == "regex" ? regex : grammar;
+
+    private string Caption => view switch
+    {
+        "regex" => "Found by eliminating the states of the minimal DFA one at a time, then simplified.",
+        "dfa" => "The minimal DFA: conditions in a group are combined with the product construction, groups with union or concatenation. d is the dead state.",
+        "nfa" => "Every DFA is also an NFA. For a union of groups, the NFA could instead start with e-arrows into each group's machine.",
+        "rg" => "One variable per live state: A → aB for each arrow, A → e for each final state. This right-linear grammar is also a context-free grammar.",
+        "pda" => "Regular languages are context-free: this PDA is the DFA with a stack it never uses.",
+        _ => "In the class notation: > L# goes to the start, each R reads one symbol, and on # the machine leaves Y or N."
+    };
+
+    protected override void OnParametersSet()
+    {
+        if (Rule is not null && !ReferenceEquals(Rule, rule))
+        {
+            rule = Rule;
+            Build();
+        }
+        else if (dfa is null && error is null)
+        {
+            Build();
+        }
+    }
+
+    private async Task OnRuleChanged(LanguageRule value)
+    {
+        rule = value;
+        Build();
+        await RuleChanged.InvokeAsync(value);
+    }
+
+    private void Build()
+    {
+        diagrams.Clear();
+        tested = null;
+        version++;
+        if (rule.Problem() is { } problem)
+        {
+            error = problem;
+            dfa = null;
+            return;
+        }
+        try
+        {
+            dfa = rule.ToDfa();
+            error = null;
+            diagrams["dfa"] = dfa.ToAutomaton(MachineKind.Dfa, $"DFA: {rule.Describe()}");
+            diagrams["nfa"] = dfa.ToAutomaton(MachineKind.Nfa, $"NFA: {rule.Describe()}");
+            diagrams["pda"] = DfaConversions.ToPda(dfa, $"PDA: {rule.Describe()}");
+            diagrams["tm"] = DfaConversions.ToTuringMachine(dfa, $"TM: {rule.Describe()}");
+            regex = StateElimination.FromDfa(diagrams["dfa"]).ToString();
+            grammar = RegularGrammar.FromDfa(dfa);
+        }
+        catch (InvalidOperationException ex)
+        {
+            error = ex.Message;
+            dfa = null;
+        }
+    }
+
+    private void Test()
+    {
+        testedWord = Symbols.IsEmpty(word) ? "" : word.Trim();
+        if (dfa is null) return;
+        tested = view switch
+        {
+            "regex" => EpsilonNfa.FromRegex(RegexParser.Parse(regex)).Accepts(testedWord) ? Verdict.Accepted : Verdict.Rejected,
+            "rg" => EarleyRecognizer.Accepts(ContextFreeGrammar.Parse(grammar), testedWord) ? Verdict.Accepted : Verdict.Rejected,
+            _ => MachineEngines.For(diagrams[view]).Run(testedWord).Verdict
+        };
+    }
+
+    private RenderFragment Words(string title, bool inside) => __builder =>
+    {
+        var words = dfa is null ? [] : ProfAlan.Domain.Problems.AnswerChecker.Strings(rule.Alphabet, 6).Where(w => dfa.Accepts(w) == inside).Take(8).ToList();
+        <div>
+            <p class="label">@title</p>
+            <ul class="flex flex-wrap gap-1.5">
+                @foreach (var w in words)
+                {
+                    <li class="@($"chip {(inside ? "border-pass/50 text-pass" : "border-fail/50 text-fail")}")">@Symbols.Show(w)</li>
+                }
+                @if (words.Count == 0)
+                {
+                    <li class="text-sm text-muted">none up to length 6</li>
+                }
+            </ul>
+        </div>
+    };
+}

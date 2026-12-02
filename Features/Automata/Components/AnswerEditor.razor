@@ -1,0 +1,182 @@
+@* Builds or shows an answer of any kind: a diagram, a regular expression, a grammar or a written answer. Strings are always tested on the answer itself. *@
+@using ProfAlan.Domain.Grammars
+@using ProfAlan.Domain.Problems
+@using ProfAlan.Domain.Regular
+
+@if (Kind.IsDiagram() && machine is not null)
+{
+    <div class="space-y-5">
+        @if (ReadOnly)
+        {
+            <section class="card overflow-hidden">
+                <div class="card-header"><p class="eyebrow">@Kind.Label()</p></div>
+                <div class="h-80"><StateDiagram Machine="machine" ReadOnly="true" ActiveState="@active?.State" ActiveRuleId="@active?.RuleId" Outcome="outcome" /></div>
+            </section>
+        }
+        else
+        {
+            <MachineWorkbench Machine="machine" ActiveState="@active?.State" ActiveRuleId="@active?.RuleId" Outcome="outcome" Step="step" OnChanged="OnMachineChangedAsync" />
+        }
+        <div class="grid gap-5 xl:grid-cols-2">
+            <DefinitionIssues Machine="machine" ReadOnly="ReadOnly" OnChanged="OnMachineChangedAsync" />
+            <ExecutionPanel Machine="machine" Revision="revision" OnConfigurationChanged="c => active = c" OnOutcomeChanged="v => outcome = v" OnStepChanged="n => step = n" />
+        </div>
+    </div>
+}
+else
+{
+    <section class="card">
+        <div class="card-header">
+            <p class="eyebrow">@Kind.Label()</p>
+            @if (Kind != AnswerKind.Text && Answer.Trim().Length > 0)
+            {
+                @if (TextError is null)
+                {
+                    <span class="badge-pass"><Icon Name="check" Class="size-3" /> Well formed</span>
+                }
+                else
+                {
+                    <span class="badge-fail">Not well formed</span>
+                }
+            }
+        </div>
+        <div class="space-y-3 p-5">
+            @if (ReadOnly)
+            {
+                <pre class="whitespace-pre-wrap break-words font-mono text-[15px] leading-relaxed">@(Answer.Length == 0 ? "(no answer)" : Answer)</pre>
+            }
+            else if (Kind == AnswerKind.Regex)
+            {
+                <input class="field field-mono text-base" value="@Answer" @oninput="e => SetTextAsync(e.Value?.ToString())" placeholder="Type R, e.g. a(a + b)*bb" spellcheck="false" aria-label="Regular expression" />
+                <p class="text-xs text-muted">Union is +. Star is *. Write e for the empty string and ∅ for the empty set.</p>
+            }
+            else if (Kind == AnswerKind.Text)
+            {
+                <textarea rows="9" class="field leading-relaxed" value="@Answer" @oninput="e => SetTextAsync(e.Value?.ToString())" placeholder="Write your answer" aria-label="Written answer"></textarea>
+            }
+            else
+            {
+                <textarea rows="7" class="field field-mono text-[14px] leading-relaxed" value="@Answer" @oninput="e => SetTextAsync(e.Value?.ToString())" placeholder="One rule per line, e.g. S → aS | e" spellcheck="false" aria-label="Grammar rules"></textarea>
+                <p class="text-xs text-muted">
+                    Variables are A–Z and the first left-hand side is the start symbol. Separate alternatives with | and write e for the empty string.
+                    @(Kind == AnswerKind.RegularGrammar ? " Every rule must be right-linear: A → wB or A → w." : "")
+                </p>
+            }
+            @if (TextError is { } error && Answer.Trim().Length > 0 && Kind != AnswerKind.Text)
+            {
+                <p class="flex items-start gap-2 text-sm text-fail"><Icon Name="alert" Class="mt-0.5 size-4" /> @error</p>
+            }
+        </div>
+
+        @if (Kind != AnswerKind.Text)
+        {
+            <form class="flex flex-wrap items-end gap-3 border-t border-line px-5 py-4" @onsubmit="TestWord" @onsubmit:preventDefault="true">
+                <div class="min-w-40 flex-1">
+                    <label class="label" for="@($"{id}-word")">Test a string on this answer</label>
+                    <input id="@($"{id}-word")" class="field field-mono" @bind="word" placeholder="e (empty string)" spellcheck="false" autocomplete="off" />
+                </div>
+                <button type="submit" class="btn" disabled="@(TextError is not null)"><Icon Name="play" /> Test</button>
+                @if (tested is { } verdict)
+                {
+                    <span class="flex items-center gap-2 text-sm"><span class="font-mono">w = @Symbols.Show(testedWord)</span> <VerdictBadge Verdict="verdict" /></span>
+                }
+            </form>
+        }
+    </section>
+}
+
+@code {
+    [Parameter, EditorRequired] public AnswerKind Kind { get; set; }
+    [Parameter] public string Alphabet { get; set; } = "ab";
+    [Parameter] public string Answer { get; set; } = "";
+    [Parameter] public EventCallback<string> AnswerChanged { get; set; }
+    [Parameter] public bool ReadOnly { get; set; }
+
+    private readonly string id = $"answer-{Guid.NewGuid():N}"[..14];
+    private Automaton? machine;
+    private string loadedAnswer = "\u0000";
+    private int revision;
+    private Configuration? active;
+    private Verdict? outcome;
+    private StepNote? step;
+    private string word = "";
+    private string testedWord = "";
+    private Verdict? tested;
+
+    private string? TextError
+    {
+        get
+        {
+            if (Kind is AnswerKind.Text || Kind.IsDiagram()) return null;
+            if (Answer.Trim().Length == 0) return "Write an answer first.";
+            try
+            {
+                AnswerChecker.Decider(Kind, Answer);
+                return null;
+            }
+            catch (AnswerChecker.AnswerException ex)
+            {
+                return ex.Message;
+            }
+        }
+    }
+
+    protected override void OnParametersSet()
+    {
+        if (!Kind.IsDiagram() || Answer == loadedAnswer) return;
+        loadedAnswer = Answer;
+        machine = TryRead(Answer) ?? Blank();
+        revision++;
+    }
+
+    private Automaton? TryRead(string json)
+    {
+        if (string.IsNullOrWhiteSpace(json)) return null;
+        try
+        {
+            var m = Automaton.FromJson(json);
+            return m.Kind == Kind.Machine() ? m : null;
+        }
+        catch (System.Text.Json.JsonException)
+        {
+            return null;
+        }
+    }
+
+    private Automaton Blank()
+    {
+        var m = Automaton.Blank(Kind.Machine()!.Value);
+        m.Name = "My answer";
+        m.Alphabet = Alphabet.ToList();
+        if (m.Kind == MachineKind.Pda) m.StackAlphabet = Alphabet.ToList();
+        return m;
+    }
+
+    private async Task OnMachineChangedAsync()
+    {
+        revision++;
+        loadedAnswer = machine!.ToJson();
+        Answer = loadedAnswer;
+        await AnswerChanged.InvokeAsync(Answer);
+    }
+
+    private async Task SetTextAsync(string? value)
+    {
+        Answer = value ?? "";
+        tested = null;
+        await AnswerChanged.InvokeAsync(Answer);
+    }
+
+    private void TestWord()
+    {
+        testedWord = Symbols.IsEmpty(word) ? "" : word.Trim();
+        try
+        {
+            tested = AnswerChecker.Decider(Kind, Answer)(testedWord);
+        }
+        catch (AnswerChecker.AnswerException)
+        {
+            tested = null;
+        }
+    }
+}

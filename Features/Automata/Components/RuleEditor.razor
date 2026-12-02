@@ -1,0 +1,180 @@
+@* Defines a language by conditions: AND inside a group, OR between a condition's strings, and + or concatenation between groups. *@
+@using ProfAlan.Domain.Languages
+
+<div class="space-y-3">
+    <div class="flex flex-wrap items-end gap-3">
+        <div>
+            <label class="label" for="@($"{id}-sigma")">Σ</label>
+            <input id="@($"{id}-sigma")" class="field field-mono w-24" maxlength="4" value="@alphabet" spellcheck="false" @onchange="e => SetAlphabetAsync(e.Value?.ToString())" />
+        </div>
+        <p class="pb-2 text-xs text-muted">Conditions in a group must all hold. A condition with several strings holds when any of them does.</p>
+    </div>
+
+    @for (var g = 0; g < groups.Count; g++)
+    {
+        var groupIndex = g;
+        var group = groups[g];
+        if (g > 0)
+        {
+            <div class="flex items-center gap-2">
+                <span class="h-px flex-1 bg-line"></span>
+                <div class="flex rounded-full bg-soft p-0.5 text-xs font-semibold" role="radiogroup" aria-label="Join with the group above">
+                    <button type="button" role="radio" aria-checked="@((joins[g - 1] == LanguageJoin.Union) ? "true" : "false")" class="@JoinClass(joins[g - 1] == LanguageJoin.Union)" @onclick="() => SetJoinAsync(groupIndex - 1, LanguageJoin.Union)">+ union</button>
+                    <button type="button" role="radio" aria-checked="@((joins[g - 1] == LanguageJoin.Concat) ? "true" : "false")" class="@JoinClass(joins[g - 1] == LanguageJoin.Concat)" @onclick="() => SetJoinAsync(groupIndex - 1, LanguageJoin.Concat)">· concatenation</button>
+                </div>
+                <span class="h-px flex-1 bg-line"></span>
+            </div>
+        }
+        <fieldset class="rounded-2xl border border-line bg-card p-4">
+            <legend class="sr-only">Group @(g + 1)</legend>
+            <div class="mb-3 flex items-center gap-2">
+                <span class="font-mono text-xs font-semibold text-muted">G@(g + 1)</span>
+                @if (groups.Count > 1)
+                {
+                    <button type="button" class="btn-icon ml-auto text-fail" title="Remove this group" aria-label="Remove group @(g + 1)" @onclick="() => RemoveGroupAsync(groupIndex)"><Icon Name="trash" /></button>
+                }
+            </div>
+            <div class="space-y-2">
+                @for (var c = 0; c < group.Count; c++)
+                {
+                    var conditionIndex = c;
+                    var condition = group[c];
+                    <div class="flex flex-wrap items-center gap-2 rounded-xl bg-soft/60 p-2">
+                        @if (c > 0)
+                        {
+                            <span class="w-9 text-center text-xs font-semibold text-muted">and</span>
+                        }
+                        <select class="field w-auto min-w-48" value="@condition.Kind" aria-label="Condition"
+                                @onchange="e => ChangeAsync(() => condition.Kind = Enum.Parse<ConditionKind>(e.Value!.ToString()!))">
+                            @foreach (var kind in Enum.GetValues<ConditionKind>())
+                            {
+                                <option value="@kind">@Condition.Label(kind)</option>
+                            }
+                        </select>
+                        @if (Probe(condition).NeedsCount)
+                        {
+                            <input type="number" min="0" max="12" class="field field-mono w-20" value="@condition.Count" aria-label="N"
+                                   @onchange="e => ChangeAsync(() => condition.Count = int.TryParse(e.Value?.ToString(), out var n) ? n : 0)" />
+                        }
+                        @if (Probe(condition).NeedsTarget)
+                        {
+                            @for (var t = 0; t < condition.Targets.Count; t++)
+                            {
+                                var targetIndex = t;
+                                if (t > 0)
+                                {
+                                    <span class="text-xs font-semibold text-muted">or</span>
+                                }
+                                <span class="flex items-center">
+                                    <input class="field field-mono w-24" maxlength="6" value="@condition.Targets[t]" spellcheck="false" aria-label="String"
+                                           @onchange="e => ChangeAsync(() => condition.Targets[targetIndex] = (e.Value?.ToString() ?? string.Empty).Trim())" />
+                                    @if (condition.Targets.Count > 1)
+                                    {
+                                        <button type="button" class="btn-icon size-7" aria-label="Remove this string" @onclick="() => ChangeAsync(() => condition.Targets.RemoveAt(targetIndex))"><Icon Name="x" Class="size-3.5" /></button>
+                                    }
+                                </span>
+                            }
+                            <button type="button" class="btn px-2 py-1 text-xs" title="Add another string to this condition" @onclick="() => ChangeAsync(() => condition.Targets.Add(alphabet[..1]))"><Icon Name="plus" Class="size-3.5" /> or</button>
+                        }
+                        @if (group.Count > 1)
+                        {
+                            <button type="button" class="btn-icon ml-auto" aria-label="Remove this condition" @onclick="() => ChangeAsync(() => group.RemoveAt(conditionIndex))"><Icon Name="trash" /></button>
+                        }
+                    </div>
+                }
+            </div>
+            <button type="button" class="btn mt-3 px-2.5 py-1 text-xs" @onclick="() => ChangeAsync(() => group.Add(NewCondition()))"><Icon Name="plus" Class="size-3.5" /> and</button>
+        </fieldset>
+    }
+
+    <div class="flex flex-wrap items-center gap-2">
+        <button type="button" class="btn" @onclick="AddGroupAsync"><Icon Name="plus" /> Add group</button>
+        @if (Rule.Problem() is { } problem)
+        {
+            <p class="flex items-center gap-2 text-sm text-fail"><Icon Name="alert" Class="size-4" /> @problem</p>
+        }
+        else
+        {
+            <p class="font-mono text-sm sm:ml-auto">@Rule.SetNotation</p>
+        }
+    </div>
+</div>
+
+@code {
+    [Parameter] public LanguageRule? Value { get; set; }
+    [Parameter] public EventCallback<LanguageRule> ValueChanged { get; set; }
+
+    private sealed class Draft
+    {
+        public ConditionKind Kind { get; set; }
+        public List<string> Targets { get; set; } = [];
+        public int Count { get; set; }
+    }
+
+    private readonly string id = $"rule-{Guid.NewGuid():N}"[..13];
+    private string alphabet = "ab";
+    private List<List<Draft>> groups = [];
+    private List<LanguageJoin> joins = [];
+    private LanguageRule? loaded;
+
+    public LanguageRule Rule => new(
+        groups.Select(g => new ConditionGroup(g.Select(c => new Condition(c.Kind, Probe(c).NeedsTarget ? c.Targets.ToList() : [], c.Count)).ToList())).ToList(),
+        joins.ToList(), alphabet);
+
+    protected override void OnParametersSet()
+    {
+        if (Value is null && groups.Count > 0) return;
+        if (Value is not null && ReferenceEquals(Value, loaded)) return;
+        var source = Value ?? LanguageRule.Single(new Condition(ConditionKind.StartsWith, "a"));
+        loaded = Value;
+        alphabet = source.Alphabet;
+        groups = source.Groups.Select(g => g.Conditions.Select(c => new Draft { Kind = c.Kind, Targets = c.Targets.DefaultIfEmpty(alphabet[..1]).ToList(), Count = c.Count }).ToList()).ToList();
+        joins = source.Joins.ToList();
+    }
+
+    private static Condition Probe(Draft d) => new(d.Kind, d.Targets, d.Count);
+
+    private Draft NewCondition() => new() { Kind = ConditionKind.Contains, Targets = [alphabet[..1]], Count = 2 };
+
+    private static string JoinClass(bool on) =>
+        $"rounded-full px-3 py-1 transition {(on ? "bg-ink text-surface" : "text-muted hover:text-ink")}";
+
+    private Task SetAlphabetAsync(string? value)
+    {
+        var symbols = new string((value ?? "").Where(char.IsLetterOrDigit).Distinct().ToArray());
+        if (symbols.Length > 0) alphabet = symbols;
+        return NotifyAsync();
+    }
+
+    private Task SetJoinAsync(int index, LanguageJoin join)
+    {
+        joins[index] = join;
+        return NotifyAsync();
+    }
+
+    private Task AddGroupAsync()
+    {
+        groups.Add([NewCondition()]);
+        joins.Add(LanguageJoin.Union);
+        return NotifyAsync();
+    }
+
+    private Task RemoveGroupAsync(int index)
+    {
+        groups.RemoveAt(index);
+        joins.RemoveAt(Math.Max(0, index - 1));
+        return NotifyAsync();
+    }
+
+    private Task ChangeAsync(Action change)
+    {
+        change();
+        return NotifyAsync();
+    }
+
+    private async Task NotifyAsync()
+    {
+        loaded = Rule;
+        await ValueChanged.InvokeAsync(loaded);
+    }
+}

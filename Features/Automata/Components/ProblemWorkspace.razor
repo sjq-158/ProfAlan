@@ -1,0 +1,130 @@
+@* One sample problem: the statement, what it starts from, the student's answer, and a check against the language. *@
+@using ProfAlan.Domain.Grammars
+@using ProfAlan.Domain.Problems
+@using ProfAlan.Domain.Regular
+
+<div class="space-y-5">
+    <section class="card">
+        <div class="space-y-3 p-5">
+            <div class="flex flex-wrap items-center gap-2">
+                <span class="badge-muted font-mono">@Problem.Lesson</span>
+                <span class="chip">@SampleProblemLibrary.LessonFor(Problem.Lesson).Title</span>
+                <span class="chip">Answer: @Problem.Answer.Label()</span>
+                <span class="chip">Σ = {@string.Join(", ", Problem.Alphabet.ToCharArray())}</span>
+                <span class="ml-auto text-xs text-muted">From: @Problem.Source</span>
+            </div>
+            <p class="text-lg leading-relaxed">@Problem.Statement</p>
+            @if (Problem.GivenRegex is { } givenRegex)
+            {
+                <p class="rounded-xl bg-soft px-4 py-3 font-mono text-lg">R = @givenRegex</p>
+            }
+        </div>
+        @if (given is not null)
+        {
+            <div class="h-64 border-t border-line bg-surface/40"><StateDiagram Machine="given" ReadOnly="true" /></div>
+        }
+    </section>
+
+    <AnswerEditor @key="Problem.Id" Kind="Problem.Answer" Alphabet="@Problem.Alphabet" Answer="@Answer" AnswerChanged="OnAnswerChanged" />
+
+    <section class="card">
+        <div class="flex flex-wrap items-center gap-3 p-4">
+            @if (Problem.Answer.IsTestable())
+            {
+                <button type="button" class="btn btn-primary" @onclick="Check"><Icon Name="checks" /> Check my answer</button>
+            }
+            <button type="button" class="btn" aria-expanded="@(showModel ? "true" : "false")" @onclick="() => showModel = !showModel">
+                <Icon Name="@(showModel ? "eye-off" : "eye")" /> @(showModel ? "Hide" : "Show") a model answer
+            </button>
+            <button type="button" class="btn btn-ghost ml-auto text-fail" @onclick="ClearAsync"><Icon Name="reset" /> Start over</button>
+        </div>
+
+        @if (result is { } r)
+        {
+            <div class="@($"pop-in flex items-start gap-3 border-t border-line px-5 py-4 {(r.Correct ? "text-pass" : "text-fail")}")">
+                <Icon Name="@(r.Correct ? "check" : "x")" Class="mt-0.5 size-5 shrink-0" />
+                <div>
+                    <p class="font-semibold">@r.Summary</p>
+                    @if (r.Correct && !r.Exhaustive)
+                    {
+                        <p class="mt-1 text-sm text-muted">Grammars, PDAs and Turing machines are compared on every string up to the bound, not proved equivalent.</p>
+                    }
+                </div>
+            </div>
+        }
+
+        @if (showModel)
+        {
+            <div class="space-y-3 border-t border-line px-5 py-4">
+                <p class="text-sm text-muted">One correct answer. Yours can look different and still be right; the checker compares languages, not drawings.</p>
+                @if (ModelText is { } text)
+                {
+                    <pre class="whitespace-pre-wrap break-words rounded-xl bg-soft px-4 py-3 font-mono text-[15px] leading-relaxed">@text</pre>
+                }
+                @if (model is not null)
+                {
+                    <div class="h-72 rounded-xl border border-line bg-surface/40"><StateDiagram Machine="model" ReadOnly="true" /></div>
+                }
+            </div>
+        }
+    </section>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public SampleProblem Problem { get; set; } = default!;
+    [Parameter] public string Answer { get; set; } = "";
+    [Parameter] public EventCallback<string> AnswerChanged { get; set; }
+    [Parameter] public EventCallback OnSolved { get; set; }
+
+    private string? shownId;
+    private Automaton? given;
+    private Automaton? model;
+    private CheckResult? result;
+    private bool showModel;
+
+    private string? ModelText
+    {
+        get
+        {
+            if (Problem.ModelAnswer is { } written && Problem.Answer is not AnswerKind.Pda) return written;
+            var dfa = Problem.RegularDfa();
+            return (Problem.Answer, dfa) switch
+            {
+                (AnswerKind.Regex, { } d) => StateElimination.FromDfa(d.ToAutomaton()).ToString(),
+                (AnswerKind.RegularGrammar or AnswerKind.Grammar, { } d) => RegularGrammar.FromDfa(d),
+                (AnswerKind.Pda, _) when Problem.ModelAnswer is { } g => $"From the grammar\n{g}\nby Lemma 3.4.1 (one state simulates leftmost derivations on the stack):",
+                _ => null
+            };
+        }
+    }
+
+    protected override void OnParametersSet()
+    {
+        if (Problem.Id == shownId) return;
+        shownId = Problem.Id;
+        given = Problem.Given?.Invoke();
+        model = Problem.ModelDiagram();
+        result = null;
+        showModel = false;
+    }
+
+    private async Task OnAnswerChanged(string value)
+    {
+        Answer = value;
+        result = null;
+        await AnswerChanged.InvokeAsync(value);
+    }
+
+    private async Task Check()
+    {
+        result = Problem.Check(Answer);
+        if (result.Correct) await OnSolved.InvokeAsync();
+    }
+
+    private async Task ClearAsync()
+    {
+        Answer = "";
+        result = null;
+        await AnswerChanged.InvokeAsync("");
+    }
+}
