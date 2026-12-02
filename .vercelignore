@@ -1,0 +1,12 @@
+.env
+.env.*
+!.env.example
+.git
+.vercel
+node_modules
+bin
+obj
+publish
+tests
+wwwroot/appsettings.json
+wwwroot/css/app.css
