@@ -51,14 +51,17 @@
                     }
                     else
                     {
-                        <ul class="mt-3 space-y-1">
-                            @foreach (var item in saved.Take(8))
+                        <ul class="mt-3 max-h-72 space-y-1 overflow-y-auto">
+                            @foreach (var item in saved)
                             {
-                                <li>
-                                    <a href="@($"playground?id={item.Id}")" class="@($"flex items-center gap-2 rounded-lg px-2.5 py-2 text-sm transition hover:bg-soft {(item.Id == SavedId ? "bg-soft font-semibold" : "")}")">
+                                <li class="group flex items-center gap-1">
+                                    <a href="@($"playground?id={item.Id}")" class="@($"flex min-w-0 flex-1 items-center gap-2 rounded-lg px-2.5 py-2 text-sm transition hover:bg-soft {(item.Id == SavedId ? "bg-soft font-semibold" : "")}")"
+                                       title="@($"Open {item.Name}, saved {item.UpdatedAt.ToLocalTime():MMM d, h:mm tt}")">
                                         <span class="chip shrink-0">@item.Kind.ShortName()</span>
                                         <span class="truncate">@item.Name</span>
                                     </a>
+                                    <button type="button" class="btn-icon size-7 shrink-0 text-fail opacity-60 transition group-hover:opacity-100" title="Delete from my machines"
+                                            aria-label="@($"Delete {item.Name}")" @onclick="() => pendingDelete = item"><Icon Name="trash" Class="size-3.5" /></button>
                                 </li>
                             }
                         </ul>
@@ -189,7 +192,11 @@
                     </div>
                     <button type="button" class="btn" @onclick="() => AskReplace(() => Automaton.Blank(machine.Kind))"><Icon Name="plus" /> New</button>
                     <button type="button" class="btn" title="Download the definition as JSON" @onclick="ExportAsync"><Icon Name="download" /> <span class="hidden sm:inline">Export</span></button>
-                    <button type="button" data-tour="save" class="btn btn-primary" disabled="@saving" @onclick="SaveAsync">
+                    @if (SavedId is not null)
+                    {
+                        <button type="button" class="btn" title="Keep the saved machine and save this one as a new copy" disabled="@saving" @onclick="() => SaveAsync(asCopy: true)"><Icon Name="copy" /> <span class="hidden sm:inline">Save as copy</span></button>
+                    }
+                    <button type="button" data-tour="save" class="btn btn-primary" disabled="@saving" title="@(SavedId is null ? "Save to my machines" : "Save the changes to this machine")" @onclick="() => SaveAsync()">
                         @if (saving)
                         {
                             <Spinner />
@@ -198,10 +205,20 @@
                         {
                             <Icon Name="save" />
                         }
-                        Save
+                        @(SavedId is null ? "Save" : "Save changes")
                     </button>
                 </div>
             </div>
+
+            @if (pendingDelete is { } doomed)
+            {
+                <div class="card flex flex-wrap items-center gap-3 border-fail/40 px-4 py-3 text-sm" role="alertdialog" aria-label="Delete a saved machine">
+                    <Icon Name="trash" Class="size-4 text-fail" />
+                    <span class="flex-1">Delete "@doomed.Name" from your machines? This cannot be undone.@(doomed.Id == SavedId ? " The draft on the canvas stays." : "")</span>
+                    <button type="button" class="btn" @onclick="() => pendingDelete = null">Cancel</button>
+                    <button type="button" class="btn btn-primary bg-fail" @onclick="DeleteSavedAsync">Delete</button>
+                </div>
+            }
 
             @if (pendingReplace is not null)
             {
@@ -267,6 +284,7 @@
     private int revision;
     private bool saving;
     private Func<Automaton>? pendingReplace;
+    private SavedAutomaton? pendingDelete;
     private string? pendingReplaceTitle;
     private bool examplesOpen;
 
@@ -555,7 +573,7 @@
         await Drafts.SaveAsync();
     }
 
-    private async Task SaveAsync()
+    private async Task SaveAsync(bool asCopy = false)
     {
         if (machine is null) return;
         if (Auth.Current is null)
@@ -568,11 +586,13 @@
         saving = true;
         try
         {
-            var result = await Library.SaveAsync(new SavedAutomaton(SavedId ?? Guid.NewGuid(), machine.Name, machine.Kind, machine, DateTimeOffset.UtcNow));
+            if (asCopy) machine.Name = $"{machine.Name} (copy)";
+            var id = asCopy ? Guid.NewGuid() : SavedId ?? Guid.NewGuid();
+            var result = await Library.SaveAsync(new SavedAutomaton(id, machine.Name, machine.Kind, machine, DateTimeOffset.UtcNow));
             snapshot!.SavedIds[machine.Kind] = result.Id;
             await Drafts.SaveAsync();
             saved = await Library.ListAsync();
-            Notifier.Success($"Saved \"{machine.Name}\".");
+            Notifier.Success(asCopy ? $"Saved a copy as \"{machine.Name}\"." : $"Saved \"{machine.Name}\".");
         }
         catch (Exception ex)
         {
@@ -581,6 +601,24 @@
         finally
         {
             saving = false;
+        }
+    }
+
+    private async Task DeleteSavedAsync()
+    {
+        if (pendingDelete is not { } doomed) return;
+        pendingDelete = null;
+        try
+        {
+            await Library.DeleteAsync(doomed.Id);
+            foreach (var kind in snapshot!.SavedIds.Where(p => p.Value == doomed.Id).Select(p => p.Key).ToList()) snapshot.SavedIds.Remove(kind);
+            await Drafts.SaveAsync();
+            saved = await Library.ListAsync();
+            Notifier.Success($"Deleted \"{doomed.Name}\".");
+        }
+        catch (Exception ex)
+        {
+            Notifier.Error($"Could not delete: {ex.Message}");
         }
     }
 
