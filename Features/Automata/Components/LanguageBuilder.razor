@@ -18,11 +18,6 @@
                            placeholder="starts with aa and ends with bb" />
                 </div>
             </div>
-            <p class="text-xs leading-relaxed text-muted">
-                Write conditions such as starts with, ends with, contains, does not contain, at least 2 a's, an even number of b,
-                the number of b's is divisible by 3, |w| ≤ 3 or |w| is even. Join them with and or or, use + for a union of
-                bracketed parts and (…)(…) for a concatenation, or type a regular expression such as aa(a + b)*bb.
-            </p>
             <div class="flex flex-wrap items-center gap-3">
                 <button type="submit" class="btn btn-primary"><Icon Name="play" /> Build</button>
                 @if (parsed?.Error is { } problem)
@@ -130,9 +125,7 @@
         "dfa" => "The minimal DFA. Conditions in a group are combined with the product construction, parts with union or concatenation. d is the dead state.",
         "nfa" => built?.Regex is not null
             ? "Thompson's construction: each symbol, union, concatenation and star becomes a small piece joined by e-arrows."
-            : built?.Rule?.Groups.Count > 1
-                ? "Built from the parts: e-arrows from a new start choose a part for +, and e-arrows from one part's final states lead into the next for concatenation."
-                : "For a single group the NFA is the DFA itself, since every DFA is also an NFA.",
+            : "Each condition is drawn as it reads: an arrow can read a whole string, Σ-loops skip what the condition does not care about, and conditions joined by and run side by side. + and concatenation join the parts with e-arrows.",
         "rg" => "One variable per live state: A → aB for each arrow and A → e for each final state. A right-linear grammar is also a context-free grammar.",
         "pda" => "Regular languages are context-free. This PDA follows the DFA and never uses its stack, so every transition pops and pushes e.",
         _ => "In the class notation: > L# goes to the start, each R reads one symbol, and on # the machine leaves Y or N."
@@ -184,15 +177,9 @@
         {
             nfa = EpsilonNfa.FromRegex(RegexParser.Parse(typed)).ToAutomaton(alphabet);
         }
-        else if (built.Rule!.Groups.Count == 1)
-        {
-            nfa = dfa!.ToAutomaton(MachineKind.Nfa);
-        }
         else
         {
-            var rule = built.Rule;
-            Automaton Group(ConditionGroup g) => new LanguageRule([g], [], rule.Alphabet).ToDfa().ToAutomaton();
-            nfa = rule.Terms().Select(term => term.Select(Group).Aggregate(Construction.Concat)).Aggregate(Construction.Union);
+            nfa = RuleNfa.Build(built.Rule!);
         }
         nfa.Name = $"NFA: {Description}";
         return nfa;
