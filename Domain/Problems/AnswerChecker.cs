@@ -110,6 +110,44 @@ public static class AnswerChecker
         return new CheckResult(true, $"Correct on every string up to length {bound}.");
     }
 
+    /// <summary>
+    /// Checks a Turing machine that computes a function: on every input the function accepts, the
+    /// machine must halt with exactly the expected string left on the tape.
+    /// </summary>
+    public static CheckResult CheckOutput(string answer, string alphabet, Func<string, string?> output, int bound = DefaultBound)
+    {
+        IMachineEngine engine;
+        try
+        {
+            var machine = ReadMachine(answer, AnswerKind.Turing);
+            engine = MachineEngines.For(machine);
+            if (engine.Validate().FirstOrDefault(i => i.Severity == IssueSeverity.Error) is { } issue)
+            {
+                throw new AnswerException($"Not a valid Turing machine: {issue.Message}");
+            }
+        }
+        catch (AnswerException ex)
+        {
+            return new CheckResult(false, ex.Message, Error: ex.Message);
+        }
+
+        foreach (var w in Strings(alphabet, bound))
+        {
+            if (output(w) is not { } expected) continue;
+            var result = engine.Run(w);
+            if (result.Verdict is Verdict.DidNotHalt or Verdict.InvalidInput)
+            {
+                return new CheckResult(false, $"Not yet: on w = {Symbols.Show(w)} the machine {(result.Verdict == Verdict.DidNotHalt ? "does not halt" : "cannot run")}.");
+            }
+            var left = result.Path[^1].Tape.Trim(MachineSchema.Blank, Symbols.Blank);
+            if (left != expected)
+            {
+                return new CheckResult(false, $"Not yet: on w = {Symbols.Show(w)} the tape should read #{expected}#, but it reads #{left}#.");
+            }
+        }
+        return new CheckResult(true, $"Correct on every input up to length {bound}.");
+    }
+
     private static CheckResult Wrong(string w, bool expected, Verdict got)
     {
         var shown = Symbols.Show(w);

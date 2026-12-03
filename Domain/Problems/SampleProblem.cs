@@ -5,19 +5,32 @@ using ProfAlan.Domain.Regular;
 
 namespace ProfAlan.Domain.Problems;
 
-/// <summary>One of the fourteen lessons, L1 to L14.</summary>
+/// <summary>One of the fourteen lessons of the course.</summary>
 public sealed record Lesson(string Code, string Title, string TopicSlug);
+
+public enum Difficulty
+{
+    Beginner,
+    Intermediate,
+    Advanced
+}
 
 /// <summary>
 /// A practice problem from the review notes. The language is given by a rule (regular languages)
 /// or a membership test (the rest), so any correct answer is accepted, not only the one in the notes.
+/// A Turing machine that computes a function (such as unary addition) is checked by its output instead.
 /// </summary>
 public sealed record SampleProblem
 {
     public required string Id { get; init; }
     public required string Lesson { get; init; }
+
+    /// <summary>A short name for lists, such as "Starts with aa, ends with bb".</summary>
+    public required string Title { get; init; }
+
     public required string Statement { get; init; }
     public required AnswerKind Answer { get; init; }
+    public Difficulty Difficulty { get; init; } = Difficulty.Beginner;
     public string Alphabet { get; init; } = "ab";
     public string Source { get; init; } = "Review notes";
 
@@ -26,6 +39,9 @@ public sealed record SampleProblem
 
     /// <summary>The membership test for languages that are not given by a rule.</summary>
     public Func<string, bool>? Member { get; init; }
+
+    /// <summary>For a Turing machine that computes: the inputs it must handle and the tape it must leave.</summary>
+    public Func<string, string?>? Output { get; init; }
 
     /// <summary>A model answer in text: a regular expression, a grammar or a written explanation.</summary>
     public string? ModelAnswer { get; init; }
@@ -36,17 +52,26 @@ public sealed record SampleProblem
     /// <summary>The expression the problem starts from (regex to NFA).</summary>
     public string? GivenRegex { get; init; }
 
-    public bool Contains(string w) => Rule?.Contains(w) ?? Member?.Invoke(w) ?? false;
+    /// <summary>A model diagram drawn by hand, for machines the language cannot build on its own.</summary>
+    public Func<Automaton>? Model { get; init; }
+
+    private Dfa? regular;
+
+    /// <summary>Membership by the rule, the membership test, or else the given expression or diagram.</summary>
+    public bool Contains(string w) => Rule?.Contains(w) ?? Member?.Invoke(w) ?? (regular ??= RegularDfa())?.Accepts(w) ?? false;
 
     public Dfa? RegularDfa() => Rule?.ToDfa() ?? (GivenRegex is { } r ? Dfa.FromRegex(r, Alphabet) : Given is { } g && g().Kind is MachineKind.Dfa or MachineKind.Nfa ? Dfa.FromAutomaton(g()).Minimize() : null);
 
     public CheckResult Check(string answer) => Answer == AnswerKind.Text
         ? new CheckResult(false, "Written answers are read by your teacher. Compare yours with the model answer.")
-        : AnswerChecker.Check(Answer, answer, Alphabet, Contains, RegularDfa());
+        : Output is { } output
+            ? AnswerChecker.CheckOutput(answer, Alphabet, output)
+            : AnswerChecker.Check(Answer, answer, Alphabet, Contains, RegularDfa());
 
     /// <summary>A model diagram for diagram answers, built from the language when it is regular.</summary>
     public Automaton? ModelDiagram()
     {
+        if (Model is { } model) return model();
         var dfa = RegularDfa();
         return (Answer, dfa) switch
         {

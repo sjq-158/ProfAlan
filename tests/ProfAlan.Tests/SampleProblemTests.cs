@@ -19,7 +19,8 @@ public class SampleProblemTests
     {
         var problem = SampleProblemLibrary.Find(id)!;
         Assert.Contains(SampleProblemLibrary.Lessons, l => l.Code == problem.Lesson);
-        Assert.True(problem.Rule is not null || problem.Member is not null || problem.Given is not null || problem.GivenRegex is not null, id);
+        Assert.True(problem.Rule is not null || problem.Member is not null || problem.Given is not null || problem.GivenRegex is not null || problem.Output is not null, id);
+        if (problem.Output is not null) return; // Checked by the tape it leaves; see Unary_adder_leaves_the_sum.
 
         var dfa = problem.RegularDfa();
         foreach (var w in AnswerChecker.Strings(problem.Alphabet, 6))
@@ -49,6 +50,26 @@ public class SampleProblemTests
         if (problem.ModelDiagram() is not { } model) return;
         var result = problem.Check(model.ToJson());
         Assert.True(result.Correct, $"{id}: {result.Summary}");
+    }
+
+    [Theory]
+    [InlineData("III+II", "IIIII")]
+    [InlineData("+I", "I")]
+    [InlineData("II+", "II")]
+    [InlineData("+", "")]
+    public void Unary_adder_leaves_the_sum(string input, string sum)
+    {
+        var model = SampleProblemLibrary.Find("tm-unary-add")!.ModelDiagram()!;
+        Assert.Equal(sum, MachineEngines.For(model).Run(input).Path[^1].Tape.Trim('#'));
+    }
+
+    [Fact]
+    public void Output_checker_rejects_a_machine_that_leaves_the_wrong_tape()
+    {
+        var problem = SampleProblemLibrary.Find("tm-unary-add")!;
+        var lazy = problem.ModelDiagram()!;
+        lazy.States.Single(s => s.Name == "join").Machine = "I";
+        Assert.False(problem.Check(lazy.ToJson()).Correct);
     }
 
     [Fact]
