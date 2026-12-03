@@ -1,0 +1,10 @@
+@* The brand link: the landing page for visitors, the dashboard once signed in. *@
+<AuthorizeView>
+    <Authorized><a href="dashboard" class="@Class">@ChildContent</a></Authorized>
+    <NotAuthorized><a href="" class="@Class">@ChildContent</a></NotAuthorized>
+</AuthorizeView>
+
+@code {
+    [Parameter] public string? Class { get; set; }
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+}
