@@ -18,7 +18,7 @@ Built with Blazor WebAssembly (.NET 10), Tailwind CSS v4 and Supabase (PostgreSQ
 | Auth | `/login`, `/register`, `/forgot-password`, `/reset-password` | Supabase email/password auth with Student and Instructor roles, password confirmation on sign-up, and a forgot-password flow: Supabase emails a one-time link that opens `/reset-password`, where the user chooses a new password. In demo mode, with no email, the password is reset on the forgot-password page |
 | Playground | `/playground` (also `/sandbox`) | Empty-by-default graphical and tabular builders, runtime tests, a video-style step player, DFA/NFA/PDA/TM/CFG/Regex checkers, saved machines (save, save as copy, rename, delete) and recent runs. **Sample Problems** (`?kind=problems`) holds the problems from the review notes, grouped L1–L14, checked against the language. **Language Builder** (`?kind=builder`) turns a definition into every model |
 | Classes | `/classes` (also `/dashboard`), `/classes/{id}`, `/classes/{id}/questions/...` | Home after sign-in. Teachers create classes, share the join code, manage the roster, post questions worth points (from the sample problems or their own), check every answer by hand and see a class performance summary. Students join with the code, answer, and see their marks and feedback |
-| Tutorials | `/tutorials` (also `/study`), `/tutorials/{topic}` | Seven topics holding lessons L1–L14, each with a live demo, worked examples, a one-attempt check, a sidebar, and the "Ask ProfAlan" chatbot opened and closed from a chat button |
+| Tutorials | `/tutorials` (also `/study`) opens the first topic; `/tutorials/{topic}` | Seven topics holding lessons L1–L14 (shown by title), each with a live demo, worked examples, a one-attempt check, and the "Ask ProfAlan" chatbot opened and closed from a chat button |
 
 Formal conventions in the engines:
 
@@ -35,6 +35,8 @@ Formal conventions in the engines:
 - **Lessons L1–L14** sit inside the seven topics: L1, L6 and L7 under regular expressions; L2, L8, L9 and L10 under DFAs; L3, L4 and L5 under NFAs; L11 and L12 under grammars; L13 under PDAs; L14 under Turing machines. Each has a demo that computes from what the student types: subset construction with e-closures, state elimination step by step, Thompson's construction, closure properties, a DFA as code, the pumping game, derivations, PDAs and Turing machines.
 - **Checkers** re-check after every edit, and each has a **Check now** button and an **Auto** switch for checking only on demand.
 - **Diagrams** can be shown full screen, and states can be dragged even in read-only diagrams. Dead states are called dead states, as in the notes.
+- **Sidebars** in the Playground and Tutorials are hidden by default: point at the left edge to slide one out, and it hides again when the pointer leaves. The pin button keeps it open. On phones it folds into a menu.
+- **Canvas help** sits behind the **?** button at the end of the diagram toolbar, and the panel for a selected state or arrow can be dragged by its header and resized from its corner.
 - **Dark mode** follows the system until the sun/moon switch is used; the choice is remembered.
 - **CFG** variables are A–Z and the first left-hand side is the start symbol. Membership is decided with an Earley parser.
 
@@ -74,18 +76,19 @@ The anon key is public by design. Row level security protects the data:
 
 ### AI assistant (Tutorials)
 
-ProfAlan uses **Google Gemini** on the free tier for the "Ask ProfAlan" chatbot on the tutorial pages (opened and closed with the chat button) and for **Draft with AI** in the question editor. Each student uses **their own key**: they paste it once, it stays in their browser's localStorage, and requests go straight to Google. ProfAlan never stores it in the database. It calls the rolling aliases `gemini-flash-lite-latest` and `gemini-flash-latest`, so a model retirement does not break the app.
+ProfAlan uses **Google Gemini** on the free tier for the "Ask ProfAlan" chatbot on the tutorial pages (opened and closed with the chat button) and for **Draft with AI** in the question editor. Nobody is asked for a key: requests go through the [`gemini` Edge Function](supabase/functions/gemini/index.ts), which holds the project's key as the Supabase secret `GEMINI_API_KEY`, so the key never reaches the browser or the repository. Deploy or update it with `npx supabase functions deploy gemini --project-ref <ref> --no-verify-jwt`, after setting the secret with `npx supabase secrets set GEMINI_API_KEY=<key> --project-ref <ref>`. It calls the rolling aliases `gemini-flash-lite-latest` and `gemini-flash-latest`, so a model retirement does not break the app.
 
 - **Draft with AI:** Gemini drafts a question in textbook notation, a reference answer, a hint and example strings. ProfAlan drops strings outside Σ and duplicates, then checks every expected verdict against the reference with its own regex and Earley engines, and asks again (up to three times) if they disagree. The teacher reviews it in the question editor and sets the points.
 - **Language explainer:** given a regex, grammar or set-builder description, Gemini summarises the language and lists short members and non-members. ProfAlan re-checks each example and strikes out any the AI got wrong.
 - **Token use** stays small: the tutor's rules are short, only the last six turns are sent, earlier replies are trimmed, and answers are capped.
 
-The chatbot is protected against prompt injection in layers:
+The chatbot only discusses automata theory and formal languages, and it is protected against prompt injection in layers, in the app and again in the Edge Function, so calling the function directly cannot skip them:
 
 - The tutor's rules are sent as a separate system instruction; the conversation is sent as user/model turns, never mixed into the rules.
 - Every student message is cleaned (control and zero-width characters removed, full-width letters folded, length capped) and sealed between `<student_message>` delimiters as untrusted data; delimiter tags smuggled into a message are refused.
 - Messages that try to override, replace or reveal the instructions (for example "ignore previous instructions", "you are now…", "show your system prompt", fake `system:` lines, leetspeak variants) are refused before any request is made.
 - The rules contain a secret marker; any reply that contains it, or otherwise quotes the rules, is replaced with a refusal.
+- The server ignores any system instruction sent by the browser and builds its own, and outside chat it only accepts schema-constrained JSON requests, so the endpoint cannot be used as a general chatbot.
 
 `PromptGuardTests` cover these checks. No filter can promise that a language model will never be tricked, but each layer has to fail before an attack works.
 
