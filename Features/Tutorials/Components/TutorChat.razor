@@ -1,10 +1,16 @@
-@* "Ask ProfAlan", the helper chatbot on tutorial pages. The chat button opens and closes it; the conversation is kept while it is closed. *@
+@* "Ask ProfAlan", the helper chatbot. On tutorial pages the chat button opens and closes it, keeping the conversation; Embedded places it in a panel instead. *@
 @using ProfAlan.Features.Tutorials.Services
 @implements IDisposable
 @inject GeminiClient Gemini
 @inject IJSRuntime JS
 
-@if (open)
+@if (Embedded)
+{
+    <section class="flex h-full min-h-[24rem] flex-col overflow-hidden" aria-label="Ask ProfAlan">
+        @Panel
+    </section>
+}
+else if (open)
 {
     <section id="tutor-chat" class="pop-in fixed inset-x-4 bottom-24 z-40 flex h-[min(36rem,calc(100vh-8rem))] flex-col overflow-hidden rounded-2xl border border-line bg-card shadow-2xl sm:left-auto sm:right-6 sm:w-[26rem]"
              role="dialog" aria-label="Ask ProfAlan">
@@ -12,15 +18,21 @@
     </section>
 }
 
+@if (!Embedded)
+{
 <button type="button" class="@($"fixed bottom-6 right-4 z-40 grid size-14 place-items-center rounded-full shadow-xl transition hover:-translate-y-0.5 sm:right-6 {(open ? "bg-card text-ink ring-1 ring-line" : "bg-ink text-surface")}")"
         aria-expanded="@(open ? "true" : "false")" aria-controls="tutor-chat" aria-label="@(open ? "Close the ProfAlan chat" : "Open the ProfAlan chat")"
         title="@(open ? "Close chat" : "Ask ProfAlan")" @onclick="Toggle">
     <Icon Name="@(open ? "x" : "chat")" Class="size-6" />
 </button>
+}
 
 @code {
     [Parameter, EditorRequired] public string Topic { get; set; } = "";
     [Parameter] public IReadOnlyList<string> Suggestions { get; set; } = [];
+
+    /// <summary>Shows the chat inside the page (as a Help Bot panel) rather than behind the floating chat button.</summary>
+    [Parameter] public bool Embedded { get; set; }
 
     private readonly List<ChatTurn> turns = [];
     private readonly CancellationTokenSource cancel = new();
@@ -39,7 +51,10 @@
                 <p class="font-display text-lg leading-none">Ask ProfAlan</p>
                 <p class="mt-1 truncate text-xs opacity-70">Your helper for @Topic</p>
             </div>
-            <button type="button" class="grid size-8 place-items-center rounded-full hover:bg-surface/15" aria-label="Close chat" @onclick="Toggle"><Icon Name="x" /></button>
+            @if (!Embedded)
+            {
+                <button type="button" class="grid size-8 place-items-center rounded-full hover:bg-surface/15" aria-label="Close chat" @onclick="Toggle"><Icon Name="x" /></button>
+            }
         </header>
 
         <div data-chat-log class="min-h-0 flex-1 space-y-3 overflow-y-auto px-4 py-4">
