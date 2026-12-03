@@ -124,7 +124,7 @@
                             <div @key="note.Step" class="@($"step-callout pop-in {(flip ? "is-flipped" : "")} {tone}")">
                                 <p class="step-callout-meta">Step @note.Step of @note.LastStep</p>
                                 <p class="step-callout-yield">@note.Yield</p>
-                                <p class="step-callout-text">@note.Explanation</p>
+                                <p class="step-callout-text"><MachineText Text="@note.Explanation" /></p>
                             </div>
                         </foreignObject>
                     </g>
@@ -273,11 +273,14 @@
         new("copy", false, false, false, "C"),
         new("shift left", false, false, false, "SL"),
         new("shift right", false, false, false, "SR"),
-        .. Machine.Alphabet.Select(c => new PaletteItem($"write {c}", false, false, false, c.ToString())),
-        new("write #", false, false, false, "#"),
-        new("write σ", false, false, false, "σ"),
-        new("accept", false, false, false, "R# E Y R"),
-        new("reject", false, false, false, "E N R")
+        new("accept from the end", false, false, false, "R# E Y R"),
+        new("reject from the end", false, false, false, "R# E N R"),
+        new("accept here", false, false, false, "E Y R"),
+        new("reject here", false, false, false, "E N R"),
+        new("write Y", false, false, false, "Y"),
+        new("write N", false, false, false, "N"),
+        new("write I, a unary tally for arithmetic", false, false, false, "I"),
+        new("write a symbol (type it in the panel)", false, false, false, "#")
     ];
 
     /// <summary>Prints machine text the way it is written in class: R# with a subscript #, powers as R²#, Y and N circled.</summary>

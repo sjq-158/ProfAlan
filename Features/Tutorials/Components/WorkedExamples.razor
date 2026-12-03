@@ -65,7 +65,7 @@
                 <MachineView @key="@($"{Topic}-{Query}")" Machine="machine!" ActiveState="@ActiveState" ActiveRuleId="@ActiveRule" Outcome="@(AtEnd ? result?.Verdict : null)" />
                 break;
         }
-        <p class="border-t border-line px-5 py-3 text-sm leading-relaxed text-muted">@Explanation</p>
+        <p class="border-t border-line px-5 py-3 text-sm leading-relaxed text-muted"><MachineText Text="@Explanation" /></p>
     </figure>
 
     <div class="mt-4 rounded-2xl border border-line bg-card p-5">
@@ -121,7 +121,7 @@
                             }
                         </p>
                     }
-                    <p class="mt-2 text-sm leading-relaxed">@StepNarrator.Describe(machine!, r, index).Explanation</p>
+                    <p class="mt-2 text-sm leading-relaxed"><MachineText Text="@StepNarrator.Describe(machine!, r, index).Explanation" /></p>
                 </div>
             }
         }

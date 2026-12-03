@@ -13,16 +13,16 @@
             var on = reference == chosen;
             <button type="button" role="tab" aria-selected="@(on ? "true" : "false")" @onclick="() => chosen = reference"
                     class="@($"rounded-full border px-3 py-1 text-sm transition {(on ? "border-ink bg-ink text-surface" : "border-line bg-card hover:shadow-sm")}")">
-                <span class="font-mono font-semibold">@reference.Token</span> · @reference.Name
+                <span class="font-mono font-semibold"><MachineText Text="@reference.Token" /></span> · @reference.Name
             </button>
         }
     </div>
 
     <figure class="mt-4 overflow-hidden rounded-2xl border border-line bg-card">
         <figcaption class="flex flex-wrap items-baseline gap-x-3 gap-y-1 border-b border-line px-5 py-3">
-            <span class="font-mono text-lg font-semibold">@chosen.Token</span>
+            <span class="font-mono text-lg font-semibold"><MachineText Text="@chosen.Token" /></span>
             <span class="font-semibold">@chosen.Name</span>
-            <span class="w-full text-sm text-muted">@chosen.Description</span>
+            <span class="w-full text-sm text-muted"><MachineText Text="@chosen.Description" /></span>
         </figcaption>
         <div class="h-64 bg-surface/40">
             <StateDiagram @key="chosen.Token" Machine="diagram" ReadOnly="true" />

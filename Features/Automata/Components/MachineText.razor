@@ -1,0 +1,40 @@
+@* Writes text the way the notes write machines: L# and R# with the # as a subscript, and a power such as R²# above it. *@
+@using System.Text.RegularExpressions
+
+@foreach (var (plain, letter, power) in Pieces)
+{
+    @plain
+    @if (letter is not null)
+    {
+        @letter
+        @if (power is not null)
+        {
+            <sup class="text-[0.7em]">@power</sup>
+        }
+        <sub class="text-[0.7em]">#</sub>
+    }
+}
+
+@code {
+    [Parameter, EditorRequired] public string Text { get; set; } = "";
+
+    private static readonly Regex Move = new(@"(?<![A-Za-z])(?<l>[LR])(?:\^(?<p>\d+)|(?<s>[²³⁴⁵⁶⁷⁸⁹]))?#(?:\^(?<q>\d+)|(?<t>[²³⁴⁵⁶⁷⁸⁹]))?", RegexOptions.Compiled);
+    private const string Superscripts = "⁰¹²³⁴⁵⁶⁷⁸⁹";
+
+    private IEnumerable<(string Plain, string? Letter, string? Power)> Pieces
+    {
+        get
+        {
+            var at = 0;
+            foreach (Match m in Move.Matches(Text))
+            {
+                var digits = new[] { m.Groups["p"], m.Groups["q"] }.FirstOrDefault(g => g.Success)?.Value;
+                var script = new[] { m.Groups["s"], m.Groups["t"] }.FirstOrDefault(g => g.Success)?.Value;
+                var power = digits ?? (script is null ? null : Superscripts.IndexOf(script[0]).ToString());
+                yield return (Text[at..m.Index], m.Groups["l"].Value, power);
+                at = m.Index + m.Length;
+            }
+            yield return (Text[at..], null, null);
+        }
+    }
+}

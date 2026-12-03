@@ -19,21 +19,18 @@
         @if (State is { } schemaNode && Machine.IsMachineSchema)
         {
             <label class="label" for="node-machine">Machines run by this node, in order</label>
-            <input id="node-machine" class="field field-mono text-base" value="@schemaNode.Machine" spellcheck="false"
-                   @onchange="e => SetMachineAsync(schemaNode, e.Value?.ToString())" />
-            <div class="mt-2 flex flex-wrap gap-1">
-                @foreach (var token in MachineSchema.Palette.Concat(Machine.Alphabet.Select(c => c.ToString())).Append("#").Append("σ"))
-                {
-                    <button type="button" class="chip hover:bg-soft" title="@Describe(token)" @onclick="() => AppendTokenAsync(schemaNode, token)">@token</button>
-                }
-                <button type="button" class="chip text-fail hover:bg-fail/10" @onclick="() => SetMachineAsync(schemaNode, schemaNode.Machine.Length > 0 ? DropLast(schemaNode.Machine) : schemaNode.Machine)">⌫</button>
-            </div>
+            <input id="node-machine" class="field field-mono text-base" value="@schemaNode.Machine" spellcheck="false" autocomplete="off"
+                   placeholder="e.g. R# E Y R" @onchange="e => SetMachineAsync(schemaNode, e.Value?.ToString())" />
+            <p class="mt-1.5 text-xs leading-relaxed text-muted">
+                Type the machines separated by spaces: R and L move one cell, R# and L# move to the next #, R^2# repeats R# twice,
+                E erases, and any other symbol is written (Y, N, I, # or a symbol of Σ).
+            </p>
             @if (MachineSchema.TryParse(schemaNode.Machine, out var parts, out var parseError))
             {
                 <ol class="mt-3 space-y-1 text-xs text-muted">
                     @foreach (var part in parts)
                     {
-                        <li><span class="font-mono font-semibold text-ink">@part.Token</span> · @part.Description</li>
+                        <li><span class="font-mono font-semibold text-ink"><MachineText Text="@part.Token" /></span> · @part.Description</li>
                     }
                 </ol>
             }
@@ -147,22 +144,13 @@
                     break;
 
                 case MachineKind.Turing when Machine.IsMachineSchema:
-                    var labelled = rules.SelectMany(r => MachineSchema.ArrowSymbols(r.Read)).ToHashSet();
-                    var anySymbol = rules.All(r => r.Read.Length == 0);
-                    <p class="label">Follow this arrow when the head scans</p>
-                    <div class="flex flex-wrap gap-1.5">
-                        @foreach (var symbol in MachineSchema.TapeSymbols(Machine))
-                        {
-                            var on = labelled.Contains(symbol);
-                            <button type="button" class="@($"min-w-9 rounded-md border px-2.5 py-1 font-mono transition {(on ? "border-ink bg-ink text-surface" : "border-line hover:bg-soft")}")"
-                                    @onclick="() => ToggleArrowSymbolAsync(edge.From, edge.To, symbol)">@symbol</button>
-                        }
-                    </div>
-                    <label class="mt-3 flex items-center justify-between gap-3">
-                        <span>Any symbol (no label)</span>
-                        <input type="checkbox" class="size-4 accent-[var(--pa-ink)]" checked="@anySymbol" @onchange="e => SetAnySymbolAsync(edge.From, edge.To, (bool)e.Value!)" />
-                    </label>
-                    <p class="mt-2 text-xs text-muted">An unlabelled arrow is taken whatever the head scans, so it must be the node's only arrow.</p>
+                    <label class="label" for="arrow-symbols">Follow this arrow when the head scans</label>
+                    <input id="arrow-symbols" class="field field-mono text-base" value="@string.Join(", ", rules.Select(r => r.Read).Where(r => r.Length > 0))"
+                           spellcheck="false" autocomplete="off" placeholder="e.g. a, #" @onchange="e => SetArrowSymbolsAsync(edge.From, edge.To, e.Value?.ToString())" />
+                    <p class="mt-1.5 text-xs leading-relaxed text-muted">
+                        Type the scanned symbols separated by commas. σ means any symbol except # and is remembered, so a later σ in a node
+                        writes it back. Leave the box empty for an arrow taken on any symbol; it must then be the node's only arrow.
+                    </p>
                     break;
 
                 case MachineKind.Turing:
@@ -260,31 +248,15 @@
         await OnChanged.InvokeAsync();
     }
 
-    private static string Describe(string token) =>
-        MachineSchema.Macros.TryGetValue(token, out var description) ? description : $"write {token}";
-
-    private static string DropLast(string machine) =>
-        MachineSchema.TryParse(machine, out var parts, out _) ? string.Join(" ", parts.SkipLast(1).Select(p => p.Token)) : "";
-
-    private Task AppendTokenAsync(StateNode node, string token) => SetMachineAsync(node, node.Machine + " " + token);
-
     private Task SetMachineAsync(StateNode node, string? text) => UpdateAsync(() => node.Machine = MachineSchema.Normalize(text ?? ""));
 
-    /// <summary>A schema arrow is a single rule whose label lists every symbol it is taken on.</summary>
-    private Task ToggleArrowSymbolAsync(string from, string to, char symbol) => UpdateAsync(() =>
+    /// <summary>A schema arrow is a single rule whose label lists every symbol it is taken on; σ≠# is kept as written.</summary>
+    private Task SetArrowSymbolsAsync(string from, string to, string? text) => UpdateAsync(() =>
     {
-        var rules = Machine.Transitions.Where(t => t.From == from && t.To == to).ToList();
-        var symbols = rules.SelectMany(r => MachineSchema.ArrowSymbols(r.Read)).ToList();
-        if (!symbols.Remove(symbol)) symbols.Add(symbol);
+        var typed = (text ?? "").Trim();
+        var label = typed.Replace(" ", "").Contains("σ≠#") ? typed.Replace(" ", "") : MachineSchema.ArrowLabel(MachineSchema.ArrowSymbols(typed));
         Machine.Transitions.RemoveAll(t => t.From == from && t.To == to);
-        Machine.Transitions.Add(new TransitionRule { From = from, To = to, Read = MachineSchema.ArrowLabel(symbols) });
-    });
-
-    private Task SetAnySymbolAsync(string from, string to, bool any) => UpdateAsync(() =>
-    {
-        Machine.Transitions.RemoveAll(t => t.From == from && t.To == to);
-        var first = MachineSchema.TapeSymbols(Machine).First();
-        Machine.Transitions.Add(new TransitionRule { From = from, To = to, Read = any ? "" : first.ToString() });
+        Machine.Transitions.Add(new TransitionRule { From = from, To = to, Read = label });
     });
 
     private async Task AddRuleAsync(string from, string to)

@@ -28,13 +28,7 @@
                     <input id="regex-text" class="field field-mono text-base" value="@Expression" @oninput="e => SetExpressionAsync(e.Value?.ToString())"
                            placeholder="a(a + b)*bb" spellcheck="false" autocomplete="off" />
                 </div>
-                <div class="flex flex-wrap items-center gap-1.5">
-                    @foreach (var token in new[] { "+", "*", "(", ")", "e", "∅" })
-                    {
-                        <button type="button" class="chip hover:bg-soft" @onclick="() => SetExpressionAsync(Expression + token)">@token</button>
-                    }
-                    <span class="ml-1 text-xs text-muted">Union may also be typed as + or |.</span>
-                </div>
+                <p class="text-xs text-muted">Type union as + (| also works), star as *, e for the empty string and ∅ for the empty set.</p>
 
                 @if (error is not null)
                 {

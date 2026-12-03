@@ -12,7 +12,7 @@
         var question = Questions[index];
         var picked = picks[index];
         <section class="rounded-2xl border border-line bg-card p-5">
-            <p class="font-medium"><span class="mr-2 font-mono text-highlight">@(index + 1).</span>@question.Prompt</p>
+            <p class="font-medium"><span class="mr-2 font-mono text-highlight">@(index + 1).</span><MachineText Text="@question.Prompt" /></p>
             <div class="mt-4 grid gap-2 sm:grid-cols-3">
                 @for (var o = 0; o < question.Options.Count; o++)
                 {

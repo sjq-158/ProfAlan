@@ -40,9 +40,6 @@ public static class MachineSchema
         ["C"] = "copy the string left of the head after it, as #w#w#"
     };
 
-    /// <summary>The tokens offered in the palette and the inspector, in the order they are taught.</summary>
-    public static readonly IReadOnlyList<string> Palette = ["R", "L", "R#", "L#", "E", "Y", "N", "SL", "SR", "C"];
-
     private const string Superscripts = "⁰¹²³⁴⁵⁶⁷⁸⁹";
 
     /// <summary>

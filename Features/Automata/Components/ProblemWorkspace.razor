@@ -13,7 +13,7 @@
                 <span class="chip">Σ = {@string.Join(", ", Problem.Alphabet.ToCharArray())}</span>
                 <span class="ml-auto text-xs text-muted">From: @Problem.Source</span>
             </div>
-            <p class="text-lg leading-relaxed">@Problem.Statement</p>
+            <p class="text-lg leading-relaxed"><MachineText Text="@Problem.Statement" /></p>
             @if (Problem.GivenRegex is { } givenRegex)
             {
                 <p class="rounded-xl bg-soft px-4 py-3 font-mono text-lg">R = @givenRegex</p>
