@@ -11,7 +11,8 @@ public sealed record EdgeShape(
     IReadOnlyList<TransitionRule> Rules,
     string Path,
     string Anchor,
-    IReadOnlyList<EdgeLabelLine> Lines);
+    IReadOnlyList<EdgeLabelLine> Lines,
+    double Bend = 0);
 
 /// <summary>Font sizes, in diagram units, for the editable canvas and for read-only previews (which are scaled down to fit).</summary>
 public sealed record DiagramStyle(double NodeFont, double LabelFont)
@@ -138,6 +139,14 @@ public static class DiagramGeometry
                 var span = Math.Abs(b.X - a.X);
                 bend = b.X < a.X && (blocked || hasReverse) ? -Math.Max(40, span * 0.22) : hasReverse ? 0 : bend;
             }
+            else if (machine.IsMachineSchema && !blocked && !hasReverse)
+            {
+                // An arrow to a node above or below curves out, as it is drawn by hand.
+                bend = Math.Min(70, Math.Sqrt((b.X - a.X) * (b.X - a.X) + (b.Y - a.Y) * (b.Y - a.Y)) * 0.2);
+            }
+
+            // A bend the user dragged into the arrow wins over the automatic one.
+            if (rules.Select(r => r.Bend).FirstOrDefault(v => v is not null) is { } custom) bend = custom;
             curves.Add(Arc(machine, a, b, rules, labels, bend, style));
         }
 
@@ -152,7 +161,7 @@ public static class DiagramGeometry
         foreach (var curve in curves)
         {
             var lines = Place(curve, curves, obstacles, style);
-            shapes.Add(new EdgeShape(curve.From, curve.To, curve.Rules, curve.Path, "middle", lines));
+            shapes.Add(new EdgeShape(curve.From, curve.To, curve.Rules, curve.Path, "middle", lines, curve.Bend));
             if (lines.Count > 0) obstacles.Add(TextBox(curve.Labels, lines[0].X, lines[0].Y, style));
         }
         return shapes;
@@ -166,7 +175,8 @@ public static class DiagramGeometry
         string Path,
         IReadOnlyList<(double X, double Y)> Points,
         IReadOnlyList<(string Text, string? RuleId)> Labels,
-        IReadOnlyList<(double X, double Y, double Nx, double Ny, double Cost)> Spots);
+        IReadOnlyList<(double X, double Y, double Nx, double Ny, double Cost)> Spots,
+        double Bend = 0);
 
     private static List<(string Text, string? RuleId)> SchemaLabel(List<TransitionRule> rules)
     {
@@ -280,7 +290,7 @@ public static class DiagramGeometry
             spots.Add((px, py, nx, ny, cost));
             spots.Add((px, py, -nx, -ny, cost + (bend == 0 ? 1 : 12)));
         }
-        return new Curve(a.Name, b.Name, rules, path, points, labels, spots);
+        return new Curve(a.Name, b.Name, rules, path, points, labels, spots, bend);
     }
 
     /// <summary>Tries each spot beside the arrow and keeps the one whose label covers the fewest lines, states and labels.</summary>
@@ -391,3 +401,4 @@ public static class DiagramGeometry
         return Math.Sqrt(px * px + py * py);
     }
 }
+

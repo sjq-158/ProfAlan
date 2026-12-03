@@ -22,6 +22,9 @@ public sealed class TransitionRule
     /// <summary>TM only: the symbol written, or ← / →.</summary>
     public string Action { get; set; } = "";
 
+    /// <summary>How far the arrow is curved to its left in the diagram; null lets the layout choose.</summary>
+    public double? Bend { get; set; }
+
     public string Label(MachineKind kind) => kind switch
     {
         MachineKind.Pda => $"{Symbols.Show(Read)}, {Symbols.Show(Pop)}/{Symbols.Show(Push)}",
@@ -40,6 +43,6 @@ public sealed class TransitionRule
 
     public TransitionRule Copy() => new()
     {
-        Id = Id, From = From, To = To, Read = Read, Pop = Pop, Push = Push, Action = Action
+        Id = Id, From = From, To = To, Read = Read, Pop = Pop, Push = Push, Action = Action, Bend = Bend
     };
 }

@@ -824,6 +824,16 @@
 }
 
 /* The state panel on the canvas: resize it from the corner, never smaller than stays readable. */
+/* draw.io style connection arrows around the state under the pointer */
+.connect-arrow path {
+    opacity: 0.55;
+    transition: opacity 120ms ease;
+}
+
+.connect-arrow:hover path {
+    opacity: 1;
+}
+
 .inspector-panel {
   width: min(19rem, calc(100% - 1.5rem));
   min-width: 16rem;
