@@ -62,10 +62,7 @@
                 </ol>
                 break;
             default:
-                <div class="h-72 bg-surface/40">
-                    <StateDiagram @key="@($"{Topic}-{Query}")" Machine="machine!" ReadOnly="true"
-                                  ActiveState="@ActiveState" ActiveRuleId="@ActiveRule" Outcome="@(AtEnd ? result?.Verdict : null)" />
-                </div>
+                <MachineView @key="@($"{Topic}-{Query}")" Machine="machine!" ActiveState="@ActiveState" ActiveRuleId="@ActiveRule" Outcome="@(AtEnd ? result?.Verdict : null)" />
                 break;
         }
         <p class="border-t border-line px-5 py-3 text-sm leading-relaxed text-muted">@Explanation</p>

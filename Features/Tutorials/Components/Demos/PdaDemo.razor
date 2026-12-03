@@ -12,7 +12,7 @@
     </div>
     <p class="text-sm leading-relaxed text-muted">@chosen.Idea</p>
     <figure class="overflow-hidden rounded-2xl border border-line bg-card">
-        <div class="h-72"><StateDiagram @key="chosen.Key" Machine="machine" ReadOnly="true" /></div>
+        <PdaDefinition @key="chosen.Key" Machine="machine" />
     </figure>
     <StringTester Label="Run the PDA on a string" Decide="@(w => MachineEngines.For(machine).Run(w).Verdict)" />
 </div>

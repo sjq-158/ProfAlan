@@ -59,11 +59,18 @@
                 <p class="text-sm text-muted">One correct answer. Yours can look different and still be right; the checker compares languages, not drawings.</p>
                 @if (ModelText is { } text)
                 {
-                    <pre class="whitespace-pre-wrap break-words rounded-xl bg-soft px-4 py-3 font-mono text-[15px] leading-relaxed">@text</pre>
+                    @if (Problem.Answer is AnswerKind.Grammar or AnswerKind.RegularGrammar)
+                    {
+                        <div class="rounded-xl bg-soft"><GrammarDefinition Rules="@text" /></div>
+                    }
+                    else
+                    {
+                        <pre class="whitespace-pre-wrap break-words rounded-xl bg-soft px-4 py-3 font-mono text-[15px] leading-relaxed">@text</pre>
+                    }
                 }
                 @if (model is not null)
                 {
-                    <div class="h-72 rounded-xl border border-line bg-surface/40"><StateDiagram Machine="model" ReadOnly="true" /></div>
+                    <div class="overflow-hidden rounded-xl border border-line"><MachineView Machine="model" /></div>
                 }
             </div>
         }

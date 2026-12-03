@@ -1,0 +1,49 @@
+@* A pushdown automaton written out as its formal definition, as in the notes and Lewis & Papadimitriou: M = (K, Σ, Γ, Δ, s, F). *@
+
+<div class="space-y-1 overflow-x-auto px-5 py-4 font-mono text-[14px] leading-relaxed">
+    <p>M = (K, Σ, Γ, Δ, s, F)</p>
+    <p>K = @Set(Machine.States.Select(s => s.Name))</p>
+    <p>Σ = @Set(Machine.Alphabet.Select(c => c.ToString()))</p>
+    <p>Γ = @Set(Stack)</p>
+    <p>s = @(Machine.InitialState?.Name ?? "not set")</p>
+    <p>F = @Set(Machine.States.Where(s => s.IsFinal).Select(s => s.Name))</p>
+    <p>Δ = {</p>
+    <table class="ml-6 border-separate border-spacing-x-4">
+        <tbody>
+            @foreach (var rule in Machine.Transitions)
+            {
+                <tr>
+                    <td class="whitespace-nowrap">((@rule.From, @Show(rule.Read), @Show(rule.Pop)), (@rule.To, @Show(rule.Push)))@(rule == Machine.Transitions[^1] ? "" : ",")</td>
+                    <td class="whitespace-nowrap font-sans text-xs text-muted">@Meaning(rule)</td>
+                </tr>
+            }
+        </tbody>
+    </table>
+    <p>}</p>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public Automaton Machine { get; set; } = default!;
+
+    private IEnumerable<string> Stack => Machine.StackAlphabet.Count > 0
+        ? Machine.StackAlphabet.Select(c => c.ToString())
+        : Machine.Transitions.SelectMany(t => t.Pop + t.Push).Distinct().Select(c => c.ToString());
+
+    private static string Show(string s) => Symbols.Show(s);
+
+    private static string Set(IEnumerable<string> items)
+    {
+        var list = items.ToList();
+        return list.Count == 0 ? "∅" : "{" + string.Join(", ", list) + "}";
+    }
+
+    /// <summary>What a transition does to the stack, in the words used in class.</summary>
+    private static string Meaning(TransitionRule r) => (r.Pop.Length, r.Push.Length) switch
+    {
+        (0, 0) when r.From != r.To => r.Read.Length == 0 ? "change state" : $"read {r.Read}, change state",
+        (0, 0) => r.Read.Length == 0 ? "" : $"read {r.Read}",
+        (0, _) => $"push {r.Push}",
+        (_, 0) => $"pop {r.Pop}",
+        _ => $"replace {r.Pop} with {r.Push}"
+    };
+}

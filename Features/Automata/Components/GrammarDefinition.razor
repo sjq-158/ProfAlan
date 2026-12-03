@@ -1,0 +1,54 @@
+@* A grammar written out as its formal definition, as in the notes: G = (V, Σ, R, S). *@
+@using ProfAlan.Domain.Grammars
+
+@if (grammar is null)
+{
+    <p class="px-5 py-4 text-sm text-fail">@error</p>
+}
+else
+{
+    <div class="space-y-1 overflow-x-auto px-5 py-4 font-mono text-[14px] leading-relaxed">
+        <p>G = (V, Σ, R, S)</p>
+        <p>V = @Set(grammar.Variables.OrderBy(v => v != grammar.Start).ThenBy(v => v).Concat(grammar.Terminals.OrderBy(c => c)))</p>
+        <p>Σ = @Set(grammar.Terminals.OrderBy(c => c))</p>
+        <p>S = @grammar.Start</p>
+        <p>R = {</p>
+        <ul class="ml-6">
+            @foreach (var line in Lines)
+            {
+                <li class="whitespace-nowrap">@line</li>
+            }
+        </ul>
+        <p>}</p>
+    </div>
+}
+
+@code {
+    [Parameter, EditorRequired] public string Rules { get; set; } = "";
+
+    private ContextFreeGrammar? grammar;
+    private string? error;
+
+    /// <summary>Rules grouped by variable with their alternatives, as they were typed.</summary>
+    private IEnumerable<string> Lines => Rules.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+
+    protected override void OnParametersSet()
+    {
+        try
+        {
+            grammar = ContextFreeGrammar.Parse(Rules);
+            error = null;
+        }
+        catch (GrammarSyntaxException ex)
+        {
+            grammar = null;
+            error = ex.Message;
+        }
+    }
+
+    private static string Set(IEnumerable<char> items)
+    {
+        var list = items.Distinct().ToList();
+        return list.Count == 0 ? "∅" : "{" + string.Join(", ", list) + "}";
+    }
+}

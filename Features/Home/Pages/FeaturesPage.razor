@@ -179,10 +179,6 @@
                     <div class="rounded-xl border border-line bg-surface/50 p-5">
                         <p class="eyebrow mb-2">Leftmost derivation</p>
                         <p class="font-mono text-xs">@string.Join(" ⇒ ", derivation?.Steps.Select(s => s.Form.Length == 0 ? "e" : s.Form) ?? [])</p>
-                        @if (derivation is not null)
-                        {
-                            <div class="mt-2 overflow-hidden"><ParseTreeView Root="derivation.Tree" /></div>
-                        }
                     </div>
                 </div>
             </div>

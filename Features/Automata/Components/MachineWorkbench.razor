@@ -1,24 +1,31 @@
-@* The synchronized graphical and tabular builders over one Automaton. *@
+@* The synchronized graphical and tabular builders over one Automaton. A PDA is written only as its transition relation Δ. *@
 <section class="card flex flex-col overflow-hidden">
     <div class="card-header py-2" data-tour="views">
-        <div class="flex items-center gap-1 rounded-lg bg-soft p-0.5" role="tablist" aria-label="Construction mode">
-            @ViewTab(BuilderView.Diagram, "graph", "Graphical")
-            @ViewTab(BuilderView.Table, "table", "Tabular")
-            @ViewTab(BuilderView.Split, "split", "Both")
-        </div>
+        @if (IsPda)
+        {
+            <p class="eyebrow">Transition relation Δ</p>
+        }
+        else
+        {
+            <div class="flex items-center gap-1 rounded-lg bg-soft p-0.5" role="tablist" aria-label="Construction mode">
+                @ViewTab(BuilderView.Diagram, "graph", "Graphical")
+                @ViewTab(BuilderView.Table, "table", "Tabular")
+                @ViewTab(BuilderView.Split, "split", "Both")
+            </div>
+        }
         <span class="hidden font-mono text-xs text-muted sm:inline">@Machine.States.Count states · @Machine.Transitions.Count rules</span>
     </div>
 
-    <div class="@($"grid min-h-0 {(view == BuilderView.Split ? "xl:grid-cols-[1.4fr_1fr]" : "")}")">
-        @if (view != BuilderView.Table)
+    <div class="@($"grid min-h-0 {(Shown == BuilderView.Split ? "xl:grid-cols-[1.4fr_1fr]" : "")}")">
+        @if (Shown != BuilderView.Table)
         {
-            <div class="h-[20rem] bg-card/40 sm:h-[30rem] @(view == BuilderView.Split ? "border-b border-line xl:border-b-0 xl:border-r" : "")">
+            <div class="h-[20rem] bg-card/40 sm:h-[30rem] @(Shown == BuilderView.Split ? "border-b border-line xl:border-b-0 xl:border-r" : "")">
                 <StateDiagram Machine="Machine" ActiveState="@ActiveState" ActiveRuleId="@ActiveRuleId" Outcome="Outcome" Callout="Step" OnChanged="OnChanged" />
             </div>
         }
-        @if (view != BuilderView.Diagram)
+        @if (Shown != BuilderView.Diagram)
         {
-            <div class="@(view == BuilderView.Split ? "h-[30rem]" : "max-h-[36rem]")">
+            <div class="@(Shown == BuilderView.Split ? "h-[30rem]" : "max-h-[36rem]")">
                 <TransitionGrid Machine="Machine" OnChanged="OnChanged" />
             </div>
         }
@@ -36,6 +43,9 @@
     private enum BuilderView { Diagram, Table, Split }
 
     private BuilderView view = BuilderView.Diagram;
+
+    private bool IsPda => Machine.Kind == MachineKind.Pda;
+    private BuilderView Shown => IsPda ? BuilderView.Table : view;
 
     private RenderFragment ViewTab(BuilderView value, string icon, string label) => __builder =>
     {

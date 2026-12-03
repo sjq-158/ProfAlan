@@ -10,7 +10,7 @@
         {
             <section class="card overflow-hidden">
                 <div class="card-header"><p class="eyebrow">@Kind.Label()</p></div>
-                <div class="h-80"><StateDiagram Machine="machine" ReadOnly="true" ActiveState="@active?.State" ActiveRuleId="@active?.RuleId" Outcome="outcome" /></div>
+                <MachineView Machine="machine" ActiveState="@active?.State" ActiveRuleId="@active?.RuleId" Outcome="outcome" DiagramClass="h-80" />
             </section>
         }
         else
