@@ -15,7 +15,10 @@
     </div>
 
     <div>
-        <label class="label" for="login-password">Password</label>
+        <div class="flex items-baseline justify-between gap-2">
+            <label class="label" for="login-password">Password</label>
+            <a href="@ForgotHref" class="text-xs font-semibold text-muted underline-offset-4 transition hover:text-ink hover:underline">Forgot password?</a>
+        </div>
         <div class="relative">
             <Icon Name="lock" Class="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted" />
             <InputText id="login-password" type="@(showPassword ? "text" : "password")" class="field pl-9 pr-10" @bind-Value="form.Password" autocomplete="current-password" />
@@ -47,6 +50,8 @@
     [Parameter] public string? ReturnUrl { get; set; }
 
     private readonly LoginModel form = new();
+
+    private string ForgotHref => string.IsNullOrWhiteSpace(form.Email) ? "forgot-password" : $"forgot-password?email={Uri.EscapeDataString(form.Email.Trim())}";
     private bool busy;
     private bool showPassword;
     private string? error;

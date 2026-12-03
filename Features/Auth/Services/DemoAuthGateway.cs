@@ -51,6 +51,33 @@ public sealed class DemoAuthGateway(BrowserStorage storage) : IAuthGateway
     public Task<UserSession?> SessionFromRedirectAsync(string accessToken, string refreshToken, int expiresIn) =>
         Task.FromResult<UserSession?>(null);
 
+    public bool SendsResetEmail => false;
+
+    public Task<string?> SendPasswordResetAsync(string email) =>
+        Task.FromResult<string?>("Demo mode cannot send email. Set a new password on this page instead.");
+
+    public async Task<string?> UpdatePasswordAsync(UserSession session, string newPassword)
+    {
+        var accounts = await LoadAsync();
+        var account = accounts.FirstOrDefault(a => a.Id == session.UserId);
+        return account is null ? "That account no longer exists in this browser." : await SetPasswordAsync(accounts, account, newPassword);
+    }
+
+    public async Task<string?> ResetPasswordDirectlyAsync(string email, string newPassword)
+    {
+        var accounts = await LoadAsync();
+        var account = accounts.FirstOrDefault(a => a.Email.Equals(email.Trim(), StringComparison.OrdinalIgnoreCase));
+        return account is null ? "No demo account in this browser uses that email." : await SetPasswordAsync(accounts, account, newPassword);
+    }
+
+    private async Task<string?> SetPasswordAsync(List<DemoAccount> accounts, DemoAccount account, string newPassword)
+    {
+        var salt = Convert.ToHexString(RandomNumberGenerator.GetBytes(8));
+        accounts[accounts.IndexOf(account)] = account with { Salt = salt, PasswordHash = Hash(newPassword, salt) };
+        await storage.SetJsonAsync(AccountsKey, accounts);
+        return null;
+    }
+
     private async Task<List<DemoAccount>> LoadAsync() =>
         await storage.GetJsonAsync<List<DemoAccount>>(AccountsKey) ?? [];
 

@@ -1,0 +1,24 @@
+@* A single centred card for the smaller account pages, such as forgot and reset password. *@
+
+<div class="grid-paper-soft flex min-h-screen flex-col px-4 py-6 sm:px-8">
+    <a href="login" class="inline-flex items-center gap-1.5 self-start text-sm text-muted transition hover:text-ink">
+        <Icon Name="arrow-left" /> Back to sign in
+    </a>
+    <div class="flex flex-1 items-center justify-center py-6">
+        <section class="fade-up w-full max-w-md rounded-[2rem] border border-line bg-card p-8 shadow-xl sm:p-10">
+            <a href="" class="flex items-center gap-2"><BrandMark Class="size-7 text-ink" /><span class="font-display text-xl">ProfAlan</span></a>
+            <h1 class="mt-6 font-display text-4xl">@Title</h1>
+            @if (Subtitle is not null)
+            {
+                <p class="mt-2 text-sm leading-relaxed text-muted">@Subtitle</p>
+            }
+            <div class="mt-6">@ChildContent</div>
+        </section>
+    </div>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public string Title { get; set; } = "";
+    [Parameter] public string? Subtitle { get; set; }
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+}

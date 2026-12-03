@@ -68,6 +68,36 @@ public sealed class SupabaseAuthGateway(HttpClient http, SupabaseOptions options
         }
     }
 
+    public bool SendsResetEmail => true;
+
+    public async Task<string?> SendPasswordResetAsync(string email)
+    {
+        // The link returns to wherever this app is running, so no site URL is hardcoded.
+        var redirect = Uri.EscapeDataString($"{navigation.BaseUri}reset-password");
+        var outcome = await PostAsync($"recover?redirect_to={redirect}", new { email });
+        return outcome.Error;
+    }
+
+    public async Task<string?> UpdatePasswordAsync(UserSession session, string newPassword)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Put, Endpoint("user")) { Content = JsonContent.Create(new { password = newPassword }) };
+        request.Headers.Add("apikey", options.AnonKey);
+        request.Headers.Authorization = new("Bearer", session.AccessToken);
+        try
+        {
+            using var response = await http.SendAsync(request);
+            if (response.IsSuccessStatusCode) return null;
+            return SupabaseRest.ExtractMessage(await response.Content.ReadAsStringAsync()) ?? "The password could not be changed.";
+        }
+        catch (HttpRequestException)
+        {
+            return "Could not reach the authentication server.";
+        }
+    }
+
+    public Task<string?> ResetPasswordDirectlyAsync(string email, string newPassword) =>
+        Task.FromResult<string?>("Use the link in the reset email to choose a new password.");
+
     private string Endpoint(string path) => $"{options.Url.TrimEnd('/')}/auth/v1/{path}";
 
     private async Task<AuthOutcome> PostAsync(string path, object body)

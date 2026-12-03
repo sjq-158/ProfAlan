@@ -20,6 +20,11 @@
             const theme = localStorage.getItem("profalan.theme");
             if (theme === "dark" || theme === "light") document.documentElement.dataset.theme = theme;
         } catch { }
+
+        // A password reset link that lands on any other page (for example the site's home page) belongs on /reset-password.
+        if (location.hash.includes("type=recovery") && !location.pathname.endsWith("/reset-password")) {
+            location.replace("/reset-password" + location.hash);
+        }
     </script>
     <script src="js/profalan.js"></script>
 </head>

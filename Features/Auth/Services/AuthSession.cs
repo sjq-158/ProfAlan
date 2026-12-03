@@ -47,6 +47,19 @@ public sealed class AuthSession(IAuthGateway gateway, BrowserStorage storage)
         return true;
     }
 
+    public bool SendsResetEmail => gateway.SendsResetEmail;
+
+    public Task<string?> SendPasswordResetAsync(string email) => gateway.SendPasswordResetAsync(email.Trim());
+
+    public Task<string?> ResetPasswordDirectlyAsync(string email, string newPassword) => gateway.ResetPasswordDirectlyAsync(email, newPassword);
+
+    /// <summary>Changes the signed-in user's password, as after following a reset link.</summary>
+    public async Task<string?> UpdatePasswordAsync(string newPassword)
+    {
+        await RestoreAsync();
+        return current is null ? "The reset link has expired. Request a new one." : await gateway.UpdatePasswordAsync(current, newPassword);
+    }
+
     public async Task SignOutAsync()
     {
         if (current is not null) await gateway.SignOutAsync(current);
