@@ -3,6 +3,7 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using ProfAlan.Features.Tutorials.Models;
 using ProfAlan.Shared.Services;
+using ProfAlan.Shared.Supabase;
 
 namespace ProfAlan.Features.Tutorials.Services;
 
@@ -11,40 +12,17 @@ public sealed class GeminiException(string message) : Exception(message);
 public sealed record ChatTurn(bool FromUser, string Text);
 
 /// <summary>
-/// Talks to Google Gemini with the student's own API key. The key is kept only in this browser's
-/// localStorage and sent straight to Google; it never reaches ProfAlan's database.
+/// Talks to Google Gemini through the project's gemini Edge Function, which holds the API key as a
+/// Supabase secret. Nobody is asked for a key, and the key never reaches the browser.
 /// </summary>
-public sealed class GeminiClient(HttpClient http, BrowserStorage storage)
+public sealed class GeminiClient(HttpClient http, SupabaseOptions supabase, IAccessTokenSource tokens)
 {
-    private const string KeyStorage = "profalan.gemini.key";
-    private static readonly string[] Models = ["gemini-flash-lite-latest", "gemini-flash-latest"];
-
     /// <summary>How much of a conversation is sent: the latest turns only, each trimmed, to keep requests small.</summary>
     private const int HistoryTurns = 6;
     private const int ModelTurnLength = 600;
 
-    private string? key;
-    private bool loaded;
-
-    public bool Ready => !string.IsNullOrWhiteSpace(key);
-
-    public event Action? KeyChanged;
-
-    public async Task LoadKeyAsync()
-    {
-        if (loaded) return;
-        key = await storage.GetAsync(KeyStorage);
-        loaded = true;
-        KeyChanged?.Invoke();
-    }
-
-    public async Task SetKeyAsync(string? value)
-    {
-        key = string.IsNullOrWhiteSpace(value) ? null : value.Trim();
-        if (key is null) await storage.RemoveAsync(KeyStorage);
-        else await storage.SetAsync(KeyStorage, key);
-        KeyChanged?.Invoke();
-    }
+    /// <summary>True when the assistant can be reached (a Supabase project is configured).</summary>
+    public bool Ready => supabase.IsConfigured;
 
     /// <summary>
     /// Answers a tutorial question. The rules travel as a system instruction, every student message
@@ -72,7 +50,7 @@ public sealed class GeminiClient(HttpClient http, BrowserStorage storage)
             generationConfig = new { temperature = 0.4, maxOutputTokens = 350 }
         };
 
-        var reply = ReadText(await SendAsync(body, cancel)).Trim();
+        var reply = ReadText(await SendAsync(body, "chat", cancel)).Trim();
         return reply.Length == 0 || PromptGuard.Leaks(reply) ? PromptGuard.Refusal : reply;
     }
 
@@ -169,7 +147,7 @@ public sealed class GeminiClient(HttpClient http, BrowserStorage storage)
             generationConfig = new { responseMimeType = "application/json", responseSchema = schema, temperature }
         };
 
-        var text = await SendAsync(body, cancel);
+        var text = await SendAsync(body, "json", cancel);
         try
         {
             return JsonSerializer.Deserialize<T>(ReadText(text), Json) ?? throw new GeminiException("Gemini returned an empty answer.");
@@ -180,32 +158,17 @@ public sealed class GeminiClient(HttpClient http, BrowserStorage storage)
         }
     }
 
-    // Tries each free-tier model in turn, moving on when one is retired or overloaded.
-    private async Task<string> SendAsync(object body, CancellationToken cancel)
+    private async Task<string> SendAsync(object body, string mode, CancellationToken cancel)
     {
-        await LoadKeyAsync();
-        if (!Ready) throw new GeminiException("Add your Gemini API key first.");
-        GeminiException? last = null;
-        foreach (var model in Models)
+        if (!Ready) throw new GeminiException("The assistant is not available in this copy of the app.");
+        using var request = new HttpRequestMessage(HttpMethod.Post, $"{supabase.Url.TrimEnd('/')}/functions/v1/gemini")
         {
-            using var request = new HttpRequestMessage(HttpMethod.Post, $"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent")
-            {
-                Content = JsonContent.Create(body)
-            };
-            request.Headers.Add("x-goog-api-key", key);
-            try
-            {
-                return await ReadResponseAsync(request, cancel);
-            }
-            catch (RetryableException ex)
-            {
-                last = new GeminiException(ex.Message);
-            }
-        }
-        throw last ?? new GeminiException("Gemini did not answer. Try again.");
+            Content = JsonContent.Create(new { mode, request = body })
+        };
+        request.Headers.Add("apikey", supabase.AnonKey);
+        if (await tokens.GetAccessTokenAsync() is { } token) request.Headers.Authorization = new("Bearer", token);
+        return await ReadResponseAsync(request, cancel);
     }
-
-    private sealed class RetryableException(string message) : Exception(message);
 
     private async Task<string> ReadResponseAsync(HttpRequestMessage request, CancellationToken cancel)
     {
@@ -224,12 +187,7 @@ public sealed class GeminiClient(HttpClient http, BrowserStorage storage)
             var text = await response.Content.ReadAsStringAsync(cancel);
             if (response.IsSuccessStatusCode) return text;
 
-            var message = Describe(response.StatusCode, text);
-            if (response.StatusCode is HttpStatusCode.NotFound or HttpStatusCode.TooManyRequests or HttpStatusCode.ServiceUnavailable or HttpStatusCode.InternalServerError)
-            {
-                throw new RetryableException(message);
-            }
-            throw new GeminiException(message);
+            throw new GeminiException(Describe(response.StatusCode, text));
         }
     }
 
@@ -260,9 +218,10 @@ public sealed class GeminiClient(HttpClient http, BrowserStorage storage)
 
         return status switch
         {
-            HttpStatusCode.BadRequest when message?.Contains("API key", StringComparison.OrdinalIgnoreCase) == true => "Google rejected your Gemini key. Check it and save it again.",
-            HttpStatusCode.Forbidden or HttpStatusCode.Unauthorized => "Google rejected your Gemini key. Check it and save it again.",
-            HttpStatusCode.NotFound => "That Gemini model is not available to your key. Try again later.",
+            HttpStatusCode.BadRequest when message?.Contains("API key", StringComparison.OrdinalIgnoreCase) == true => "The assistant is not set up correctly right now. Try again later.",
+            HttpStatusCode.Forbidden or HttpStatusCode.Unauthorized => "The assistant refused the request. Try again in a moment.",
+            HttpStatusCode.NotFound => "The assistant is not available right now. Try again later.",
+            HttpStatusCode.ServiceUnavailable or HttpStatusCode.GatewayTimeout => message ?? "The assistant is busy. Try again in a moment.",
             HttpStatusCode.TooManyRequests => "The free-tier rate limit was reached. Wait a minute and try again.",
             _ => message ?? $"Gemini returned an error ({(int)status})."
         };
