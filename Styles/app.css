@@ -822,3 +822,15 @@
 :fullscreen {
   background: var(--pa-card);
 }
+
+/* The state panel on the canvas: resize it from the corner, never smaller than stays readable. */
+.inspector-panel {
+  width: min(19rem, calc(100% - 1.5rem));
+  min-width: 16rem;
+  min-height: 9rem;
+  max-width: calc(100% - 1.5rem);
+  max-height: calc(100% - 1.5rem);
+  overflow: auto;
+  resize: both;
+  border-radius: 1rem;
+}

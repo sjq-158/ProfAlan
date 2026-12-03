@@ -17,11 +17,20 @@
             <button type="button" class="btn btn-ghost px-2.5 py-1.5 text-fail" title="Delete selection (Del)" disabled="@(selectedState is null && selectedEdge is null)" @onclick="DeleteSelection">
                 <Icon Name="trash" /> <span class="hidden sm:inline">Delete</span>
             </button>
-            <p class="ml-auto hidden text-xs text-muted lg:block">@Hint</p>
+            <div class="relative ml-auto">
+                <button type="button" class="grid size-8 place-items-center rounded-full border border-line text-sm font-semibold text-muted transition hover:bg-soft hover:text-ink"
+                        title="How to use the canvas" aria-label="How to use the canvas" aria-expanded="@(showHint ? "true" : "false")" @onclick="() => showHint = !showHint">?</button>
+                @if (showHint)
+                {
+                    <div class="fixed inset-0 z-40" @onclick="() => showHint = false"></div>
+                    <p class="pop-in absolute right-0 top-10 z-50 w-72 rounded-xl border border-line bg-card px-4 py-3 text-sm leading-relaxed shadow-lg" role="status">@Hint</p>
+                }
+            </div>
         </div>
     }
 
-    <div data-tour="canvas" class="relative min-h-0 flex-1 overflow-hidden" @onpointerup="CancelPlacement">
+    <div data-tour="canvas" class="relative min-h-0 flex-1 overflow-hidden" @onpointerup="OnCanvasAreaPointerUp"
+         @onpointermove="MoveInspector" @onpointerleave="() => inspectorDrag = null">
         <div @ref="canvas" class="h-full outline-none" tabindex="@(ReadOnly ? -1 : 0)" @onkeydown="OnKeyDown">
             <svg @ref="svg" viewBox="@ViewBox" preserveAspectRatio="xMidYMid meet"
                  class="@($"block h-full w-full touch-none select-none text-ink {CanvasCursor}")"
@@ -182,8 +191,8 @@
 
         @if (!ReadOnly && (selectedState is not null || selectedEdge is not null))
         {
-            <div class="absolute right-3 top-3 w-[min(19rem,calc(100%-1.5rem))]">
-                <DiagramInspector Machine="Machine" StateName="@selectedState" Edge="selectedEdge"
+            <div class="inspector-panel absolute right-3 top-3 z-20" style="@InspectorStyle">
+                <DiagramInspector Machine="Machine" StateName="@selectedState" Edge="selectedEdge" OnDragStart="StartInspectorDrag"
                                   OnChanged="NotifyChangedAsync" OnClose="ClearSelection" OnRenamed="name => selectedState = name" />
             </div>
         }
@@ -826,6 +835,35 @@
     }
 
     private sealed record SvgPoint(double X, double Y);
+
+    private bool showHint;
+
+    // The state panel can be moved by its header and resized from its corner; it keeps its place between selections.
+    private (double X, double Y) inspectorOffset;
+    private (double ClientX, double ClientY, double X, double Y)? inspectorDrag;
+
+    private string InspectorStyle => string.Create(System.Globalization.CultureInfo.InvariantCulture,
+        $"transform: translate({inspectorOffset.X:0}px, {inspectorOffset.Y:0}px)");
+
+    private void StartInspectorDrag(PointerEventArgs e) =>
+        inspectorDrag = (e.ClientX, e.ClientY, inspectorOffset.X, inspectorOffset.Y);
+
+    private void MoveInspector(PointerEventArgs e)
+    {
+        if (inspectorDrag is not { } d) return;
+        if (e.Buttons == 0)
+        {
+            inspectorDrag = null;
+            return;
+        }
+        inspectorOffset = (Math.Clamp(d.X + e.ClientX - d.ClientX, -3000, 0), Math.Clamp(d.Y + e.ClientY - d.ClientY, 0, 3000));
+    }
+
+    private void OnCanvasAreaPointerUp()
+    {
+        inspectorDrag = null;
+        CancelPlacement();
+    }
 
     private ElementReference board;
     private bool fullscreen;

@@ -1,5 +1,5 @@
-<div class="card shadow-lg" @onpointerdown:stopPropagation="true">
-    <div class="card-header py-2.5">
+<div class="card flex h-full flex-col shadow-lg" @onpointerdown:stopPropagation="true">
+    <div class="card-header cursor-move select-none py-2.5" title="Drag to move this panel" @onpointerdown="e => OnDragStart.InvokeAsync(e)">
         <p class="font-mono text-sm font-medium">
             @if (State is { } s)
             {
@@ -200,6 +200,9 @@
     [Parameter] public (string From, string To)? Edge { get; set; }
     [Parameter] public EventCallback OnChanged { get; set; }
     [Parameter] public EventCallback OnClose { get; set; }
+
+    /// <summary>Starts moving the panel when its header is dragged.</summary>
+    [Parameter] public EventCallback<PointerEventArgs> OnDragStart { get; set; }
     [Parameter] public EventCallback<string> OnRenamed { get; set; }
 
     private string? renameError;
