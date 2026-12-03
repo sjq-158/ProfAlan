@@ -8,6 +8,16 @@ namespace ProfAlan.Domain.Problems;
 /// <summary>One of the fourteen lessons of the course.</summary>
 public sealed record Lesson(string Code, string Title, string TopicSlug);
 
+/// <summary>One visible test: the input, and whether it should be accepted or the tape it should leave.</summary>
+public sealed record ProblemTest(string Input, bool? Accept, string? Output)
+{
+    public string Expectation => Output is { } tape
+        ? $"Should leave #{tape}# when the input is {Shown}."
+        : Accept == true ? $"Should accept {Shown}." : $"Should reject {Shown}.";
+
+    private string Shown => Input.Length == 0 ? "e (the empty string)" : Input;
+}
+
 public enum Difficulty
 {
     Beginner,
@@ -67,6 +77,31 @@ public sealed record SampleProblem
         : Output is { } output
             ? AnswerChecker.CheckOutput(answer, Alphabet, output)
             : AnswerChecker.Check(Answer, answer, Alphabet, Contains, RegularDfa());
+
+    /// <summary>
+    /// Visible test cases for the workspace: the shortest strings in L and out of L, alternated, or
+    /// for a computing machine the shortest inputs with the tape they should leave.
+    /// </summary>
+    public IReadOnlyList<ProblemTest> Tests(int count = 6)
+    {
+        if (Answer == AnswerKind.Text) return [];
+        var strings = AnswerChecker.Strings(Alphabet, 6);
+        if (Output is { } output)
+        {
+            return strings.Select(w => (Input: w, Expected: output(w))).Where(t => t.Expected is not null)
+                .Take(count).Select(t => new ProblemTest(t.Input, null, t.Expected)).ToList();
+        }
+
+        var inside = strings.Where(Contains).Take(count / 2).ToList();
+        var outside = strings.Where(w => !Contains(w)).Take(count - inside.Count).ToList();
+        var tests = new List<ProblemTest>();
+        for (var i = 0; i < Math.Max(inside.Count, outside.Count); i++)
+        {
+            if (i < inside.Count) tests.Add(new ProblemTest(inside[i], true, null));
+            if (i < outside.Count) tests.Add(new ProblemTest(outside[i], false, null));
+        }
+        return tests;
+    }
 
     /// <summary>A model diagram for diagram answers, built from the language when it is regular.</summary>
     public Automaton? ModelDiagram()

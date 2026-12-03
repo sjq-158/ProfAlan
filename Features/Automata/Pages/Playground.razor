@@ -91,32 +91,30 @@
     }
     else if (mode == "problems")
     {
-        <main class="min-w-0 px-4 py-6 sm:px-6 lg:overflow-y-auto xl:col-span-2">
-            <div class="flex items-start gap-3">
-                <div class="min-w-0 flex-1">
-                    @if (problem is null)
-                    {
-                        <p class="eyebrow">Practice</p>
-                        <h1 class="mt-1 font-display text-3xl">Sample problems</h1>
-                        <p class="mt-2 max-w-3xl text-muted">Problems from the midterm and prefinal review notes, grouped by lesson. Pick one, build your answer, and check it against the language.</p>
-                    }
-                    else
-                    {
-                        <a href="playground?kind=problems" class="inline-flex items-center gap-1.5 text-sm text-muted transition hover:text-ink"><Icon Name="arrow-left" Class="size-4" /> All sample problems</a>
-                    }
+        <main class="@($"min-w-0 px-4 sm:px-6 lg:overflow-y-auto xl:col-span-2 {(problem is null ? "py-6" : "py-4")}")">
+            @if (problem is null)
+            {
+                <div class="mx-auto max-w-5xl">
+                    <div class="flex flex-wrap items-end gap-4">
+                        <div class="min-w-0 flex-1">
+                            <p class="eyebrow">Practice</p>
+                            <h1 class="mt-1 font-display text-3xl">Sample problems</h1>
+                            <p class="mt-2 max-w-3xl text-muted">Problems from the midterm and prefinal review notes, grouped by topic. Open a topic, pick an item, build your answer, and check it.</p>
+                        </div>
+                        <p class="rounded-xl border border-line bg-card px-4 py-2 text-right">
+                            <span class="block font-display text-2xl">@snapshot.SolvedProblems.Count(id => ProfAlan.Domain.Problems.SampleProblemLibrary.Find(id) is not null) / @ProfAlan.Domain.Problems.SampleProblemLibrary.All.Count</span>
+                            <span class="block text-xs text-muted">solved</span>
+                        </p>
+                    </div>
+                    <div class="mt-6"><SampleProblemList Solved="snapshot.SolvedProblems" /></div>
                 </div>
-            </div>
-            <div class="mt-6">
-                @if (problem is null)
-                {
-                    <SampleProblemList Solved="snapshot.SolvedProblems" />
-                }
-                else
-                {
-                    <ProblemWorkspace Problem="problem" Answer="@(snapshot.ProblemAnswers.GetValueOrDefault(problem.Id) ?? string.Empty)"
-                                      AnswerChanged="SaveProblemAnswerAsync" OnSolved="MarkSolvedAsync" />
-                }
-            </div>
+            }
+            else
+            {
+                <a href="playground?kind=problems" class="mb-3 inline-flex items-center gap-1.5 text-sm text-muted transition hover:text-ink"><Icon Name="arrow-left" Class="size-4" /> All topics</a>
+                <ProblemWorkspace Problem="problem" Answer="@(snapshot.ProblemAnswers.GetValueOrDefault(problem.Id) ?? string.Empty)"
+                                  AnswerChanged="SaveProblemAnswerAsync" OnSolved="MarkSolvedAsync" Solved="snapshot.SolvedProblems" />
+            }
         </main>
     }
     else if (mode == "builder")

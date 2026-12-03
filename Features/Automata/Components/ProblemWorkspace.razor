@@ -1,80 +1,163 @@
-@* One sample problem: the statement, what it starts from, the student's answer, and a check against the language. *@
+@* One sample problem in three panes: the problem and item navigation, the answer with its run and check bar, and the tests or the help bot. *@
 @using ProfAlan.Domain.Grammars
-@using ProfAlan.Domain.Problems
 @using ProfAlan.Domain.Regular
+@using ProfAlan.Features.Tutorials.Components
 
-<div class="space-y-5">
-    <section class="card">
-        <div class="space-y-3 p-5">
-            <div class="flex flex-wrap items-center gap-2">
-                <span class="badge-muted font-mono">@Problem.Lesson</span>
-                <span class="chip">@SampleProblemLibrary.LessonFor(Problem.Lesson).Title</span>
-                <span class="chip">Answer: @Problem.Answer.Label()</span>
-                <span class="chip">Σ = {@string.Join(", ", Problem.Alphabet.ToCharArray())}</span>
-                <span class="ml-auto text-xs text-muted">From: @Problem.Source</span>
+<div class="grid gap-4 xl:h-[calc(100vh-8.5rem)] xl:grid-cols-[21rem_minmax(0,1fr)_21rem]">
+    @* Left: the problem and the other items in its topic. *@
+    <aside class="flex min-h-0 flex-col overflow-hidden rounded-2xl border border-line bg-card">
+        <div class="border-b border-line bg-soft/60 px-5 py-3">
+            <p class="text-sm font-semibold">Item @(Position + 1) of @Items.Count</p>
+            <p class="text-xs text-muted">@Topic</p>
+        </div>
+        <div class="min-h-0 flex-1 space-y-4 overflow-y-auto px-5 py-5">
+            <div>
+                <h2 class="font-display text-2xl leading-tight">@Problem.Title</h2>
+                <span class="@($"mt-2 inline-block rounded-full px-2.5 py-0.5 text-xs font-semibold {SampleProblemList.DifficultyClass(Problem.Difficulty)}")">@Problem.Difficulty</span>
             </div>
-            <p class="text-lg leading-relaxed"><MachineText Text="@Problem.Statement" /></p>
+            <p class="leading-relaxed"><MachineText Text="@Problem.Statement" /></p>
+            <dl class="grid grid-cols-[5.5rem_1fr] gap-y-1 text-sm">
+                <dt class="text-muted">Hand in</dt><dd>@Problem.Answer.Label()</dd>
+                <dt class="text-muted">Σ</dt><dd class="font-mono">{@string.Join(", ", Problem.Alphabet.ToCharArray())}</dd>
+            </dl>
             @if (Problem.GivenRegex is { } givenRegex)
             {
-                <p class="rounded-xl bg-soft px-4 py-3 font-mono text-lg">R = @givenRegex</p>
+                <p class="rounded-xl bg-soft px-4 py-3 font-mono">R = @givenRegex</p>
             }
-        </div>
-        @if (given is not null)
-        {
-            <div class="h-64 border-t border-line bg-surface/40"><StateDiagram Machine="given" ReadOnly="true" /></div>
-        }
-    </section>
-
-    <AnswerEditor @key="Problem.Id" Kind="Problem.Answer" Alphabet="@Problem.Alphabet" Answer="@Answer" AnswerChanged="OnAnswerChanged" />
-
-    <section class="card">
-        <div class="flex flex-wrap items-center gap-3 p-4">
-            @if (Problem.Answer.IsTestable())
+            @if (given is not null)
             {
-                <button type="button" class="btn btn-primary" @onclick="Check"><Icon Name="checks" /> Check my answer</button>
+                <div class="overflow-hidden rounded-xl border border-line"><MachineView Machine="given" DiagramClass="h-56 bg-surface/40" /></div>
             }
-            <button type="button" class="btn" aria-expanded="@(showModel ? "true" : "false")" @onclick="() => showModel = !showModel">
-                <Icon Name="@(showModel ? "eye-off" : "eye")" /> @(showModel ? "Hide" : "Show") a model answer
-            </button>
-            <button type="button" class="btn btn-ghost ml-auto text-fail" @onclick="ClearAsync"><Icon Name="reset" /> Start over</button>
         </div>
+        <div class="border-t border-line px-5 py-4">
+            <p class="eyebrow mb-2">Item navigation</p>
+            <nav class="flex flex-wrap gap-1.5" aria-label="Items in this topic">
+                @for (var i = 0; i < Items.Count; i++)
+                {
+                    var item = Items[i];
+                    var here = item.Id == Problem.Id;
+                    <a href="@($"playground?problem={item.Id}")" title="@item.Title" aria-current="@(here ? "page" : null)"
+                       class="@($"relative grid size-9 place-items-center rounded-lg border font-mono text-sm transition {(here ? "border-ink bg-ink text-surface" : "border-line hover:bg-soft")}")">
+                        @(i + 1)
+                        @if (Solved.Contains(item.Id))
+                        {
+                            <span class="absolute -right-1 -top-1 size-2.5 rounded-full bg-pass ring-2 ring-card" aria-label="solved"></span>
+                        }
+                    </a>
+                }
+            </nav>
+            <div class="mt-3 flex gap-2">
+                <a href="@(Previous is { } p ? $"playground?problem={p.Id}" : "playground?kind=problems")" class="btn flex-1 justify-center px-2 py-1.5 text-sm">
+                    <Icon Name="arrow-left" Class="size-4" /> @(Previous is null ? "All topics" : "Previous")
+                </a>
+                <a href="@(Next is { } n ? $"playground?problem={n.Id}" : "playground?kind=problems")" class="btn flex-1 justify-center px-2 py-1.5 text-sm">
+                    @(Next is null ? "All topics" : "Next") <Icon Name="arrow-right" Class="size-4" />
+                </a>
+            </div>
+        </div>
+    </aside>
 
+    @* Centre: the answer, with its run and check bar. *@
+    <section class="flex min-h-0 flex-col overflow-hidden rounded-2xl border border-line bg-card">
+        <div class="min-h-0 flex-1 overflow-y-auto p-4">
+            <AnswerEditor @key="Problem.Id" Kind="Problem.Answer" Alphabet="@Problem.Alphabet" Answer="@Answer" AnswerChanged="OnAnswerChanged" />
+            @if (showModel)
+            {
+                <section class="card mt-4">
+                    <div class="card-header"><p class="eyebrow">A model answer</p><button type="button" class="btn-icon" aria-label="Hide the model answer" @onclick="() => showModel = false"><Icon Name="x" /></button></div>
+                    <div class="space-y-3 p-4">
+                        <p class="text-sm text-muted">One correct answer. Yours can look different and still be right; the checker compares languages, not drawings.</p>
+                        @if (ModelText is { } text)
+                        {
+                            @if (Problem.Answer is AnswerKind.Grammar or AnswerKind.RegularGrammar)
+                            {
+                                <div class="rounded-xl bg-soft"><GrammarDefinition Rules="@text" /></div>
+                            }
+                            else
+                            {
+                                <pre class="whitespace-pre-wrap break-words rounded-xl bg-soft px-4 py-3 font-mono text-[15px] leading-relaxed">@text</pre>
+                            }
+                        }
+                        @if (model is not null)
+                        {
+                            <div class="overflow-hidden rounded-xl border border-line"><MachineView Machine="model" /></div>
+                        }
+                    </div>
+                </section>
+            }
+        </div>
         @if (result is { } r)
         {
-            <div class="@($"pop-in flex items-start gap-3 border-t border-line px-5 py-4 {(r.Correct ? "text-pass" : "text-fail")}")">
-                <Icon Name="@(r.Correct ? "check" : "x")" Class="mt-0.5 size-5 shrink-0" />
-                <div>
-                    <p class="font-semibold">@r.Summary</p>
-                    @if (r.Correct && !r.Exhaustive)
-                    {
-                        <p class="mt-1 text-sm text-muted">Grammars, PDAs and Turing machines are compared on every string up to the bound, not proved equivalent.</p>
-                    }
-                </div>
-            </div>
+            <p class="@($"pop-in flex items-start gap-2 border-t border-line px-5 py-3 text-sm {(r.Correct ? "bg-pass/10 text-pass" : "bg-fail/10 text-fail")}")" role="status">
+                <Icon Name="@(r.Correct ? "check" : "x")" Class="mt-0.5 size-4 shrink-0" />
+                <span><strong>@r.Summary</strong>@(r.Correct && !r.Exhaustive ? " Grammars, PDAs and Turing machines are compared on every string up to the bound." : "")</span>
+            </p>
         }
-
-        @if (showModel)
-        {
-            <div class="space-y-3 border-t border-line px-5 py-4">
-                <p class="text-sm text-muted">One correct answer. Yours can look different and still be right; the checker compares languages, not drawings.</p>
-                @if (ModelText is { } text)
+        <div class="flex flex-wrap items-center gap-3 border-t border-line bg-soft/40 px-4 py-3">
+            <button type="button" class="btn btn-ghost px-2.5 py-1.5 text-sm" @onclick="() => showModel = !showModel"><Icon Name="@(showModel ? "eye-off" : "eye")" /> Model answer</button>
+            <button type="button" class="btn btn-ghost px-2.5 py-1.5 text-sm text-fail" @onclick="ClearAsync"><Icon Name="reset" /> Start over</button>
+            <div class="ml-auto flex flex-1 gap-3 sm:flex-none">
+                @if (Problem.Answer.IsTestable())
                 {
-                    @if (Problem.Answer is AnswerKind.Grammar or AnswerKind.RegularGrammar)
-                    {
-                        <div class="rounded-xl bg-soft"><GrammarDefinition Rules="@text" /></div>
-                    }
-                    else
-                    {
-                        <pre class="whitespace-pre-wrap break-words rounded-xl bg-soft px-4 py-3 font-mono text-[15px] leading-relaxed">@text</pre>
-                    }
+                    <button type="button" class="btn flex-1 justify-center rounded-full px-6 sm:flex-none" @onclick="RunTests"><Icon Name="play" /> Run tests</button>
+                    <button type="button" class="btn flex-1 justify-center rounded-full border-pass bg-pass px-6 text-white hover:bg-pass/90 sm:flex-none" @onclick="Check"><Icon Name="check" /> Check answer</button>
                 }
-                @if (model is not null)
+                else
                 {
-                    <div class="overflow-hidden rounded-xl border border-line"><MachineView Machine="model" /></div>
+                    <p class="text-sm text-muted">A written answer is read by your teacher. Compare yours with the model answer.</p>
                 }
             </div>
-        }
+        </div>
     </section>
+
+    @* Right: the tests, or the help bot. *@
+    <aside class="flex min-h-[24rem] flex-col overflow-hidden rounded-2xl border border-line bg-card">
+        <div class="grid grid-cols-2 border-b border-line text-sm" role="tablist" aria-label="Tests and help">
+            <button type="button" role="tab" aria-selected="@(!helpOpen ? "true" : "false")" class="@Tab(!helpOpen)" @onclick="() => helpOpen = false"><Icon Name="checks" Class="size-4" /> Tests</button>
+            <button type="button" role="tab" aria-selected="@(helpOpen ? "true" : "false")" class="@Tab(helpOpen)" @onclick="() => helpOpen = true"><Icon Name="chat" Class="size-4" /> Help Bot</button>
+        </div>
+        @if (helpOpen)
+        {
+            <div class="min-h-0 flex-1">
+                <TutorChat @key="Problem.Id" Embedded="true" Topic="@Problem.Title" Suggestions="HelpSuggestions" />
+            </div>
+        }
+        else
+        {
+            <div class="min-h-0 flex-1 space-y-3 overflow-y-auto p-4">
+                <p class="text-xs font-semibold uppercase tracking-[0.12em] text-muted">Minimum requirement</p>
+                <p class="rounded-xl border border-line px-3 py-2.5 text-sm"><strong>Hand in:</strong> a @Problem.Answer.Label()</p>
+                @if (tests.Count > 0)
+                {
+                    <p class="pt-2 text-xs font-semibold uppercase tracking-[0.12em] text-muted">Test cases</p>
+                    <ul class="space-y-2">
+                        @for (var i = 0; i < tests.Count; i++)
+                        {
+                            var index = i;
+                            var outcome = outcomes.TryGetValue(index, out var passed) ? passed : (bool?)null;
+                            <li class="flex items-start gap-3 rounded-xl border border-line px-3 py-2.5">
+                                <span class="@($"mt-0.5 grid size-5 shrink-0 place-items-center rounded-full border {OutcomeClass(outcome)}")" aria-label="@(outcome switch { true => "passed", false => "failed", _ => "not run" })">
+                                    @if (outcome is { } ok)
+                                    {
+                                        <Icon Name="@(ok ? "check" : "x")" Class="size-3" StrokeWidth="3" />
+                                    }
+                                </span>
+                                <span class="min-w-0 flex-1">
+                                    <span class="block text-sm font-semibold">Test case @(index + 1)</span>
+                                    <span class="block font-mono text-xs text-muted">@tests[index].Expectation</span>
+                                    @if (details.GetValueOrDefault(index) is { } detail)
+                                    {
+                                        <span class="mt-1 block text-xs text-fail">@detail</span>
+                                    }
+                                </span>
+                                <button type="button" class="grid size-7 shrink-0 place-items-center rounded-full border border-line text-muted transition hover:bg-soft hover:text-ink" title="Run this test" aria-label="@($"Run test case {index + 1}")" @onclick="() => RunTest(index)"><Icon Name="play" Class="size-3.5" /></button>
+                            </li>
+                        }
+                    </ul>
+                }
+            </div>
+        }
+    </aside>
 </div>
 
 @code {
@@ -82,12 +165,26 @@
     [Parameter] public string Answer { get; set; } = "";
     [Parameter] public EventCallback<string> AnswerChanged { get; set; }
     [Parameter] public EventCallback OnSolved { get; set; }
+    [Parameter] public IReadOnlySet<string> Solved { get; set; } = new HashSet<string>();
+
+    private static readonly string[] HelpSuggestions =
+        ["Give me a hint without the answer.", "What should I check first?", "Explain the language in plain words."];
 
     private string? shownId;
     private Automaton? given;
     private Automaton? model;
     private CheckResult? result;
     private bool showModel;
+    private bool helpOpen;
+    private IReadOnlyList<ProblemTest> tests = [];
+    private readonly Dictionary<int, bool> outcomes = [];
+    private readonly Dictionary<int, string> details = [];
+
+    private IReadOnlyList<SampleProblem> Items => SampleProblemLibrary.All.Where(p => p.Lesson == Problem.Lesson).ToList();
+    private int Position => Items.ToList().FindIndex(p => p.Id == Problem.Id);
+    private SampleProblem? Previous => Position > 0 ? Items[Position - 1] : null;
+    private SampleProblem? Next => Position < Items.Count - 1 ? Items[Position + 1] : null;
+    private string Topic => SampleProblemLibrary.LessonFor(Problem.Lesson).Title;
 
     private string? ModelText
     {
@@ -99,7 +196,7 @@
             {
                 (AnswerKind.Regex, { } d) => StateElimination.FromDfa(d.ToAutomaton()).ToString(),
                 (AnswerKind.RegularGrammar or AnswerKind.Grammar, { } d) => RegularGrammar.FromDfa(d),
-                (AnswerKind.Pda, _) when Problem.ModelAnswer is { } g => $"From the grammar\n{g}\nby Lemma 3.4.1 (one state simulates leftmost derivations on the stack):",
+                (AnswerKind.Pda, _) when Problem.ModelAnswer is { } g => $"From the grammar\n{g}\nby Lemma 3.4.1, one looping state keeps the leftmost derivation on the stack:",
                 _ => null
             };
         }
@@ -111,19 +208,67 @@
         shownId = Problem.Id;
         given = Problem.Given?.Invoke();
         model = Problem.ModelDiagram();
+        tests = Problem.Tests();
         result = null;
         showModel = false;
+        outcomes.Clear();
+        details.Clear();
     }
+
+    private static string Tab(bool on) =>
+        $"flex items-center justify-center gap-2 py-3 font-semibold transition {(on ? "border-b-2 border-ink text-ink" : "text-muted hover:text-ink")}";
+
+    private static string OutcomeClass(bool? outcome) => outcome switch
+    {
+        true => "border-pass bg-pass text-white",
+        false => "border-fail bg-fail text-white",
+        _ => "border-line"
+    };
 
     private async Task OnAnswerChanged(string value)
     {
         Answer = value;
         result = null;
+        outcomes.Clear();
+        details.Clear();
         await AnswerChanged.InvokeAsync(value);
+    }
+
+    private void RunTests()
+    {
+        helpOpen = false;
+        for (var i = 0; i < tests.Count; i++) RunTest(i);
+    }
+
+    /// <summary>Runs one visible test on the answer as it is now.</summary>
+    private void RunTest(int index)
+    {
+        var test = tests[index];
+        details.Remove(index);
+        try
+        {
+            if (test.Output is { } expected)
+            {
+                var run = MachineEngines.For(AnswerChecker.ReadMachine(Answer, AnswerKind.Turing)).Run(test.Input);
+                var left = run.Path[^1].Tape.Trim(MachineSchema.Blank, Symbols.Blank);
+                outcomes[index] = run.Verdict is not (Verdict.DidNotHalt or Verdict.InvalidInput) && left == expected;
+                if (!outcomes[index]) details[index] = run.Verdict == Verdict.DidNotHalt ? "The machine does not halt." : $"The tape reads #{left}#.";
+                return;
+            }
+            var verdict = AnswerChecker.Decider(Problem.Answer, Answer)(test.Input);
+            outcomes[index] = (verdict == Verdict.Accepted) == test.Accept;
+            if (!outcomes[index]) details[index] = verdict switch { Verdict.Accepted => "Your answer accepts it.", Verdict.DidNotHalt => "Your answer does not halt.", _ => "Your answer rejects it." };
+        }
+        catch (AnswerChecker.AnswerException ex)
+        {
+            outcomes[index] = false;
+            details[index] = ex.Message;
+        }
     }
 
     private async Task Check()
     {
+        RunTests();
         result = Problem.Check(Answer);
         if (result.Correct) await OnSolved.InvokeAsync();
     }
@@ -132,6 +277,8 @@
     {
         Answer = "";
         result = null;
+        outcomes.Clear();
+        details.Clear();
         await AnswerChanged.InvokeAsync("");
     }
 }

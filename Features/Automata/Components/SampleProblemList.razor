@@ -1,40 +1,46 @@
-@* The sample problems from the review notes, grouped by lesson L1–L14. *@
-@using ProfAlan.Domain.Problems
+@* The sample problems grouped by topic. Each topic folds open into a table of its items. *@
 
-<div class="space-y-5">
-    <div class="flex flex-wrap gap-1.5" role="group" aria-label="Filter by lesson">
-        <button type="button" class="@Chip(lesson is null)" aria-pressed="@((lesson is null) ? "true" : "false")" @onclick="() => lesson = null">All</button>
-        @foreach (var l in SampleProblemLibrary.Lessons)
-        {
-            var lessonCode = l.Code;
-            <button type="button" class="@Chip(lesson == lessonCode)" aria-pressed="@((lesson == lessonCode) ? "true" : "false")" title="@l.Title" @onclick="() => lesson = lessonCode">@lessonCode</button>
-        }
-    </div>
-
-    @foreach (var group in SampleProblemLibrary.All.Where(p => lesson is null || p.Lesson == lesson).GroupBy(p => p.Lesson))
+<div class="space-y-3">
+    @foreach (var lesson in SampleProblemLibrary.Lessons)
     {
-        <section>
-            <h2 class="flex items-baseline gap-2 font-semibold">
-                <span class="font-mono text-sm text-highlight">@group.Key</span> @SampleProblemLibrary.LessonFor(group.Key).Title
+        var items = SampleProblemLibrary.All.Where(p => p.Lesson == lesson.Code).ToList();
+        if (items.Count == 0) continue;
+        var open = opened.Contains(lesson.Code);
+        var solved = items.Count(p => Solved.Contains(p.Id));
+        <section class="overflow-hidden rounded-2xl border border-line bg-card">
+            <h2>
+                <button type="button" class="flex w-full items-center gap-4 px-5 py-4 text-left transition hover:bg-soft/50"
+                        aria-expanded="@(open ? "true" : "false")" aria-controls="@($"topic-{lesson.Code}")" @onclick="() => Toggle(lesson.Code)">
+                    <Icon Name="chevron-down" Class="@($"size-4 shrink-0 text-muted transition {(open ? "" : "-rotate-90")}")" />
+                    <span class="min-w-0 flex-1 font-display text-xl">@lesson.Title</span>
+                    <span class="text-right">
+                        <span class="block font-mono text-lg font-semibold">@items.Count</span>
+                        <span class="block text-xs text-muted">@solved solved</span>
+                    </span>
+                </button>
             </h2>
-            <ul class="mt-2 grid gap-2 md:grid-cols-2">
-                @foreach (var problem in group)
-                {
-                    var done = Solved.Contains(problem.Id);
-                    <li>
-                        <a href="@($"playground?problem={problem.Id}")" class="flex h-full items-start gap-3 rounded-xl border border-line bg-card px-4 py-3 transition hover:shadow-sm">
-                            <span class="min-w-0 flex-1">
-                                <span class="block text-sm leading-relaxed">@problem.Statement</span>
-                                <span class="mt-1 block text-xs text-muted">@problem.Answer.Label() · @problem.Source</span>
-                            </span>
-                            @if (done)
-                            {
-                                <span class="grid size-5 shrink-0 place-items-center rounded-full bg-pass text-white" title="Solved"><Icon Name="check" Class="size-3" StrokeWidth="3" /></span>
-                            }
-                        </a>
-                    </li>
-                }
-            </ul>
+            @if (open)
+            {
+                <div id="@($"topic-{lesson.Code}")" class="border-t border-line bg-soft/40 px-3 pb-3">
+                    <div class="grid grid-cols-[6.5rem_minmax(0,1fr)_7rem] gap-3 px-4 py-2.5 text-xs text-muted" aria-hidden="true">
+                        <span>Status</span><span>Item</span><span>Difficulty</span>
+                    </div>
+                    <ul class="space-y-2">
+                        @foreach (var problem in items)
+                        {
+                            var done = Solved.Contains(problem.Id);
+                            <li>
+                                <a href="@($"playground?problem={problem.Id}")"
+                                   class="grid grid-cols-[6.5rem_minmax(0,1fr)_7rem] items-center gap-3 rounded-xl bg-card px-4 py-3 shadow-sm ring-1 ring-line transition hover:-translate-y-0.5 hover:shadow-md">
+                                    <span class="@(done ? "badge-pass w-fit" : "badge-muted w-fit")">@(done ? "Solved" : "Not yet")</span>
+                                    <span class="truncate text-sm font-semibold">@problem.Title</span>
+                                    <span class="@($"w-fit rounded-full px-2.5 py-0.5 text-xs font-semibold {DifficultyClass(problem.Difficulty)}")">@problem.Difficulty</span>
+                                </a>
+                            </li>
+                        }
+                    </ul>
+                </div>
+            }
         </section>
     }
 </div>
@@ -42,8 +48,17 @@
 @code {
     [Parameter] public IReadOnlySet<string> Solved { get; set; } = new HashSet<string>();
 
-    private string? lesson;
+    private readonly HashSet<string> opened = [SampleProblemLibrary.Lessons[0].Code];
 
-    private static string Chip(bool on) =>
-        $"rounded-full border px-3 py-1 font-mono text-xs transition {(on ? "border-ink bg-ink text-surface" : "border-line bg-card hover:shadow-sm")}";
+    private void Toggle(string code)
+    {
+        if (!opened.Remove(code)) opened.Add(code);
+    }
+
+    public static string DifficultyClass(Difficulty difficulty) => difficulty switch
+    {
+        Difficulty.Beginner => "bg-pass/10 text-pass",
+        Difficulty.Intermediate => "bg-warn/10 text-warn",
+        _ => "bg-fail/10 text-fail"
+    };
 }

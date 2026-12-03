@@ -37,11 +37,11 @@
                 <section class="card">
                     <div class="card-header flex-wrap gap-2">
                         <p class="eyebrow">Pick a sample problem</p>
-                        <select class="field ml-auto w-auto py-1 text-sm" @bind="lessonFilter" aria-label="Lesson">
-                            <option value="">All lessons</option>
+                        <select class="field ml-auto w-auto py-1 text-sm" @bind="lessonFilter" aria-label="Topic">
+                            <option value="">All topics</option>
                             @foreach (var l in SampleProblemLibrary.Lessons)
                             {
-                                <option value="@l.Code">@l.Code · @l.Title</option>
+                                <option value="@l.Code">@l.Title</option>
                             }
                         </select>
                     </div>
@@ -58,8 +58,8 @@
                                         }
                                     </span>
                                     <span class="min-w-0 flex-1">
-                                        <span class="block text-sm">@p.Statement</span>
-                                        <span class="text-xs text-muted">@p.Lesson · @p.Answer.Label() · @p.Source</span>
+                                        <span class="block text-sm font-semibold">@p.Title</span>
+                                        <span class="text-xs text-muted">@SampleProblemLibrary.LessonFor(p.Lesson).Title</span>
                                     </span>
                                 </button>
                             </li>
@@ -271,7 +271,7 @@
     private void ChooseSample(SampleProblem p)
     {
         question.SampleId = p.Id;
-        question.Title = $"{p.Lesson} · {SampleProblemLibrary.LessonFor(p.Lesson).Title}";
+        question.Title = p.Title;
         question.Prompt = p.Statement;
         question.AnswerKind = p.Answer;
         question.Alphabet = p.Alphabet;

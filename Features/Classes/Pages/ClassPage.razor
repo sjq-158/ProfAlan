@@ -180,7 +180,7 @@
                             <span>@q.Points pts</span>
                             @if (q.Sample is { } sample)
                             {
-                                <span>Sample problem @sample.Lesson</span>
+                                <span>Sample problem: @SampleProblemLibrary.LessonFor(sample.Lesson).Title</span>
                             }
                             <span>@submitted of @members.Count answered</span>
                             @if (waiting > 0)
