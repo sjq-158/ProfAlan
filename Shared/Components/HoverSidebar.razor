@@ -1,0 +1,68 @@
+@* A sidebar that stays out of the way: it slides out while the pointer is on the left edge and hides again when the pointer leaves. Pin it to keep it open. On small screens it folds into a menu above the page. *@
+@inject BrowserStorage Storage
+
+@if (Pinned)
+{
+    <aside class="@PinnedClass" aria-label="@Label">
+        @Header(pinned: true)
+        @ChildContent
+    </aside>
+}
+else
+{
+    <div class="group fixed bottom-0 left-0 top-16 z-30 hidden w-3 lg:block">
+        <button type="button" class="absolute left-0 top-1/2 flex h-24 w-3 -translate-y-1/2 items-center justify-center rounded-r-lg border border-l-0 border-line bg-card text-muted shadow-sm transition group-hover:opacity-0"
+                aria-label="@($"Show the {Label.ToLowerInvariant()} sidebar")" title="@($"{Label}: point here to open")">
+            <Icon Name="chevron-right" Class="size-3" />
+        </button>
+        <aside class="invisible absolute bottom-0 left-0 top-0 w-[17rem] -translate-x-3 overflow-y-auto border-r border-line bg-surface px-4 py-5 opacity-0 shadow-xl transition duration-150 group-focus-within:visible group-focus-within:translate-x-0 group-focus-within:opacity-100 group-hover:visible group-hover:translate-x-0 group-hover:opacity-100"
+               aria-label="@Label">
+            @Header(pinned: false)
+            @ChildContent
+        </aside>
+    </div>
+}
+
+<details class="group/menu mb-6 rounded-2xl border border-line bg-card lg:hidden">
+    <summary class="flex cursor-pointer list-none items-center gap-2 px-4 py-3 text-sm font-semibold">
+        <Icon Name="menu" Class="size-4" /> @Label
+        <Icon Name="chevron-down" Class="ml-auto size-4 transition group-open/menu:rotate-180" />
+    </summary>
+    <div class="border-t border-line p-3">@ChildContent</div>
+</details>
+
+@code {
+    [Parameter, EditorRequired] public string Label { get; set; } = "";
+    [Parameter, EditorRequired] public string StorageKey { get; set; } = "";
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+    [Parameter] public bool Pinned { get; set; }
+    [Parameter] public EventCallback<bool> PinnedChanged { get; set; }
+
+    /// <summary>Classes for the pinned column, so each page can fit it to its own layout.</summary>
+    [Parameter] public string PinnedClass { get; set; } = "hidden min-w-0 pr-1 lg:sticky lg:top-20 lg:block lg:max-h-[calc(100vh-6rem)] lg:self-start lg:overflow-y-auto";
+
+    protected override async Task OnInitializedAsync()
+    {
+        // Hidden until the reader chooses to pin it.
+        var pinned = await Storage.GetAsync(StorageKey) == "pinned";
+        if (pinned != Pinned) await PinnedChanged.InvokeAsync(pinned);
+    }
+
+    private RenderFragment Header(bool pinned) => __builder =>
+    {
+        <div class="mb-3 flex items-center gap-2">
+            <p class="eyebrow">@Label</p>
+            <button type="button" class="ml-auto grid size-8 place-items-center rounded-lg text-muted transition hover:bg-soft hover:text-ink"
+                    title="@(pinned ? "Hide the sidebar" : "Keep the sidebar open")" aria-label="@(pinned ? "Hide the sidebar" : "Keep the sidebar open")"
+                    aria-pressed="@(pinned ? "true" : "false")" @onclick="() => SetPinnedAsync(!pinned)">
+                <Icon Name="@(pinned ? "panel-close" : "panel-open")" />
+            </button>
+        </div>
+    };
+
+    private async Task SetPinnedAsync(bool pinned)
+    {
+        await Storage.SetAsync(StorageKey, pinned ? "pinned" : "hidden");
+        await PinnedChanged.InvokeAsync(pinned);
+    }
+}

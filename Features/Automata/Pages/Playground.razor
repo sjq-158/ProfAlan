@@ -11,14 +11,10 @@
 
 <PageTitle>Playground · ProfAlan</PageTitle>
 
-<div class="@($"grid lg:h-[calc(100vh-4rem)] {(sidebarOpen ? "lg:grid-cols-[16.5rem_minmax(0,1fr)] xl:grid-cols-[16.5rem_minmax(0,1fr)_23rem]" : "lg:grid-cols-[minmax(0,1fr)] xl:grid-cols-[minmax(0,1fr)_23rem]")}")">
-    @if (sidebarOpen)
-    {
-        <aside class="border-b border-line bg-soft/50 px-5 py-6 lg:overflow-y-auto lg:border-b-0 lg:border-r">
-            <div class="flex items-center justify-between">
-                <p class="eyebrow">Machine model</p>
-                <button type="button" class="grid size-8 place-items-center rounded-lg text-muted transition hover:bg-soft hover:text-ink" title="Hide sidebar" aria-label="Hide sidebar" @onclick="ToggleSidebarAsync"><Icon Name="panel-close" /></button>
-            </div>
+<div class="@($"grid lg:h-[calc(100vh-4rem)] {(SidebarShown ? "lg:grid-cols-[16.5rem_minmax(0,1fr)] xl:grid-cols-[16.5rem_minmax(0,1fr)_23rem]" : "lg:grid-cols-[minmax(0,1fr)] xl:grid-cols-[minmax(0,1fr)_23rem]")}")">
+    <HoverSidebar Label="Playground" StorageKey="profalan.playground.sidebar" Pinned="SidebarShown" PinnedChanged="v => sidebarPinned = v"
+                  PinnedClass="hidden min-w-0 border-r border-line bg-soft/50 px-5 py-6 lg:block lg:overflow-y-auto">
+            <p class="eyebrow">Machine model</p>
             <nav data-tour="models" class="mt-3 grid gap-1 sm:grid-cols-2 lg:grid-cols-1" aria-label="Machine model">
                 @foreach (var (slug, label, icon) in Machines)
                 {
@@ -87,8 +83,7 @@
                     }
                 </Authorized>
             </AuthorizeView>
-        </aside>
-    }
+    </HoverSidebar>
 
     @if (snapshot is null)
     {
@@ -98,7 +93,6 @@
     {
         <main class="min-w-0 px-4 py-6 sm:px-6 lg:overflow-y-auto xl:col-span-2">
             <div class="flex items-start gap-3">
-                @ShowSidebarButton
                 <div class="min-w-0 flex-1">
                     @if (problem is null)
                     {
@@ -129,7 +123,6 @@
     {
         <main class="min-w-0 px-4 py-6 sm:px-6 lg:overflow-y-auto xl:col-span-2">
             <div class="flex items-start gap-3">
-                @ShowSidebarButton
                 <Intro Title="Language builder" Text="Define a language with conditions such as starts with, contains, at least N of, or |w| divisible by N. Join groups with + (union) or concatenation, and see the regular expression, DFA, NFA, regular grammar, PDA and Turing machine for it." />
             </div>
             <div class="mt-6"><LanguageBuilder OnOpenMachine="OpenMachineAsync" /></div>
@@ -139,7 +132,6 @@
     {
         <main class="min-w-0 px-4 py-6 sm:px-6 lg:overflow-y-auto xl:col-span-2">
             <div class="flex items-start gap-3">
-                @ShowSidebarButton
                 <Intro Title="@(mode == "cfg" ? "Context-free grammar" : "Regular expression")" />
             </div>
             @if (mode == "cfg")
@@ -156,7 +148,6 @@
     {
         <main class="min-w-0 space-y-5 px-4 py-6 sm:px-6 lg:overflow-y-auto">
             <div class="flex flex-wrap items-end gap-3">
-                @ShowSidebarButton
                 <div class="min-w-[min(100%,18rem)] flex-1">
                     <p class="eyebrow mb-1">@machine.Kind.FullName()</p>
                     <input class="w-full max-w-xl truncate border-b border-transparent bg-transparent font-display text-2xl outline-none transition hover:border-line focus:border-ink sm:text-3xl"
@@ -237,7 +228,7 @@
             </div>
         </main>
 
-        <aside class="@($"min-w-0 space-y-6 border-t border-line px-4 py-6 sm:px-6 lg:overflow-y-auto xl:col-span-1 xl:border-l xl:border-t-0 {(sidebarOpen ? "lg:col-span-2" : "")}")">
+        <aside class="@($"min-w-0 space-y-6 border-t border-line px-4 py-6 sm:px-6 lg:overflow-y-auto xl:col-span-1 xl:border-l xl:border-t-0 {(SidebarShown ? "lg:col-span-2" : "")}")">
             <RuntimeTests @key="machine" Machine="machine" Revision="revision" />
             <div data-tour="run">
                 <ExecutionPanel Machine="machine" Revision="revision"
@@ -299,24 +290,12 @@
     private IReadOnlyList<SavedAutomaton> saved = [];
     private IReadOnlyList<SimulationRun> runs = [];
 
-    private const string SidebarKey = "profalan.playground.sidebar";
-    private bool sidebarOpen = true;
+    private bool sidebarPinned;
+
+    // The sidebar stays open while the guided tour points at it.
+    private bool SidebarShown => sidebarPinned || tourOpen;
 
     private Guid? SavedId => machine is not null && snapshot!.SavedIds.TryGetValue(machine.Kind, out var id) ? id : null;
-
-    private RenderFragment ShowSidebarButton => __builder =>
-    {
-        @if (!sidebarOpen)
-        {
-            <button type="button" class="btn-icon shrink-0" title="Show sidebar" aria-label="Show sidebar" @onclick="ToggleSidebarAsync"><Icon Name="panel-open" /></button>
-        }
-    };
-
-    private async Task ToggleSidebarAsync()
-    {
-        sidebarOpen = !sidebarOpen;
-        await Storage.SetAsync(SidebarKey, sidebarOpen ? "shown" : "hidden");
-    }
 
     private RenderFragment ModelLink(string slug, string label, string icon) => __builder =>
     {
@@ -328,7 +307,6 @@
 
     protected override async Task OnInitializedAsync()
     {
-        sidebarOpen = await Storage.GetAsync(SidebarKey) != "hidden";
         // The walkthrough opens once per login: not again after visiting other pages, but again after signing in anew.
         var login = await Auth.LoginIdAsync();
         if (await Storage.GetAsync(TourSeenKey) != login)
