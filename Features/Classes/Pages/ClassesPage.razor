@@ -88,14 +88,6 @@
                     <div class="mt-3"><JoinClassForm OnJoined="OnJoined" /></div>
                 </section>
             }
-            <section class="card p-5 text-sm leading-relaxed text-muted">
-                <p class="flex items-center gap-2 font-semibold text-ink"><Icon Name="info" Class="size-4" /> How checking works</p>
-                <p class="mt-2">
-                    @(IsTeacher
-                        ? "Each question is worth the points you set. You read every answer, mark it correct or incorrect and award points. The class performance summary updates as you check."
-                        : "Your teacher reads each answer, marks it correct or incorrect and awards points. Until then you can still change your answer.")
-                </p>
-            </section>
         </aside>
     </div>
 </div>
