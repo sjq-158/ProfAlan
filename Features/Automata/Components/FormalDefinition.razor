@@ -54,10 +54,34 @@
                 <dt class="text-muted">F</dt>
                 <dd class="break-words">@Set(Machine.States.Where(s => s.IsFinal).Select(s => s.Name))</dd>
             }
-
-            <dt class="text-muted">@Machine.Kind.TransitionSymbol()</dt>
-            <dd>@Machine.Transitions.Count @(Machine.Transitions.Count == 1 ? "rule" : "rules")</dd>
         </dl>
+
+        <div class="overflow-x-auto rounded-lg border border-line">
+            <table class="w-full font-mono text-[14px]">
+                <caption class="sr-only">The transition @(Machine.Kind == MachineKind.Nfa ? "relation Δ" : "function δ")</caption>
+                <thead class="bg-soft text-left text-xs text-muted">
+                    <tr>
+                        <th scope="col" class="px-3 py-1.5 font-medium">q</th>
+                        <th scope="col" class="px-3 py-1.5 font-medium">@(Machine.Kind == MachineKind.Nfa ? "u" : "σ")</th>
+                        <th scope="col" class="px-3 py-1.5 font-medium">@(Machine.Kind == MachineKind.Nfa ? "p, with (q, u, p) ∈ Δ" : "δ(q, σ)")</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var rule in Rows)
+                    {
+                        <tr class="border-t border-line">
+                            <td class="px-3 py-1.5">@rule.From</td>
+                            <td class="px-3 py-1.5">@Symbols.Show(rule.Read)</td>
+                            <td class="px-3 py-1.5">@(Machine.Kind == MachineKind.Turing ? $"({rule.To}, {Symbols.Show(rule.Action)})" : rule.To)</td>
+                        </tr>
+                    }
+                    @if (Machine.Transitions.Count == 0)
+                    {
+                        <tr class="border-t border-line"><td colspan="3" class="px-3 py-2 font-sans text-sm text-muted">No transitions yet.</td></tr>
+                    }
+                </tbody>
+            </table>
+        </div>
         }
 
         @if (!ReadOnly)
@@ -103,6 +127,12 @@
         MachineKind.Turing => "(K, Σ, δ, s, H)",
         _ => $"(K, Σ, {Machine.Kind.TransitionSymbol()}, s, F)"
     };
+
+    /// <summary>The transitions in the order of K, then by symbol, the way the table is written in class.</summary>
+    private IEnumerable<TransitionRule> Rows => Machine.Transitions
+        .OrderBy(t => Machine.States.FindIndex(s => s.Name == t.From))
+        .ThenBy(t => t.Read, StringComparer.Ordinal)
+        .ThenBy(t => Machine.States.FindIndex(s => s.Name == t.To));
 
     private static string Set(IEnumerable<string> items)
     {
