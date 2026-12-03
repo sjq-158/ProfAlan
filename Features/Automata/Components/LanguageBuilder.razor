@@ -1,4 +1,4 @@
-@* Turns a language defined by rules into every model: regular expression, DFA, NFA, regular grammar, PDA and Turing machine. *@
+@* Turns a typed language into every model: regular expression, DFA, NFA, regular grammar, PDA and Turing machine. *@
 @using ProfAlan.Domain.Grammars
 @using ProfAlan.Domain.Languages
 @using ProfAlan.Domain.Regular
@@ -6,14 +6,38 @@
 <div class="space-y-5">
     <section class="card">
         <div class="card-header"><p class="eyebrow">Define the language</p></div>
-        <div class="p-5"><RuleEditor Value="rule" ValueChanged="OnRuleChanged" /></div>
+        <form class="space-y-3 p-5" @onsubmit="Build" @onsubmit:preventDefault="true">
+            <div class="grid gap-3 sm:grid-cols-[7rem_minmax(0,1fr)]">
+                <div>
+                    <label class="label" for="@($"{id}-sigma")">Σ</label>
+                    <input id="@($"{id}-sigma")" class="field field-mono" maxlength="8" @bind="alphabet" spellcheck="false" autocomplete="off" />
+                </div>
+                <div>
+                    <label class="label" for="@($"{id}-text")">L, in words or as a regular expression</label>
+                    <input id="@($"{id}-text")" class="field field-mono" @bind="text" @bind:event="oninput" spellcheck="false" autocomplete="off"
+                           placeholder="starts with aa and ends with bb" />
+                </div>
+            </div>
+            <p class="text-xs leading-relaxed text-muted">
+                Write conditions such as starts with, ends with, contains, does not contain, at least 2 a's, an even number of b,
+                the number of b's is divisible by 3, |w| ≤ 3 or |w| is even. Join them with and or or, use + for a union of
+                bracketed parts and (…)(…) for a concatenation, or type a regular expression such as aa(a + b)*bb.
+            </p>
+            <div class="flex flex-wrap items-center gap-3">
+                <button type="submit" class="btn btn-primary"><Icon Name="play" /> Build</button>
+                @if (parsed?.Error is { } problem)
+                {
+                    <p class="flex items-center gap-2 text-sm text-fail"><Icon Name="alert" Class="size-4 shrink-0" /> @problem</p>
+                }
+                else if (built is not null)
+                {
+                    <p class="font-mono text-sm sm:ml-auto">@ReadAs</p>
+                }
+            </div>
+        </form>
     </section>
 
-    @if (error is not null)
-    {
-        <p class="flex items-center gap-2 rounded-xl border border-fail/30 bg-fail/10 px-4 py-3 text-sm text-fail"><Icon Name="alert" Class="size-4" /> @error</p>
-    }
-    else if (dfa is not null)
+    @if (dfa is not null)
     {
         <section class="card overflow-hidden">
             <div class="card-header flex-wrap gap-2">
@@ -30,35 +54,31 @@
                 {
                     <p class="eyebrow">@Views.First(v => v.Key == view).Label</p>
                 }
-                @if (Diagram is { } shown && OnOpenMachine.HasDelegate)
+                @if (Machine is { } shown && OnOpenMachine.HasDelegate)
                 {
                     <button type="button" class="btn ml-auto px-2.5 py-1 text-xs" @onclick="() => OnOpenMachine.InvokeAsync(shown.Clone())"><Icon Name="external" Class="size-3.5" /> Open in the builder</button>
                 }
             </div>
-            @if (Diagram is { } diagram)
+            @switch (view)
             {
-                <div class="h-80 bg-surface/40"><StateDiagram @key="@($"{view}-{version}")" Machine="diagram" ReadOnly="true" /></div>
-                <p class="border-t border-line px-5 py-3 text-sm text-muted">@Caption</p>
+                case "regex":
+                    <pre class="overflow-x-auto whitespace-pre-wrap break-words px-5 py-5 font-mono text-[15px] leading-relaxed">@regex</pre>
+                    break;
+                case "rg":
+                    <GrammarDefinition Rules="@grammar" />
+                    break;
+                case "pda":
+                    <PdaDefinition Machine="machines[view]" />
+                    break;
+                default:
+                    <div class="h-80 bg-surface/40"><StateDiagram @key="@($"{view}-{version}")" Machine="machines[view]" ReadOnly="true" /></div>
+                    break;
             }
-            else
-            {
-                <pre class="overflow-x-auto whitespace-pre-wrap break-words px-5 py-5 font-mono text-[15px] leading-relaxed">@Text</pre>
-                <p class="border-t border-line px-5 py-3 text-sm text-muted">@Caption</p>
-            }
+            <p class="border-t border-line px-5 py-3 text-sm text-muted">@Caption</p>
         </section>
 
         <section class="card">
-            <form class="flex flex-wrap items-end gap-3 p-5" @onsubmit="Test" @onsubmit:preventDefault="true">
-                <div class="min-w-48 flex-1">
-                    <label class="label" for="builder-word">Test a string on the @ViewName above</label>
-                    <input id="builder-word" class="field field-mono" @bind="word" placeholder="e (empty string)" spellcheck="false" autocomplete="off" />
-                </div>
-                <button type="submit" class="btn btn-primary"><Icon Name="play" /> Test</button>
-                @if (tested is { } verdict)
-                {
-                    <span class="flex items-center gap-2 text-sm"><span class="font-mono">w = @Symbols.Show(testedWord)</span> <VerdictBadge Verdict="verdict" /></span>
-                }
-            </form>
+            <div class="p-5"><StringTester Label="@($"Test a string on the {ViewName} above")" Decide="Decide" /></div>
             <div class="grid gap-4 border-t border-line px-5 py-4 sm:grid-cols-2">
                 @Words("Shortest strings in L", true)
                 @Words("Shortest strings not in L", false)
@@ -68,8 +88,9 @@
 </div>
 
 @code {
-    [Parameter] public LanguageRule? Rule { get; set; }
-    [Parameter] public EventCallback<LanguageRule> RuleChanged { get; set; }
+    /// <summary>The definition the builder starts with.</summary>
+    [Parameter] public string Definition { get; set; } = "starts with aa and ends with bb";
+    [Parameter] public string Alphabet { get; set; } = "ab";
     [Parameter] public EventCallback<Automaton> OnOpenMachine { get; set; }
 
     /// <summary>Shows only one model (regex, dfa, nfa, rg, pda or tm), as a lesson does.</summary>
@@ -80,112 +101,113 @@
         ("regex", "Regex"), ("dfa", "DFA"), ("nfa", "NFA"), ("rg", "Regular grammar"), ("pda", "PDA"), ("tm", "Turing machine")
     ];
 
-    private LanguageRule rule = LanguageRule.Single(new Condition(ConditionKind.StartsWith, "a"));
+    private readonly string id = $"builder-{Guid.NewGuid():N}"[..16];
+    private string text = "";
+    private string alphabet = "ab";
+    private string? loadedDefinition;
+    private ParsedLanguage? parsed;
+    private ParsedLanguage? built;
     private Dfa? dfa;
-    private string? error;
     private string view = "regex";
     private int version;
-    private readonly Dictionary<string, Automaton> diagrams = [];
+    private readonly Dictionary<string, Automaton> machines = [];
     private string regex = "";
     private string grammar = "";
-    private string word = "";
-    private string testedWord = "";
-    private Verdict? tested;
 
     private string ViewName => Views.First(v => v.Key == view).Label.ToLowerInvariant() switch { "regex" => "regular expression", var name => name };
 
-    private Automaton? Diagram => view is "dfa" or "nfa" or "pda" or "tm" ? diagrams.GetValueOrDefault(view) : null;
+    private Automaton? Machine => view is "dfa" or "nfa" or "pda" or "tm" ? machines.GetValueOrDefault(view) : null;
 
-    private string Text => view == "regex" ? regex : grammar;
+    private string ReadAs => built?.Rule?.SetNotation ?? $"L = L({built?.Regex})";
+
+    private string Description => built?.Rule?.Describe() ?? built?.Regex ?? "";
 
     private string Caption => view switch
     {
-        "regex" => "Found by eliminating the states of the minimal DFA one at a time, then simplified.",
-        "dfa" => "The minimal DFA: conditions in a group are combined with the product construction, groups with union or concatenation. d is the dead state.",
-        "nfa" => rule.Groups.Count > 1
-            ? "Built from the groups: e-arrows from a new start choose a group for +, and e-arrows from one group's final states lead into the next for concatenation."
-            : "For a single group the NFA is the DFA itself, since every DFA is also an NFA.",
-        "rg" => "One variable per live state: A → aB for each arrow, A → e for each final state. This right-linear grammar is also a context-free grammar.",
-        "pda" => "Regular languages are context-free: this PDA is the DFA with a stack it never uses.",
+        "regex" => built?.Regex is not null
+            ? "The expression as you typed it."
+            : "Found by eliminating the states of the minimal DFA one at a time, then simplified.",
+        "dfa" => "The minimal DFA. Conditions in a group are combined with the product construction, parts with union or concatenation. d is the dead state.",
+        "nfa" => built?.Regex is not null
+            ? "Thompson's construction: each symbol, union, concatenation and star becomes a small piece joined by e-arrows."
+            : built?.Rule?.Groups.Count > 1
+                ? "Built from the parts: e-arrows from a new start choose a part for +, and e-arrows from one part's final states lead into the next for concatenation."
+                : "For a single group the NFA is the DFA itself, since every DFA is also an NFA.",
+        "rg" => "One variable per live state: A → aB for each arrow and A → e for each final state. A right-linear grammar is also a context-free grammar.",
+        "pda" => "Regular languages are context-free. This PDA follows the DFA and never uses its stack, so every transition pops and pushes e.",
         _ => "In the class notation: > L# goes to the start, each R reads one symbol, and on # the machine leaves Y or N."
     };
 
     protected override void OnParametersSet()
     {
         if (Only is not null) view = Only;
-        if (Rule is not null && !ReferenceEquals(Rule, rule))
-        {
-            rule = Rule;
-            Build();
-        }
-        else if (dfa is null && error is null)
-        {
-            Build();
-        }
-    }
-
-    private async Task OnRuleChanged(LanguageRule value)
-    {
-        rule = value;
+        if (Definition == loadedDefinition) return;
+        loadedDefinition = Definition;
+        text = Definition;
+        alphabet = Alphabet;
         Build();
-        await RuleChanged.InvokeAsync(value);
     }
 
     private void Build()
     {
-        diagrams.Clear();
-        tested = null;
-        version++;
-        if (rule.Problem() is { } problem)
-        {
-            error = problem;
-            dfa = null;
-            return;
-        }
+        var sigma = new string(alphabet.Where(c => !char.IsWhiteSpace(c) && c != ',' && !Symbols.IsReserved(c)).Distinct().ToArray());
+        alphabet = sigma.Length == 0 ? "ab" : sigma;
+        parsed = LanguageParser.Parse(text, alphabet);
+        if (!parsed.IsValid) return;
+
         try
         {
-            dfa = rule.ToDfa();
-            error = null;
-            diagrams["dfa"] = dfa.ToAutomaton(MachineKind.Dfa, $"DFA: {rule.Describe()}");
-            diagrams["nfa"] = StructuredNfa();
-            diagrams["pda"] = DfaConversions.ToPda(dfa, $"PDA: {rule.Describe()}");
-            diagrams["tm"] = DfaConversions.ToTuringMachine(dfa, $"TM: {rule.Describe()}");
-            regex = StateElimination.FromDfa(diagrams["dfa"]).ToString();
-            grammar = RegularGrammar.FromDfa(dfa);
+            dfa = parsed.ToDfa(alphabet)!.Minimize();
         }
         catch (InvalidOperationException ex)
         {
-            error = ex.Message;
-            dfa = null;
+            parsed = parsed with { Error = ex.Message };
+            return;
         }
+
+        built = parsed;
+        machines.Clear();
+        version++;
+        machines["dfa"] = dfa.ToAutomaton(MachineKind.Dfa, $"DFA: {Description}");
+        machines["nfa"] = StructuredNfa();
+        machines["pda"] = DfaConversions.ToPda(dfa, $"PDA: {Description}");
+        machines["tm"] = DfaConversions.ToTuringMachine(dfa, $"TM: {Description}");
+        regex = built.Regex ?? StateElimination.FromDfa(machines["dfa"]).ToString();
+        grammar = RegularGrammar.FromDfa(dfa);
     }
 
-    /// <summary>An NFA that mirrors the definition: each group as a DFA, joined by e-arrows for + and concatenation.</summary>
+    /// <summary>An NFA that mirrors the definition: Thompson's construction for a regex, or each part joined by e-arrows.</summary>
     private Automaton StructuredNfa()
     {
-        if (rule.Groups.Count == 1) return dfa!.ToAutomaton(MachineKind.Nfa, $"NFA: {rule.Describe()}");
-        Automaton Group(ConditionGroup g) => new LanguageRule([g], [], rule.Alphabet).ToDfa().ToAutomaton();
-        var terms = rule.Terms().Select(term => term.Select(Group).Aggregate(Construction.Concat)).ToList();
-        var nfa = terms.Aggregate(Construction.Union);
-        nfa.Name = $"NFA: {rule.Describe()}";
+        Automaton nfa;
+        if (built!.Regex is { } typed)
+        {
+            nfa = EpsilonNfa.FromRegex(RegexParser.Parse(typed)).ToAutomaton(alphabet);
+        }
+        else if (built.Rule!.Groups.Count == 1)
+        {
+            nfa = dfa!.ToAutomaton(MachineKind.Nfa);
+        }
+        else
+        {
+            var rule = built.Rule;
+            Automaton Group(ConditionGroup g) => new LanguageRule([g], [], rule.Alphabet).ToDfa().ToAutomaton();
+            nfa = rule.Terms().Select(term => term.Select(Group).Aggregate(Construction.Concat)).Aggregate(Construction.Union);
+        }
+        nfa.Name = $"NFA: {Description}";
         return nfa;
     }
 
-    private void Test()
+    private Verdict Decide(string w) => view switch
     {
-        testedWord = Symbols.IsEmpty(word) ? "" : word.Trim();
-        if (dfa is null) return;
-        tested = view switch
-        {
-            "regex" => EpsilonNfa.FromRegex(RegexParser.Parse(regex)).Accepts(testedWord) ? Verdict.Accepted : Verdict.Rejected,
-            "rg" => EarleyRecognizer.Accepts(ContextFreeGrammar.Parse(grammar), testedWord) ? Verdict.Accepted : Verdict.Rejected,
-            _ => MachineEngines.For(diagrams[view]).Run(testedWord).Verdict
-        };
-    }
+        "regex" => EpsilonNfa.FromRegex(RegexParser.Parse(regex)).Accepts(w) ? Verdict.Accepted : Verdict.Rejected,
+        "rg" => EarleyRecognizer.Accepts(ContextFreeGrammar.Parse(grammar), w) ? Verdict.Accepted : Verdict.Rejected,
+        _ => MachineEngines.For(machines[view]).Run(w).Verdict
+    };
 
     private RenderFragment Words(string title, bool inside) => __builder =>
     {
-        var words = dfa is null ? [] : ProfAlan.Domain.Problems.AnswerChecker.Strings(rule.Alphabet, 6).Where(w => dfa.Accepts(w) == inside).Take(8).ToList();
+        var words = dfa is null ? [] : ProfAlan.Domain.Problems.AnswerChecker.Strings(alphabet, 6).Where(w => dfa.Accepts(w) == inside).Take(8).ToList();
         <div>
             <p class="label">@title</p>
             <ul class="flex flex-wrap gap-1.5">

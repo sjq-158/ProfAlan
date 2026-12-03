@@ -12,7 +12,7 @@
         <LanguageBuilder Only="dfa" />
         break;
     case "L3":
-        <LanguageBuilder Only="nfa" Rule="startsBabOrEndsAba" />
+        <LanguageBuilder Only="nfa" Definition="starts with bab or ends with aba" />
         break;
     case "L4":
         <SubsetDemo />
@@ -52,8 +52,4 @@
 @code {
     [Parameter, EditorRequired] public string Demo { get; set; } = "";
 
-    // The NFA lesson opens on the union from the notes, so the e-arrows of the construction show.
-    private static readonly ProfAlan.Domain.Languages.LanguageRule startsBabOrEndsAba = new(
-        new ProfAlan.Domain.Languages.ConditionGroup([new(ProfAlan.Domain.Languages.ConditionKind.StartsWith, "bab")]),
-        new ProfAlan.Domain.Languages.ConditionGroup([new(ProfAlan.Domain.Languages.ConditionKind.EndsWith, "aba")]));
 }
