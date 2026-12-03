@@ -1,7 +1,7 @@
 namespace ProfAlan.Domain.Automata;
 
 /// <summary>
-/// M = (K, Σ, δ, s, H) with δ : (K − H) × Σ → K × (Σ ∪ {←, →}).
+/// M = (K, Σ, δ, s, H) with δ : (K − H) × Σ → K × (Σ ∪ {L, R}).
 /// When some halting state is marked accepting (y), halting there accepts and halting elsewhere (n) rejects.
 /// Otherwise M semidecides: reaching any halting state accepts.
 /// </summary>
@@ -38,7 +38,7 @@ public sealed class TuringEngine(Automaton machine) : IMachineEngine
             {
                 issues.Add(DefinitionIssue.Error($"{rule.Formal(MachineKind.Turing)} leaves halting state {rule.From}; δ is only defined on K − H."));
             }
-            if (rule.Read == Symbols.LeftEnd.ToString() && rule.Action != Symbols.MoveRight)
+            if (rule.Read == Symbols.LeftEnd.ToString() && Symbols.NormalizeAction(rule.Action) != Symbols.MoveRight)
             {
                 issues.Add(DefinitionIssue.Error($"{rule.Formal(MachineKind.Turing)}: on ▷ the head must move →."));
             }
@@ -99,7 +99,7 @@ public sealed class TuringEngine(Automaton machine) : IMachineEngine
                     $"δ({state.Name}, {scanned}) is undefined, so M hangs without reaching H.");
             }
 
-            switch (rule.Action)
+            switch (Symbols.NormalizeAction(rule.Action))
             {
                 case Symbols.MoveLeft:
                     tape.MoveLeft();

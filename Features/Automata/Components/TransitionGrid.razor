@@ -198,7 +198,7 @@ else
         MachineKind.Dfa => "Transition function δ : K × Σ → K",
         MachineKind.Nfa => "Transition relation Δ ⊆ K × Σ* × K",
         MachineKind.Pda => "Transition relation Δ",
-        _ => "Transition function δ : (K − H) × Σ → K × (Σ ∪ {←, →})"
+        _ => "Transition function δ : (K − H) × Σ → K × (Σ ∪ {L, R})"
     };
 
     private string[] Headings => Machine.Kind switch
