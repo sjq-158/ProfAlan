@@ -44,7 +44,6 @@
                         <dt class="font-sans text-muted">Shortest</dt>
                         <dd class="break-all">@(samples.Count == 0 ? "L(R) = ∅" : string.Join(", ", samples.Select(Symbols.Show)))</dd>
                     </dl>
-                    <button type="button" class="btn" @onclick="OpenAsNfaAsync"><Icon Name="graph" /> Open as NFA (Thompson construction)</button>
                 }
             </div>
         </section>
@@ -247,6 +246,4 @@
         comparison = (LanguageComparer.FindDifference(nfa, otherNfa, Alphabet.Union(second!.SymbolsUsed())), "R₂", null);
     }
 
-    private Task OpenAsNfaAsync() =>
-        nfa is null ? Task.CompletedTask : OnOpenMachine.InvokeAsync(nfa.ToAutomaton(Alphabet));
 }
