@@ -17,7 +17,7 @@ public sealed record EdgeShape(
 /// <summary>Font sizes, in diagram units, for the editable canvas and for read-only previews (which are scaled down to fit).</summary>
 public sealed record DiagramStyle(double NodeFont, double LabelFont)
 {
-    public static readonly DiagramStyle Editor = new(17, 14);
+    public static readonly DiagramStyle Editor = new(18, 15);
     public static readonly DiagramStyle Preview = new(22, 19);
 
     public double LineHeight => LabelFont * 1.25;
@@ -83,6 +83,39 @@ public static class DiagramGeometry
         return 1 / Math.Sqrt(cos * cos / (rx * rx) + sin * sin / (ry * ry));
     }
 
+    /// <summary>Where arrows attach: the centre of a dot state, or the first (incoming) or last (outgoing) machine of a node.</summary>
+    public static (double X, double Y) Anchor(Automaton machine, StateNode s, bool incoming, DiagramStyle? style = null)
+    {
+        if (!machine.IsMachineSchema) return (s.X, s.Y);
+        var (offset, _) = TokenSpan(s, incoming, style ?? DiagramStyle.Editor);
+        return (s.X + offset, s.Y);
+    }
+
+    /// <summary>The distance from an anchor to the outline of its machine in the direction (dx, dy).</summary>
+    private static double AnchorReach(Automaton machine, StateNode s, bool incoming, double dx, double dy, DiagramStyle style)
+    {
+        if (!machine.IsMachineSchema) return Reach(machine, s, dx, dy, style);
+        var (_, width) = TokenSpan(s, incoming, style);
+        var length = Math.Max(1e-6, Math.Sqrt(dx * dx + dy * dy));
+        var (cos, sin) = (dx / length, dy / length);
+        var rx = width / 2 + 5;
+        const double ry = SchemaHalfHeight + 2;
+        return 1 / Math.Sqrt(cos * cos / (rx * rx) + sin * sin / (ry * ry));
+    }
+
+    /// <summary>The first or last machine of a node: its centre's offset from the node centre, and its width.</summary>
+    private static (double Offset, double Width) TokenSpan(StateNode s, bool first, DiagramStyle style)
+    {
+        var groups = MachineSchema.Groups(s.Machine);
+        var total = SchemaTextEm(s.Machine) * style.NodeFont;
+        if (groups.Count == 0) return (0, total);
+        var g = first ? groups[0] : groups[^1];
+        var scripts = Math.Max(g.Count > 1 ? MachineSchema.Superscript(g.Count).Length : 0, g.UntilBlank ? 1 : 0);
+        var width = (g.Letter.Length * CharWidth + scripts * CharWidth * ScriptScale) * style.NodeFont;
+        var offset = first ? -total / 2 + width / 2 : total / 2 - width / 2;
+        return (offset, width);
+    }
+
     /// <summary>World-space box around every state and label, with a margin.</summary>
     public static (double X, double Y, double W, double H) Bounds(Automaton machine, DiagramStyle? style = null)
     {
@@ -138,11 +171,6 @@ public static class DiagramGeometry
                 // As in the notes: arrows along a row run straight, and arrows going back arc over the top.
                 var span = Math.Abs(b.X - a.X);
                 bend = b.X < a.X && (blocked || hasReverse) ? -Math.Max(40, span * 0.22) : hasReverse ? 0 : bend;
-            }
-            else if (machine.IsMachineSchema && !blocked && !hasReverse)
-            {
-                // An arrow to a node above or below curves out, as it is drawn by hand.
-                bend = Math.Min(70, Math.Sqrt((b.X - a.X) * (b.X - a.X) + (b.Y - a.Y) * (b.Y - a.Y)) * 0.2);
             }
 
             // A bend the user dragged into the arrow wins over the automatic one.
@@ -254,20 +282,24 @@ public static class DiagramGeometry
 
     private static Curve Arc(Automaton machine, StateNode a, StateNode b, List<TransitionRule> rules, List<(string Text, string? RuleId)> labels, double bend, DiagramStyle style)
     {
-        var dx = b.X - a.X;
-        var dy = b.Y - a.Y;
+        // In machine notation an arrow leaves from the node's last machine and points at its first,
+        // so an arrow into "R# E N R" ends at R#, not in the middle of the node.
+        var (ax, ay) = Anchor(machine, a, false, style);
+        var (bx, by) = Anchor(machine, b, true, style);
+        var dx = bx - ax;
+        var dy = by - ay;
         var length = Math.Max(1, Math.Sqrt(dx * dx + dy * dy));
 
         // The preferred label side: above for left-to-right arrows, below for right-to-left ones.
         var sx = dy / length;
         var sy = -dx / length;
 
-        var cx = (a.X + b.X) / 2 + sx * bend;
-        var cy = (a.Y + b.Y) / 2 + sy * bend;
+        var cx = (ax + bx) / 2 + sx * bend;
+        var cy = (ay + by) / 2 + sy * bend;
         if (bend < 0) (sx, sy) = (-sx, -sy);
 
-        var (x1, y1) = Toward(a.X, a.Y, cx, cy, Reach(machine, a, cx - a.X, cy - a.Y, style));
-        var (x2, y2) = Toward(b.X, b.Y, cx, cy, Reach(machine, b, cx - b.X, cy - b.Y, style) + 1);
+        var (x1, y1) = Toward(ax, ay, cx, cy, AnchorReach(machine, a, false, cx - ax, cy - ay, style));
+        var (x2, y2) = Toward(bx, by, cx, cy, AnchorReach(machine, b, true, cx - bx, cy - by, style) + 1);
         var path = bend == 0
             ? $"M {F(x1)} {F(y1)} L {F(x2)} {F(y2)}"
             : $"M {F(x1)} {F(y1)} Q {F(cx)} {F(cy)} {F(x2)} {F(y2)}";
