@@ -10,12 +10,12 @@
         {
             <section class="card overflow-hidden">
                 <div class="card-header"><p class="eyebrow">@Kind.Label()</p></div>
-                <MachineView Machine="machine" ActiveState="@active?.State" ActiveRuleId="@active?.RuleId" Outcome="outcome" DiagramClass="h-80" />
+                <MachineView Machine="machine" ActiveState="@active?.State" ActiveRuleId="@active?.RuleId" Outcome="outcome" Reading="active" DiagramClass="h-80" />
             </section>
         }
         else
         {
-            <MachineWorkbench Machine="machine" ActiveState="@active?.State" ActiveRuleId="@active?.RuleId" Outcome="outcome" Step="step" OnChanged="OnMachineChangedAsync" />
+            <MachineWorkbench Machine="machine" ActiveState="@active?.State" ActiveRuleId="@active?.RuleId" Outcome="outcome" Step="step" Reading="active" OnChanged="OnMachineChangedAsync" />
         }
         <div class="grid gap-5 xl:grid-cols-2">
             <DefinitionIssues Machine="machine" ReadOnly="ReadOnly" OnChanged="OnMachineChangedAsync" />

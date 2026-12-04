@@ -168,6 +168,31 @@ window.profAlan = {
 
         // Runs input strings through the landing page's machine: the diagram draws itself, then a token
         // travels each transition while the input is read, and the run ends in an accept or reject verdict.
+        // The step player: the token runs along the arrow just taken, the way the tutorial machine plays.
+        travelToken: function (svg, key) {
+            if (!svg) return;
+            var path = svg.querySelector('[data-edge="' + CSS.escape(key) + '"]');
+            var token = svg.querySelector("[data-token]");
+            if (!path || !token) return;
+            if (token._frame) cancelAnimationFrame(token._frame);
+            svg.querySelectorAll("[data-edge].is-hot").forEach(function (p) { p.classList.remove("is-hot"); });
+            var length = path.getTotalLength();
+            var started = performance.now();
+            var ease = function (t) { return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2; };
+            path.classList.add("is-hot");
+            token.style.opacity = "1";
+            var tick = function (now) {
+                var t = Math.min((now - started) / 600, 1);
+                var p = path.getPointAtLength(ease(t) * length);
+                token.setAttribute("cx", p.x);
+                token.setAttribute("cy", p.y);
+                if (t < 1) { token._frame = requestAnimationFrame(tick); return; }
+                token.style.opacity = "0";
+                path.classList.remove("is-hot");
+            };
+            token._frame = requestAnimationFrame(tick);
+        },
+
         liveMachine: function (root) {
             var svg = root.querySelector("svg");
             var delta = JSON.parse(root.getAttribute("data-delta"));

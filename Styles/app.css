@@ -322,7 +322,8 @@
 .lm-state.is-reject .lm-dot { fill: var(--color-fail); stroke: var(--color-fail); }
 
 .live-machine [data-edge] { transition: stroke-width 0.25s, color 0.25s; }
-.live-machine [data-edge].is-hot { stroke-width: 2.6; }
+.live-machine [data-edge].is-hot,
+svg [data-edge].is-hot { stroke-width: 2.8; }
 
 .lm-token {
   fill: var(--pa-highlight);

@@ -69,7 +69,7 @@
                     <g class="@(ReadOnly ? "" : "cursor-pointer")" @onclick="() => SelectEdge(edge)" @onclick:stopPropagation="true"
                        @onpointerdown:stopPropagation="true">
                         <path d="@edge.Path" fill="none" stroke="transparent" stroke-width="16" />
-                        <path d="@edge.Path" fill="none" stroke="currentColor"
+                        <path d="@edge.Path" fill="none" stroke="currentColor" data-edge="@EdgeKey(edge.From, edge.To)"
                               stroke-width="@(active ? 2.8 : selected ? 2.4 : 1.5)"
                               stroke-dasharray="@(selected && !active ? "5 3" : null)"
                               marker-end="url(#@($"{id}-{(active ? "arrow-active" : "arrow")}"))" />
@@ -134,7 +134,7 @@
                     }
                 }
 
-                @if (!ReadOnly && Callout is { } note && ActiveState is not null && Machine.FindState(ActiveState) is { } at)
+                @if (!ReadOnly && Reading is null && Callout is { } note && ActiveState is not null && Machine.FindState(ActiveState) is { } at)
                 {
                     var k = CalloutScale();
                     var gap = Reach(Machine, at, 1, 0, Style) + 16 * k;
@@ -151,6 +151,9 @@
                         </foreignObject>
                     </g>
                 }
+
+                @* The token that travels along each arrow the computation takes, as in the tutorials. *@
+                <circle data-token r="6" class="lm-token pointer-events-none" />
 
                 @if (placing is { } ghost && placingVisible)
                 {
@@ -211,6 +214,41 @@
             </div>
         }
 
+        @if (Reading is { } reading)
+        {
+            var tm = Machine.Kind == MachineKind.Turing;
+            var cells = tm ? reading.Tape : reading.Input;
+            <div class="pointer-events-none absolute bottom-3 left-1/2 flex w-max max-w-[min(40rem,calc(100%-14rem))] -translate-x-1/2 flex-col gap-1.5 rounded-2xl border border-line bg-card/95 px-3 py-2 shadow-sm">
+                @if (Callout is { } step)
+                {
+                    <p class="text-xs leading-snug">
+                        <span class="font-semibold text-muted">Step @step.Step of @step.LastStep</span>
+                        <span class="ml-1.5 font-mono">@step.Yield</span>
+                        <span class="block text-muted"><MachineText Text="@step.Explanation" /></span>
+                    </p>
+                }
+                <div class="flex items-center gap-2">
+                <span class="shrink-0 font-mono text-sm text-muted">@(tm ? "tape" : "w =")</span>
+                <div class="flex min-w-0 gap-1 overflow-hidden">
+                    @if (cells.Length == 0)
+                    {
+                        <span class="lm-chip text-muted">e</span>
+                    }
+                    @for (var i = 0; i < cells.Length; i++)
+                    {
+                        var next = tm ? i == reading.Head : i == reading.Position;
+                        var read = !tm && i < reading.Position;
+                        <span class="@($"lm-chip {(next ? "is-next" : "")} {(read ? "is-read" : "")}")">@cells[i]</span>
+                    }
+                </div>
+                @if (Outcome is { } verdict)
+                {
+                    <span class="@($"lm-verdict shrink-0 {(verdict == Verdict.Accepted ? "is-accept" : "is-reject")}")">@(verdict == Verdict.Accepted ? "Accepted" : verdict == Verdict.DidNotHalt ? "Did not halt" : "Rejected")</span>
+                }
+                </div>
+            </div>
+        }
+
         @if (!ReadOnly && (selectedState is not null || selectedEdge is not null))
         {
             <div class="inspector-panel absolute right-3 top-3 z-20" style="@InspectorStyle">
@@ -229,6 +267,13 @@
     [Parameter] public StepNote? Callout { get; set; }
     [Parameter] public Verdict? Outcome { get; set; }
     [Parameter] public EventCallback OnChanged { get; set; }
+
+    /// <summary>The configuration being played: its input (or tape) is shown under the diagram.</summary>
+    [Parameter] public Configuration? Reading { get; set; }
+
+    private string? animatedStep;
+
+    private static string EdgeKey(string from, string to) => $"{from}\u2192{to}";
 
     private enum DiagramTool { Select, State, Transition }
 
@@ -405,10 +450,27 @@
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
+        await AnimateStepAsync();
         if (!firstRender) return;
         self = DotNetObjectReference.Create(this);
         await JS.InvokeVoidAsync("profAlan.watchFullscreen", board, self);
         if (!ReadOnly) await JS.InvokeVoidAsync("profAlan.attachWheelZoom", canvas, self);
+    }
+
+    /// <summary>Sends the token along the arrow of the step just taken, once per step.</summary>
+    private async Task AnimateStepAsync()
+    {
+        var step = ActiveRuleId is null ? null : $"{ActiveRuleId}@{Callout?.Step ?? Reading?.Position ?? 0}@{Reading?.Head ?? 0}";
+        if (step == animatedStep) return;
+        animatedStep = step;
+        if (ActiveRuleId is null || Machine.Transitions.FirstOrDefault(t => t.Id == ActiveRuleId) is not { } rule) return;
+        try
+        {
+            await JS.InvokeVoidAsync("profAlan.motion.travelToken", svg, EdgeKey(rule.From, rule.To));
+        }
+        catch (JSException)
+        {
+        }
     }
 
     private RenderFragment StateShape(StateNode s, bool isActive, bool isSelected) => __builder =>

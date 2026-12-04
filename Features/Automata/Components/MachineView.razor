@@ -6,7 +6,7 @@
 }
 else
 {
-    <div class="@DiagramClass"><StateDiagram Machine="Machine" ReadOnly="true" ActiveState="@ActiveState" ActiveRuleId="@ActiveRuleId" Outcome="Outcome" /></div>
+    <div class="@DiagramClass"><StateDiagram Machine="Machine" ReadOnly="true" ActiveState="@ActiveState" ActiveRuleId="@ActiveRuleId" Outcome="Outcome" Reading="Reading" /></div>
 }
 
 @code {
@@ -14,6 +14,7 @@ else
     [Parameter] public string? ActiveState { get; set; }
     [Parameter] public string? ActiveRuleId { get; set; }
     [Parameter] public Verdict? Outcome { get; set; }
+    [Parameter] public Configuration? Reading { get; set; }
 
     /// <summary>Size and background of the diagram area; a PDA's definition takes the height it needs.</summary>
     [Parameter] public string DiagramClass { get; set; } = "h-72 bg-surface/40";
