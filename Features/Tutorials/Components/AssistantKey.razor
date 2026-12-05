@@ -1,0 +1,50 @@
+@using ProfAlan.Features.Tutorials.Services
+@implements IDisposable
+@inject GeminiClient Gemini
+
+@if (Gemini.Ready)
+{
+    <div class="flex items-center gap-2 text-xs text-muted">
+        <Icon Name="key" Class="size-3.5 shrink-0" />
+        <span class="flex-1">Using your own Gemini key, kept in this browser only.</span>
+        <button type="button" class="font-semibold text-fail hover:underline" @onclick="Gemini.ForgetKeyAsync">Remove key</button>
+    </div>
+}
+else
+{
+    <form class="space-y-2" @onsubmit="SaveAsync" @onsubmit:preventDefault="true">
+        <label class="label" for="@id">Use my own key</label>
+        <div class="relative">
+            <Icon Name="key" Class="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted" />
+            <input id="@id" type="password" class="field pl-9" @bind="draft" @bind:event="oninput" placeholder="Enter Gemini API key"
+                   autocomplete="off" spellcheck="false" />
+        </div>
+        <p class="text-xs leading-relaxed text-muted">
+            Create one in <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer" class="underline hover:text-ink">Google AI Studio</a>.
+            It stays in this browser and is never saved to your account.
+        </p>
+        <button type="submit" class="btn btn-primary w-full justify-center" disabled="@string.IsNullOrWhiteSpace(draft)"><Icon Name="check" /> Use this key</button>
+    </form>
+}
+
+@code {
+    private readonly string id = $"gemini-key-{Guid.NewGuid():N}"[..19];
+    private string draft = "";
+
+    protected override async Task OnInitializedAsync()
+    {
+        Gemini.KeyChanged += Refresh;
+        await Gemini.LoadKeyAsync();
+    }
+
+    private async Task SaveAsync()
+    {
+        if (string.IsNullOrWhiteSpace(draft)) return;
+        await Gemini.UseKeyAsync(draft);
+        draft = "";
+    }
+
+    private void Refresh() => InvokeAsync(StateHasChanged);
+
+    public void Dispose() => Gemini.KeyChanged -= Refresh;
+}

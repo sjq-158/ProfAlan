@@ -18,11 +18,12 @@
                 }
                 else
                 {
-                    <span class="badge-warn">Unavailable</span>
+                    <span class="badge-warn">Needs a key</span>
                 }
             </div>
             <div class="space-y-3 p-5 text-sm">
-                <p class="leading-relaxed">Powered by Google Gemini on the free tier. It works right away, with nothing to set up.</p>
+                <p class="leading-relaxed">Powered by Google Gemini with your own API key.</p>
+                <AssistantKey />
             </div>
         </section>
 
@@ -223,6 +224,14 @@
 
     private bool Ready => Gemini.Ready;
 
+    protected override async Task OnInitializedAsync()
+    {
+        Gemini.KeyChanged += Refresh;
+        await Gemini.LoadKeyAsync();
+    }
+
+    private void Refresh() => InvokeAsync(StateHasChanged);
+
     private string PlaygroundHref => problem?.Draft.AnswerKind switch
     {
         AnswerKind.Regex => "playground?kind=regex",
@@ -312,6 +321,7 @@
 
     public void Dispose()
     {
+        Gemini.KeyChanged -= Refresh;
         cancel.Cancel();
         cancel.Dispose();
     }

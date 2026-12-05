@@ -41,6 +41,14 @@ else if (open)
 
     private void Toggle() => open = !open;
 
+    protected override async Task OnInitializedAsync()
+    {
+        Gemini.KeyChanged += Refresh;
+        await Gemini.LoadKeyAsync();
+    }
+
+    private void Refresh() => InvokeAsync(StateHasChanged);
+
     private RenderFragment Panel => __builder =>
     {
         <header class="flex items-center gap-3 bg-ink px-4 py-3 text-surface">
@@ -56,7 +64,12 @@ else if (open)
         </header>
 
         <div data-chat-log class="min-h-0 flex-1 space-y-3 overflow-y-auto px-4 py-4">
-            @if (turns.Count == 0)
+            @if (!Gemini.Ready)
+            {
+                <p class="text-sm text-muted">The assistant runs on your own Gemini API key.</p>
+                <AssistantKey />
+            }
+            else if (turns.Count == 0)
             {
                 <p class="text-sm text-muted">Stuck on something? Ask in your own words. For example:</p>
                 <div class="flex flex-col items-start gap-2">
@@ -86,11 +99,17 @@ else if (open)
         </div>
 
         <form class="flex gap-2 border-t border-line p-3" @onsubmit="() => SendAsync(draft)" @onsubmit:preventDefault="true">
-            <input class="field flex-1" placeholder="@(Gemini.Ready ? "Enter a question" : "The assistant is not available here")" @bind="draft" @bind:event="oninput"
+            <input class="field flex-1" placeholder="@(Gemini.Ready ? "Enter a question" : "Add your key to ask")" @bind="draft" @bind:event="oninput"
                    autocomplete="off" disabled="@(!Gemini.Ready)" aria-label="Your question" />
             <button type="submit" class="btn btn-primary px-3" disabled="@(busy || !Gemini.Ready || string.IsNullOrWhiteSpace(draft))" aria-label="Send"><Icon Name="send" /></button>
         </form>
-        <p class="border-t border-line px-4 py-2 text-[11px] leading-snug text-muted">Ask about automata theory and formal languages. Other topics and attempts to change how the assistant works are refused.</p>
+        <div class="space-y-1.5 border-t border-line px-4 py-2 text-[11px] leading-snug text-muted">
+            <p>Ask about automata theory and formal languages. Other topics and attempts to change how the assistant works are refused.</p>
+            @if (Gemini.Ready)
+            {
+                <AssistantKey />
+            }
+        </div>
     };
 
     private async Task SendAsync(string text)
@@ -134,6 +153,7 @@ else if (open)
 
     public void Dispose()
     {
+        Gemini.KeyChanged -= Refresh;
         cancel.Cancel();
         cancel.Dispose();
     }

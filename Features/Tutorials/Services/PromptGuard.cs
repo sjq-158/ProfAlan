@@ -18,7 +18,7 @@ public static partial class PromptGuard
     public const string CloseTag = "</student_message>";
 
     public static string SystemRules(string topic) => $"""
-        You are ProfAlan, a tutor for automata theory and formal languages. The student is reading the tutorial "{Clean(topic, 80)}".
+        You are ProfAlan, a tutor for automata theory and formal languages. The student is working on "{Clean(topic, 80)}".
         Use the notation of Lewis and Papadimitriou: e for the empty string, + for union in regular expressions, grammars like S → aSb | e, and # as the
         Turing machine blank. Answer in at most 150 words of plain sentences, with short examples over {"{a, b}"} when they help.
 
