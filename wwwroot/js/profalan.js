@@ -329,38 +329,54 @@ window.profAlan = {
             return { dispose: function () { alive = false; io.disconnect(); } };
         },
 
-        // A clock that only advances while the element is on screen and the tab is visible.
+        // A clock that only advances while the element is on screen and the tab is visible. Each session
+        // can be stopped on its own, so a slide's run ends the moment the user moves to another slide.
         clock: function (root) {
             var c = { alive: true, visible: true };
             var io = new IntersectionObserver(function (entries) { c.visible = entries[0].isIntersecting; });
             io.observe(root);
-            c.run = function (ms, onFrame) {
-                return new Promise(function (resolve) {
-                    var elapsed = 0;
-                    var last = performance.now();
-                    var tick = function (now) {
-                        if (!c.alive) return resolve();
-                        if (c.visible && !document.hidden) elapsed += now - last;
-                        last = now;
-                        var t = Math.min(elapsed / ms, 1);
-                        if (onFrame) onFrame(t);
-                        if (t >= 1) resolve(); else requestAnimationFrame(tick);
-                    };
-                    requestAnimationFrame(tick);
-                });
+            c.session = function () {
+                var s = { alive: true };
+                s.live = function () { return s.alive && c.alive; };
+                s.run = function (ms, onFrame) {
+                    return new Promise(function (resolve) {
+                        var elapsed = 0;
+                        var last = performance.now();
+                        var tick = function (now) {
+                            if (!s.live()) return resolve();
+                            if (c.visible && !document.hidden) elapsed += now - last;
+                            last = now;
+                            var t = Math.min(elapsed / ms, 1);
+                            if (onFrame) onFrame(t);
+                            if (t >= 1) resolve(); else requestAnimationFrame(tick);
+                        };
+                        requestAnimationFrame(tick);
+                    });
+                };
+                return s;
             };
             c.dispose = function () { c.alive = false; io.disconnect(); };
             return c;
         },
 
-        // The landing page's NFA, PDA, Turing machine and grammar demos, each looping on its own inputs.
-        showcase: function (root) {
+        // The landing page carousel: each slide plays one input, then the next slide comes in.
+        carousel: function (root) {
             var motion = profAlan.motion;
-            var clocks = [];
+            var clock = motion.clock(root);
+            var track = root.querySelector("[data-track]");
+            var slides = root.querySelectorAll("[data-demo]");
+            var tabs = root.querySelectorAll("[data-goto]");
+            var reduced = motion.reduced();
+            var index = 0;
+            var visits = Array.prototype.map.call(slides, function () { return 0; });
+            var session = null;
+            var timer = 0;
+
             var ease = function (t) { return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2; };
             var pop = [{ opacity: 0, transform: "scale(.6)" }, { opacity: 1, transform: "scale(1.08)", offset: 0.6 }, { transform: "scale(1)" }];
-
+            var bump = function (el) { el.animate([{ transform: "scale(1.18)" }, { transform: "scale(1)" }], { duration: 420, easing: "cubic-bezier(.34,1.56,.64,1)" }); };
             var chipsFor = function (box, word) {
+                box.getAnimations().forEach(function (a) { a.cancel(); });
                 box.innerHTML = word.split("").map(function (c) { return '<span class="lm-chip">' + c + "</span>"; }).join("");
                 Array.prototype.forEach.call(box.children, function (cell, i) {
                     cell.animate([{ opacity: 0, transform: "translateY(8px)" }, { opacity: 1, transform: "none" }],
@@ -368,192 +384,221 @@ window.profAlan = {
                 });
                 return box.children;
             };
-            var verdictOf = function (card) {
-                var el = card.querySelector("[data-verdict]");
-                return {
-                    clear: function () { el.className = "lm-verdict"; el.textContent = ""; },
-                    show: function (ok, text) {
-                        el.textContent = text || (ok ? "Accepted" : "Rejected");
-                        el.className = "lm-verdict " + (ok ? "is-accept" : "is-reject");
-                        el.animate(pop, { duration: 500, easing: "cubic-bezier(.2,.7,.2,1)" });
-                    }
-                };
+            var reset = function (card) {
+                card.querySelectorAll("[data-state]").forEach(function (s) { s.classList.remove("is-active", "is-accept", "is-reject"); });
+                card.querySelectorAll("[data-edge]").forEach(function (e) { e.classList.remove("is-hot"); });
+                card.querySelectorAll("circle.lm-token:not([data-token])").forEach(function (t) { t.remove(); });
+                card.querySelectorAll("[data-token]").forEach(function (t) { t.style.opacity = "0"; });
+                var v = card.querySelector("[data-verdict]");
+                v.className = "lm-verdict";
+                v.textContent = "";
             };
-            var travel = function (clock, token, path, ms) {
+            var verdict = function (card, ok, text) {
+                var v = card.querySelector("[data-verdict]");
+                v.textContent = text || (ok ? "Accepted" : "Rejected");
+                v.className = "lm-verdict " + (ok ? "is-accept" : "is-reject");
+                v.animate(pop, { duration: 500, easing: "cubic-bezier(.2,.7,.2,1)" });
+            };
+            var travel = function (s, token, path, ms) {
                 var length = path.getTotalLength();
                 token.style.opacity = "1";
                 path.classList.add("is-hot");
-                return clock.run(ms, function (t) {
+                return s.run(ms, function (t) {
                     var p = path.getPointAtLength(ease(t) * length);
                     token.setAttribute("cx", p.x);
                     token.setAttribute("cy", p.y);
                 }).then(function () { token.style.opacity = "0"; path.classList.remove("is-hot"); });
             };
-            var bump = function (el) { el.animate([{ transform: "scale(1.18)" }, { transform: "scale(1)" }], { duration: 420, easing: "cubic-bezier(.34,1.56,.64,1)" }); };
-            var fadeOut = function (el) { return el.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 300, fill: "forwards" }).finished.then(function () { el.getAnimations().forEach(function (a) { a.cancel(); }); }); };
-
-            var nfa = async function (card, clock) {
-                var svg = card.querySelector("svg");
-                var chips = card.querySelector("[data-chips]");
-                var setText = card.querySelector("[data-set]");
-                var verdict = verdictOf(card);
-                var delta = { q0: { a: [["q0-q0", "q0"], ["q0-q1", "q1"]], b: [["q0-q0", "q0"]] }, q1: { b: [["q1-q2", "q2"]] }, q2: {} };
-                var state = function (n) { return svg.querySelector('[data-state="' + n + '"]'); };
-                var mark = function (set) {
-                    svg.querySelectorAll("[data-state]").forEach(function (s) { s.classList.toggle("is-active", set.indexOf(s.dataset.state) >= 0); });
-                    setText.textContent = set.length ? "{" + set.join(", ") + "}" : "∅";
-                };
-                for (var n = 0; clock.alive; n++) {
-                    var word = ["bab", "aba", "aab"][n % 3];
-                    svg.querySelectorAll("[data-state]").forEach(function (s) { s.classList.remove("is-accept", "is-reject"); });
-                    verdict.clear();
-                    var cells = chipsFor(chips, word);
-                    var current = ["q0"];
-                    mark(current);
-                    await clock.run(800);
-                    for (var i = 0; i < word.length && clock.alive; i++) {
-                        cells[i].classList.add("is-next");
-                        await clock.run(300);
-                        var moves = [];
-                        current.forEach(function (s) {
-                            var options = delta[s][word[i]] || [];
-                            if (!options.length) state(s).animate([{ opacity: 1 }, { opacity: 0.25 }, { opacity: 1 }], { duration: 700 });
-                            options.forEach(function (m) { moves.push(m); });
-                        });
-                        svg.querySelectorAll("[data-state]").forEach(function (s) { s.classList.remove("is-active"); });
-                        await Promise.all(moves.map(function (m) {
-                            var token = document.createElementNS("http://www.w3.org/2000/svg", "circle");
-                            token.setAttribute("r", "5");
-                            token.setAttribute("class", "lm-token");
-                            svg.appendChild(token);
-                            return travel(clock, token, svg.querySelector('[data-edge="' + m[0] + '"]'), 760).then(function () { token.remove(); });
-                        }));
-                        current = moves.map(function (m) { return m[1]; }).filter(function (s, k, all) { return all.indexOf(s) === k; }).sort();
-                        mark(current);
-                        current.forEach(function (s) { bump(state(s)); });
-                        cells[i].classList.remove("is-next");
-                        cells[i].classList.add("is-read");
-                    }
-                    if (!clock.alive) return;
-                    var ok = current.indexOf("q2") >= 0;
-                    if (ok) state("q2").classList.add("is-accept");
-                    verdict.show(ok);
-                    await clock.run(2200);
-                    await fadeOut(chips);
-                }
+            var finish = async function (card, s, ok, text) {
+                if (!s.live()) return;
+                verdict(card, ok, text);
+                await s.run(2400);
             };
 
-            var pda = async function (card, clock) {
+            var dfa = async function (card, s, n) {
                 var svg = card.querySelector("svg");
-                var chips = card.querySelector("[data-chips]");
+                var delta = JSON.parse(card.getAttribute("data-delta"));
+                var words = JSON.parse(card.getAttribute("data-words"));
+                var finals = card.getAttribute("data-final").split(",");
+                var token = svg.querySelector("[data-token]");
+                var state = function (name) { return svg.querySelector('[data-state="' + name + '"]'); };
+                if (n === 0) {
+                    svg.querySelectorAll("[data-edge]").forEach(function (path, i) {
+                        var length = path.getTotalLength();
+                        path.style.strokeDasharray = length;
+                        path.animate([{ strokeDashoffset: length }, { strokeDashoffset: 0 }],
+                            { duration: 800, delay: 250 + i * 110, easing: "cubic-bezier(.2,.7,.2,1)", fill: "both" })
+                            .finished.then(function () { path.style.strokeDasharray = ""; });
+                    });
+                    svg.querySelectorAll("[data-state], [data-start]").forEach(function (g, i) {
+                        g.animate([{ opacity: 0, transform: "scale(.3)" }, { opacity: 1, transform: "scale(1)" }],
+                            { duration: 650, delay: i * 140, easing: "cubic-bezier(.34,1.56,.64,1)", fill: "backwards" });
+                    });
+                    await s.run(1700);
+                }
+                var word = words[n % words.length];
+                var cells = chipsFor(card.querySelector("[data-chips]"), word);
+                var current = "q0";
+                state(current).classList.add("is-active");
+                await s.run(700);
+                for (var i = 0; i < word.length && s.live(); i++) {
+                    cells[i].classList.add("is-next");
+                    await s.run(300);
+                    var move = delta[current][word[i]];
+                    state(current).classList.remove("is-active");
+                    await travel(s, token, svg.querySelector('[data-edge="' + move[0] + '"]'), 760);
+                    cells[i].classList.remove("is-next");
+                    cells[i].classList.add("is-read");
+                    current = move[1];
+                    state(current).classList.add("is-active");
+                    bump(state(current));
+                }
+                if (!s.live()) return;
+                var ok = finals.indexOf(current) >= 0;
+                state(current).classList.add(ok ? "is-accept" : "is-reject");
+                await finish(card, s, ok);
+            };
+
+            var nfa = async function (card, s, n) {
+                var svg = card.querySelector("svg");
+                var setText = card.querySelector("[data-set]");
+                var delta = { q0: { a: [["q0-q0", "q0"], ["q0-q1", "q1"]], b: [["q0-q0", "q0"]] }, q1: { b: [["q1-q2", "q2"]] }, q2: {} };
+                var state = function (name) { return svg.querySelector('[data-state="' + name + '"]'); };
+                var mark = function (set) {
+                    svg.querySelectorAll("[data-state]").forEach(function (g) { g.classList.toggle("is-active", set.indexOf(g.dataset.state) >= 0); });
+                    setText.textContent = set.length ? "{" + set.join(", ") + "}" : "∅";
+                };
+                var word = ["bab", "aba", "aab"][n % 3];
+                var cells = chipsFor(card.querySelector("[data-chips]"), word);
+                var current = ["q0"];
+                mark(current);
+                await s.run(800);
+                for (var i = 0; i < word.length && s.live(); i++) {
+                    cells[i].classList.add("is-next");
+                    await s.run(300);
+                    var moves = [];
+                    current.forEach(function (q) {
+                        var options = delta[q][word[i]] || [];
+                        if (!options.length) state(q).animate([{ opacity: 1 }, { opacity: 0.25 }, { opacity: 1 }], { duration: 700 });
+                        options.forEach(function (m) { moves.push(m); });
+                    });
+                    svg.querySelectorAll("[data-state]").forEach(function (g) { g.classList.remove("is-active"); });
+                    await Promise.all(moves.map(function (m) {
+                        var token = document.createElementNS("http://www.w3.org/2000/svg", "circle");
+                        token.setAttribute("r", "5");
+                        token.setAttribute("class", "lm-token");
+                        svg.appendChild(token);
+                        return travel(s, token, svg.querySelector('[data-edge="' + m[0] + '"]'), 760).then(function () { token.remove(); });
+                    }));
+                    if (!s.live()) return;
+                    current = moves.map(function (m) { return m[1]; }).filter(function (q, k, all) { return all.indexOf(q) === k; }).sort();
+                    mark(current);
+                    current.forEach(function (q) { bump(state(q)); });
+                    cells[i].classList.remove("is-next");
+                    cells[i].classList.add("is-read");
+                }
+                if (!s.live()) return;
+                var ok = current.indexOf("q2") >= 0;
+                if (ok) state("q2").classList.add("is-accept");
+                await finish(card, s, ok);
+            };
+
+            var pda = async function (card, s, n) {
+                var svg = card.querySelector("svg");
                 var stack = card.querySelector("[data-stack]");
                 var token = svg.querySelector("[data-token]");
-                var verdict = verdictOf(card);
-                var state = function (n) { return svg.querySelector('[data-state="' + n + '"]'); };
-                var edge = function (id) { return svg.querySelector('[data-edge="' + id + '"]'); };
+                var state = function (name) { return svg.querySelector('[data-state="' + name + '"]'); };
                 var go = async function (from, to, id) {
                     state(from).classList.remove("is-active");
-                    await travel(clock, token, edge(id), 700);
+                    await travel(s, token, svg.querySelector('[data-edge="' + id + '"]'), 700);
                     state(to).classList.add("is-active");
                     bump(state(to));
                 };
-                for (var n = 0; clock.alive; n++) {
-                    var word = ["aabb", "aab", "aaabbb"][n % 3];
-                    svg.querySelectorAll("[data-state]").forEach(function (s) { s.classList.remove("is-active", "is-accept", "is-reject"); });
-                    verdict.clear();
-                    stack.innerHTML = "";
-                    var cells = chipsFor(chips, word);
-                    var current = "p";
-                    var ok = true;
-                    state("p").classList.add("is-active");
-                    await clock.run(800);
-                    for (var i = 0; i < word.length && clock.alive; i++) {
-                        cells[i].classList.add("is-next");
-                        await clock.run(300);
-                        if (word[i] === "a" && current === "p") {
-                            await go("p", "p", "p-p");
-                            var item = document.createElement("span");
-                            item.className = "lm-chip";
-                            item.textContent = "a";
-                            stack.appendChild(item);
-                            item.animate([{ opacity: 0, transform: "translateY(-24px)" }, { opacity: 1, transform: "none" }], { duration: 380, easing: "cubic-bezier(.2,.7,.2,1)" });
-                        } else {
-                            if (current === "p") { await go("p", "q", "p-q"); current = "q"; }
-                            var top = stack.lastElementChild;
-                            if (word[i] !== "b" || !top) { ok = false; break; }
-                            await go("q", "q", "q-q");
-                            await top.animate([{ opacity: 1 }, { opacity: 0, transform: "translateY(-24px)" }], { duration: 320, fill: "forwards" }).finished;
-                            top.remove();
-                        }
-                        cells[i].classList.remove("is-next");
-                        cells[i].classList.add("is-read");
+                var word = ["aabb", "aab", "aaabbb"][n % 3];
+                stack.innerHTML = "";
+                var cells = chipsFor(card.querySelector("[data-chips]"), word);
+                var current = "p";
+                var ok = true;
+                state("p").classList.add("is-active");
+                await s.run(800);
+                for (var i = 0; i < word.length && s.live(); i++) {
+                    cells[i].classList.add("is-next");
+                    await s.run(300);
+                    if (word[i] === "a" && current === "p") {
+                        await go("p", "p", "p-p");
+                        if (!s.live()) return;
+                        var item = document.createElement("span");
+                        item.className = "lm-chip";
+                        item.textContent = "a";
+                        stack.appendChild(item);
+                        item.animate([{ opacity: 0, transform: "translateY(-24px)" }, { opacity: 1, transform: "none" }], { duration: 380, easing: "cubic-bezier(.2,.7,.2,1)" });
+                    } else {
+                        if (current === "p") { await go("p", "q", "p-q"); current = "q"; }
+                        var top = stack.lastElementChild;
+                        if (word[i] !== "b" || !top) { ok = false; break; }
+                        await go("q", "q", "q-q");
+                        if (!s.live()) return;
+                        await top.animate([{ opacity: 1 }, { opacity: 0, transform: "translateY(-24px)" }], { duration: 320, fill: "forwards" }).finished;
+                        top.remove();
                     }
-                    if (!clock.alive) return;
-                    if (ok && current === "p") { await go("p", "q", "p-q"); current = "q"; }
-                    ok = ok && current === "q" && !stack.children.length;
-                    state(current).classList.add(ok ? "is-accept" : "is-reject");
-                    verdict.show(ok, ok ? "Accepted" : "Rejected: " + (stack.children.length ? "stack not empty" : "stuck"));
-                    await clock.run(2400);
-                    await fadeOut(chips);
+                    cells[i].classList.remove("is-next");
+                    cells[i].classList.add("is-read");
                 }
+                if (!s.live()) return;
+                if (ok && current === "p") { await go("p", "q", "p-q"); current = "q"; }
+                ok = ok && current === "q" && !stack.children.length;
+                state(current).classList.add(ok ? "is-accept" : "is-reject");
+                await finish(card, s, ok, ok ? "Accepted" : "Rejected: " + (stack.children.length ? "stack not empty" : "stuck"));
             };
 
-            var tm = async function (card, clock) {
+            var tm = async function (card, s, n) {
                 var tape = card.querySelector("[data-tape]");
                 var head = card.querySelector("[data-head]");
                 var stateText = card.querySelector("[data-tm-state]");
                 var rule = card.querySelector("[data-rule]");
-                var verdict = verdictOf(card);
                 var arrows = { R: "→", L: "←", S: "–" };
                 var delta = {
                     s: { "0": ["s", "0", "R"], "1": ["s", "1", "R"], "⊔": ["c", "⊔", "L"] },
                     c: { "1": ["c", "0", "L"], "0": ["h", "1", "S"], "⊔": ["h", "1", "S"] }
                 };
                 var moveHead = function (i) {
-                    var cell = tape.children[i];
-                    head.style.transform = "translateX(" + cell.offsetLeft + "px)";
+                    head.style.transform = "translateX(" + tape.children[i].offsetLeft + "px)";
                     Array.prototype.forEach.call(tape.children, function (c, k) { c.classList.toggle("is-next", k === i); });
                 };
-                for (var n = 0; clock.alive; n++) {
-                    var word = ["1011", "111", "100"][n % 3];
-                    verdict.clear();
-                    rule.textContent = "";
-                    chipsFor(tape, "⊔" + word + "⊔");
-                    var pos = 1;
-                    var q = "s";
-                    stateText.textContent = q;
-                    moveHead(pos);
-                    await clock.run(900);
-                    while (q !== "h" && clock.alive) {
-                        var cell = tape.children[pos];
-                        var act = delta[q][cell.textContent];
-                        rule.textContent = "δ(" + q + ", " + cell.textContent + ") = (" + act[0] + ", " + act[1] + ", " + arrows[act[2]] + ")";
-                        if (act[1] !== cell.textContent) {
-                            cell.textContent = act[1];
-                            cell.animate([{ transform: "rotateX(90deg)" }, { transform: "none" }], { duration: 380 });
-                        }
-                        q = act[0];
-                        stateText.textContent = q;
-                        await clock.run(450);
-                        if (act[2] === "R") pos++;
-                        if (act[2] === "L") pos--;
-                        moveHead(pos);
-                        await clock.run(650);
+                var word = ["1011", "111", "100"][n % 3];
+                rule.textContent = "";
+                chipsFor(tape, "⊔" + word + "⊔");
+                var pos = 1;
+                var q = "s";
+                stateText.textContent = q;
+                moveHead(pos);
+                await s.run(900);
+                while (q !== "h" && s.live()) {
+                    var cell = tape.children[pos];
+                    var act = delta[q][cell.textContent];
+                    rule.textContent = "δ(" + q + ", " + cell.textContent + ") = (" + act[0] + ", " + act[1] + ", " + arrows[act[2]] + ")";
+                    if (act[1] !== cell.textContent) {
+                        cell.textContent = act[1];
+                        cell.animate([{ transform: "rotateX(90deg)" }, { transform: "none" }], { duration: 380 });
                     }
-                    if (!clock.alive) return;
-                    var result = Array.prototype.map.call(tape.children, function (c) { return c.textContent; }).join("").replace(/⊔/g, "");
-                    verdict.show(true, "Halted: " + word + " + 1 = " + result);
-                    await clock.run(2600);
-                    await fadeOut(tape);
+                    q = act[0];
+                    stateText.textContent = q;
+                    await s.run(450);
+                    if (act[2] === "R") pos++;
+                    if (act[2] === "L") pos--;
+                    moveHead(pos);
+                    await s.run(650);
                 }
+                if (!s.live()) return;
+                var result = Array.prototype.map.call(tape.children, function (c) { return c.textContent; }).join("").replace(/⊔/g, "");
+                await finish(card, s, true, "Halted: " + word + " + 1 = " + result);
             };
 
-            var cfg = async function (card, clock) {
+            var cfg = async function (card, s, n) {
                 var list = card.querySelector("[data-derivation]");
                 var rules = card.querySelectorAll("[data-rule-index]");
-                var verdict = verdictOf(card);
                 var bodies = ["aSa", "bSb", "a", "b", ""];
-                var derivations = [["abba", [0, 1, 4]], ["babab", [1, 0, 3]], ["aba", [0, 3]]];
+                var d = [["abba", [0, 1, 4]], ["babab", [1, 0, 3]], ["aba", [0, 3]]][n % 3];
                 var line = function (form, from, length) {
                     var li = document.createElement("li");
                     li.innerHTML = (list.children.length ? '<span class="text-muted">⇒ </span>' : '<span class="text-muted">&nbsp;&nbsp;</span>') +
@@ -565,42 +610,64 @@ window.profAlan = {
                     li.animate([{ opacity: 0, transform: "translateY(6px)" }, { opacity: 1, transform: "none" }], { duration: 350, easing: "cubic-bezier(.2,.7,.2,1)" });
                     return li;
                 };
-                for (var n = 0; clock.alive; n++) {
-                    var d = derivations[n % derivations.length];
-                    verdict.clear();
-                    list.innerHTML = "";
-                    var form = "S";
-                    var last = line(form, -1, 0);
-                    await clock.run(900);
-                    for (var i = 0; i < d[1].length && clock.alive; i++) {
-                        var r = d[1][i];
-                        var at = form.indexOf("S");
-                        rules[r].classList.add("is-used");
-                        last.querySelectorAll(".demo-var")[0].classList.add("is-hot");
-                        await clock.run(700);
-                        form = form.slice(0, at) + bodies[r] + form.slice(at + 1);
-                        last = line(form || "e", at, bodies[r].length);
-                        await clock.run(650);
-                        rules[r].classList.remove("is-used");
-                        await clock.run(250);
-                    }
-                    if (!clock.alive) return;
-                    verdict.show(true, d[0] + " ∈ L(G)");
-                    await clock.run(2600);
-                    await fadeOut(list);
+                rules.forEach(function (r) { r.classList.remove("is-used"); });
+                list.innerHTML = "";
+                var form = "S";
+                var last = line(form, -1, 0);
+                await s.run(900);
+                for (var i = 0; i < d[1].length && s.live(); i++) {
+                    var r = d[1][i];
+                    var at = form.indexOf("S");
+                    rules[r].classList.add("is-used");
+                    last.querySelector(".demo-var").classList.add("is-hot");
+                    await s.run(700);
+                    if (!s.live()) return;
+                    form = form.slice(0, at) + bodies[r] + form.slice(at + 1);
+                    last = line(form || "e", at, bodies[r].length);
+                    await s.run(650);
+                    rules[r].classList.remove("is-used");
+                    await s.run(250);
                 }
+                await finish(card, s, true, d[0] + " ∈ L(G)");
             };
 
-            var demos = { nfa: nfa, pda: pda, tm: tm, cfg: cfg };
-            root.querySelectorAll("[data-demo]").forEach(function (card) {
-                var clock = motion.clock(card);
-                clocks.push(clock);
-                if (!motion.reduced()) demos[card.dataset.demo](card, clock);
-                else if (card.dataset.demo === "tm") chipsFor(card.querySelector("[data-tape]"), "⊔1011⊔");
-                else if (card.dataset.demo === "cfg") card.querySelector("[data-derivation]").innerHTML = "<li>S ⇒ aSa ⇒ abSba ⇒ abba</li>";
-            });
-            return { dispose: function () { clocks.forEach(function (c) { c.dispose(); }); } };
+            var demos = { dfa: dfa, nfa: nfa, pda: pda, tm: tm, cfg: cfg };
 
+            var show = function (i) {
+                index = (i + slides.length) % slides.length;
+                track.style.transform = "translateX(" + (-100 * index) + "%)";
+                slides.forEach(function (slide, k) { slide.inert = k !== index; });
+                tabs.forEach(function (tab) { tab.setAttribute("aria-selected", Number(tab.dataset.goto) === index ? "true" : "false"); });
+            };
+            var cycle = async function () {
+                var s = session = clock.session();
+                var card = slides[index];
+                reset(card);
+                await demos[card.dataset.demo](card, s, visits[index]++);
+                if (!s.live()) return;
+                show(index + 1);
+                timer = setTimeout(cycle, 650);
+            };
+            var go = function (i) {
+                if (session) session.alive = false;
+                clearTimeout(timer);
+                show(i);
+                if (!reduced) timer = setTimeout(cycle, 650);
+            };
+
+            tabs.forEach(function (tab) { tab.addEventListener("click", function () { go(Number(tab.dataset.goto)); }); });
+            root.querySelector("[data-prev]").addEventListener("click", function () { go(index - 1); });
+            root.querySelector("[data-next]").addEventListener("click", function () { go(index + 1); });
+
+            show(0);
+            if (!reduced) cycle();
+            else {
+                chipsFor(root.querySelector("[data-tape]"), "⊔1011⊔");
+                root.querySelector("[data-derivation]").innerHTML = "<li>S ⇒ aSa ⇒ abSba ⇒ abba</li>";
+                root.querySelector('[data-demo="dfa"] [data-state="q0"]').classList.add("is-active");
+            }
+
+            return { dispose: function () { clearTimeout(timer); if (session) session.alive = false; clock.dispose(); } };
         }
     }
 };

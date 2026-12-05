@@ -1,8 +1,8 @@
 @implements IAsyncDisposable
 @inject IJSRuntime JS
 
-<figure @ref="root" class="live-machine rounded-2xl border border-line bg-card px-6 pb-6 pt-5 shadow-sm"
-        data-delta="@Delta" data-words="@Words" data-final="q2" aria-label="A DFA for strings ending in bb reading sample inputs">
+<figure @ref="root" class="@(Autoplay ? "live-machine rounded-2xl border border-line bg-card px-6 pb-6 pt-5 shadow-sm" : "live-machine")"
+        data-demo="@(Autoplay ? null : "dfa")" data-delta="@Delta" data-words="@Words" data-final="q2" aria-label="A DFA for strings ending in bb reading sample inputs">
     <div class="flex flex-wrap items-center justify-between gap-3">
         <p class="font-mono text-sm">L = { w ∈ {a, b}* | w ends in bb }</p>
         <span data-verdict class="lm-verdict"></span>
@@ -57,6 +57,8 @@
 </figure>
 
 @code {
+    [Parameter] public bool Autoplay { get; set; } = true;
+
     private static readonly (string Name, int X)[] States = [("q0", 100), ("q1", 280), ("q2", 460)];
 
     private const string Delta = """{"q0":{"a":["q0-a","q0"],"b":["q0-b","q1"]},"q1":{"a":["q1-a","q0"],"b":["q1-b","q2"]},"q2":{"a":["q2-a","q0"],"b":["q2-b","q2"]}}""";
@@ -67,7 +69,7 @@
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        if (firstRender) run = await JS.InvokeAsync<IJSObjectReference>("profAlan.motion.liveMachine", root);
+        if (firstRender && Autoplay) run = await JS.InvokeAsync<IJSObjectReference>("profAlan.motion.liveMachine", root);
     }
 
     public async ValueTask DisposeAsync()

@@ -1,0 +1,178 @@
+@implements IAsyncDisposable
+@inject IJSRuntime JS
+
+<div @ref="root" class="rounded-2xl border border-line bg-card text-left shadow-sm">
+    <div class="flex items-center justify-between gap-2 border-b border-line px-3 py-3 sm:px-4">
+        <div role="tablist" aria-label="Models" class="flex flex-wrap gap-0.5 sm:gap-1">
+            @for (var i = 0; i < Models.Length; i++)
+            {
+                <button type="button" role="tab" data-goto="@i" class="demo-tab" aria-selected="@(i == 0 ? "true" : "false")" title="@Models[i].Name">@Models[i].Short</button>
+            }
+        </div>
+        <div class="flex shrink-0 gap-1">
+            <button type="button" data-prev class="btn-icon size-8" title="Previous" aria-label="Previous model"><Icon Name="arrow-left" Class="size-4" /></button>
+            <button type="button" data-next class="btn-icon size-8" title="Next" aria-label="Next model"><Icon Name="arrow-right" Class="size-4" /></button>
+        </div>
+    </div>
+    <div class="overflow-hidden">
+        <div data-track class="demo-track">
+            <LiveMachine Autoplay="false" />
+            <figure data-demo="nfa" class="live-machine" aria-label="An NFA following every possible path at once">
+                <div class="flex min-h-7 flex-wrap items-center justify-between gap-3">
+                    <p class="font-mono text-sm">L = { w ∈ {a, b}* | w ends in ab }</p>
+                    <span data-verdict class="lm-verdict"></span>
+                </div>
+                <svg viewBox="0 0 360 150" class="mx-auto mt-2 w-full max-w-xl" aria-hidden="true">
+                    <defs>
+                        <marker id="demo-arrow-nfa" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="11" markerHeight="11" orient="auto-start-reverse">
+                            <path d="M0 0 10 5 0 10z" fill="currentColor" />
+                        </marker>
+                    </defs>
+                    <g class="text-ink" fill="none" stroke="currentColor" stroke-width="1.6" marker-end="url(#demo-arrow-nfa)">
+                        <path data-edge="q0-q0" d="M55 92 C40 50 80 50 65 92" />
+                        <path data-edge="q0-q1" d="M69 100 L171 100" />
+                        <path data-edge="q1-q2" d="M189 100 L288 100" />
+                    </g>
+                    <path class="text-ink" d="M34 90 L47 100 L34 110" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" />
+                    <g class="fill-current font-mono text-[15px] text-muted" text-anchor="middle">
+                        <text x="60" y="46">a, b</text>
+                        <text x="120" y="90">a</text>
+                        <text x="240" y="90">b</text>
+                    </g>
+                    @foreach (var (name, x) in NfaStates)
+                    {
+                        <g data-state="@name" class="lm-state">
+                            @if (name == "q2")
+                            {
+                                <circle cx="@x" cy="100" r="11.5" class="lm-ring" />
+                            }
+                            <circle cx="@x" cy="100" r="7" class="lm-dot" />
+                            <text x="@x" y="126" text-anchor="middle" class="font-mono text-[14px]">@name</text>
+                        </g>
+                    }
+                </svg>
+                <div class="demo-foot">
+                    <div data-chips class="flex min-h-10 gap-1.5"></div>
+                    <span class="font-mono text-sm text-muted">active = <span data-set class="text-ink">{q0}</span></span>
+                </div>
+            </figure>
+
+            <figure data-demo="pda" class="live-machine" aria-label="A PDA pushing and popping its stack">
+                <div class="flex min-h-7 flex-wrap items-center justify-between gap-3">
+                    <p class="font-mono text-sm">L = { aⁿbⁿ | n ≥ 1 }</p>
+                    <span data-verdict class="lm-verdict"></span>
+                </div>
+                <div class="mt-2 flex items-end gap-4">
+                    <svg viewBox="0 0 340 150" class="mx-auto min-w-0 max-w-lg flex-1" aria-hidden="true">
+                        <defs>
+                            <marker id="demo-arrow-pda" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="11" markerHeight="11" orient="auto-start-reverse">
+                                <path d="M0 0 10 5 0 10z" fill="currentColor" />
+                            </marker>
+                        </defs>
+                        <g class="text-ink" fill="none" stroke="currentColor" stroke-width="1.6" marker-end="url(#demo-arrow-pda)">
+                            <path data-edge="p-p" d="M75 92 C60 50 100 50 85 92" />
+                            <path data-edge="p-q" d="M89 100 L248 100" />
+                            <path data-edge="q-q" d="M255 92 C240 50 280 50 265 92" />
+                        </g>
+                        <path class="text-ink" d="M54 90 L67 100 L54 110" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" />
+                        <g class="fill-current font-mono text-[14px] text-muted" text-anchor="middle">
+                            <text x="80" y="46">a, e → a</text>
+                            <text x="170" y="90">e, e → e</text>
+                            <text x="260" y="46">b, a → e</text>
+                        </g>
+                        @foreach (var (name, x) in PdaStates)
+                        {
+                            <g data-state="@name" class="lm-state">
+                                @if (name == "q")
+                                {
+                                    <circle cx="@x" cy="100" r="11.5" class="lm-ring" />
+                                }
+                                <circle cx="@x" cy="100" r="7" class="lm-dot" />
+                                <text x="@x" y="126" text-anchor="middle" class="font-mono text-[14px]">@name</text>
+                            </g>
+                        }
+                        <circle data-token r="5" cx="80" cy="100" class="lm-token" />
+                    </svg>
+                    <div class="flex w-14 shrink-0 flex-col items-center">
+                        <div data-stack class="demo-stack"></div>
+                        <span class="mt-1 text-xs text-muted">stack</span>
+                    </div>
+                </div>
+                <div class="demo-foot">
+                    <div data-chips class="flex min-h-10 gap-1.5"></div>
+                </div>
+            </figure>
+
+            <figure data-demo="tm" class="live-machine" aria-label="A Turing machine adding one to a binary number">
+                <div class="flex min-h-7 flex-wrap items-center justify-between gap-3">
+                    <p class="font-mono text-sm">Add one to a binary number</p>
+                    <span data-verdict class="lm-verdict"></span>
+                </div>
+                <div class="flex flex-1 flex-col justify-center py-4">
+                    <div class="relative mx-auto pt-7">
+                        <span data-head class="demo-head-marker" aria-hidden="true">▼</span>
+                        <div data-tape class="flex gap-1.5"></div>
+                    </div>
+                </div>
+                <div class="demo-foot">
+                    <span class="font-mono text-sm text-muted">state <span data-tm-state class="text-ink">s</span></span>
+                    <span data-rule class="font-mono text-sm"></span>
+                </div>
+            </figure>
+
+            <figure data-demo="cfg" class="live-machine" aria-label="A context-free grammar deriving a palindrome">
+                <div class="flex min-h-7 flex-wrap items-center justify-between gap-3">
+                    <p class="font-mono text-sm">
+                        S →
+                        @for (var i = 0; i < CfgRules.Length; i++)
+                        {
+                            @if (i > 0)
+                            {
+                                <span class="text-muted"> | </span>
+                            }
+                            <span data-rule-index="@i" class="demo-rule">@CfgRules[i]</span>
+                        }
+                    </p>
+                    <span data-verdict class="lm-verdict"></span>
+                </div>
+                <div class="flex flex-1 items-center justify-center py-4">
+                    <ol data-derivation class="space-y-2 font-mono text-xl"></ol>
+                </div>
+                <p class="demo-foot text-sm text-muted">One rule at a time, the leftmost S is rewritten until only terminals remain.</p>
+            </figure>
+        </div>
+    </div>
+</div>
+
+@code {
+    private static readonly (string Short, string Name)[] Models =
+    [
+        ("DFA", "Deterministic finite automaton"), ("NFA", "Nondeterministic finite automaton"),
+        ("PDA", "Pushdown automaton"), ("TM", "Turing machine"), ("CFG", "Context-free grammar")
+    ];
+
+    private static readonly (string Name, int X)[] NfaStates = [("q0", 60), ("q1", 180), ("q2", 300)];
+    private static readonly (string Name, int X)[] PdaStates = [("p", 80), ("q", 260)];
+    private static readonly string[] CfgRules = ["aSa", "bSb", "a", "b", "e"];
+
+    private ElementReference root;
+    private IJSObjectReference? run;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender) run = await JS.InvokeAsync<IJSObjectReference>("profAlan.motion.carousel", root);
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        if (run is null) return;
+        try
+        {
+            await run.InvokeVoidAsync("dispose");
+            await run.DisposeAsync();
+        }
+        catch (JSDisconnectedException)
+        {
+        }
+    }
+}

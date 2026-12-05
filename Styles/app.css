@@ -360,11 +360,22 @@ svg [data-edge].is-hot { stroke-width: 2.8; }
 .lm-verdict.is-reject { background: var(--color-fail); }
 
 /* Landing page model demos */
-.demo-card {
-  @apply flex min-h-[22rem] flex-col rounded-2xl border border-line bg-card px-6 pb-5 pt-5 shadow-sm;
+.demo-track {
+  display: flex;
+  transition: transform 0.6s cubic-bezier(0.65, 0, 0.35, 1);
 }
 
-.demo-head { @apply mb-2 flex min-h-6 flex-wrap items-center justify-between gap-3; }
+.demo-track > * {
+  @apply flex min-h-[23rem] flex-col px-6 pb-5 pt-5;
+  flex: 0 0 100%;
+}
+
+.demo-tab {
+  @apply rounded-full px-2 py-1 font-mono text-sm text-muted transition hover:bg-soft hover:text-ink sm:px-3;
+}
+
+.demo-tab[aria-selected="true"] { @apply bg-ink text-surface; }
+
 .demo-foot { @apply mt-auto flex min-h-10 flex-wrap items-center justify-between gap-3 pt-3; }
 
 .demo-stack {
