@@ -1,23 +1,12 @@
 @implements IAsyncDisposable
 @inject IJSRuntime JS
 
-<div @ref="root" class="rounded-2xl border border-line bg-card text-left shadow-sm">
-    <div class="flex items-center justify-between gap-2 border-b border-line px-3 py-3 sm:px-4">
-        <div role="tablist" aria-label="Models" class="flex flex-wrap gap-0.5 sm:gap-1">
-            @for (var i = 0; i < Models.Length; i++)
-            {
-                <button type="button" role="tab" data-goto="@i" class="demo-tab" aria-selected="@(i == 0 ? "true" : "false")" title="@Models[i].Name">@Models[i].Short</button>
-            }
-        </div>
-        <div class="flex shrink-0 gap-1">
-            <button type="button" data-prev class="btn-icon size-8" title="Previous" aria-label="Previous model"><Icon Name="arrow-left" Class="size-4" /></button>
-            <button type="button" data-next class="btn-icon size-8" title="Next" aria-label="Next model"><Icon Name="arrow-right" Class="size-4" /></button>
-        </div>
-    </div>
-    <div class="overflow-hidden">
+<div @ref="root" class="relative">
+    <div class="overflow-hidden rounded-2xl border border-line bg-card text-left shadow-sm">
         <div data-track class="demo-track">
-            <LiveMachine Autoplay="false" />
+            <LiveMachine Autoplay="false" Title="Deterministic finite automaton" />
             <figure data-demo="nfa" class="live-machine" aria-label="An NFA following every possible path at once">
+                <p class="eyebrow mb-2">Nondeterministic finite automaton</p>
                 <div class="flex min-h-7 flex-wrap items-center justify-between gap-3">
                     <p class="font-mono text-sm">L = { w ∈ {a, b}* | w ends in ab }</p>
                     <span data-verdict class="lm-verdict"></span>
@@ -58,52 +47,52 @@
             </figure>
 
             <figure data-demo="pda" class="live-machine" aria-label="A PDA pushing and popping its stack">
+                <p class="eyebrow mb-2">Pushdown automaton</p>
                 <div class="flex min-h-7 flex-wrap items-center justify-between gap-3">
-                    <p class="font-mono text-sm">L = { aⁿbⁿ | n ≥ 1 }</p>
+                    <p class="font-mono text-sm">L = { aⁿbⁿ | n ≥ 0 }</p>
                     <span data-verdict class="lm-verdict"></span>
                 </div>
-                <div class="mt-2 flex items-end gap-4">
-                    <svg viewBox="0 0 340 150" class="mx-auto min-w-0 max-w-lg flex-1" aria-hidden="true">
+                <div class="mt-2 flex items-start gap-4">
+                    <svg viewBox="0 0 340 150" class="mx-auto min-w-0 max-w-lg flex-1 self-center" aria-hidden="true">
                         <defs>
                             <marker id="demo-arrow-pda" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="11" markerHeight="11" orient="auto-start-reverse">
                                 <path d="M0 0 10 5 0 10z" fill="currentColor" />
                             </marker>
                         </defs>
                         <g class="text-ink" fill="none" stroke="currentColor" stroke-width="1.6" marker-end="url(#demo-arrow-pda)">
-                            <path data-edge="p-p" d="M75 92 C60 50 100 50 85 92" />
-                            <path data-edge="p-q" d="M89 100 L248 100" />
-                            <path data-edge="q-q" d="M255 92 C240 50 280 50 265 92" />
+                            <path data-edge="s-s" d="M75 92 C60 50 100 50 85 92" />
+                            <path data-edge="s-f" d="M92 100 L248 100" />
+                            <path data-edge="f-f" d="M255 92 C240 50 280 50 265 92" />
                         </g>
-                        <path class="text-ink" d="M54 90 L67 100 L54 110" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" />
+                        <path class="text-ink" d="M50 90 L63 100 L50 110" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" />
                         <g class="fill-current font-mono text-[14px] text-muted" text-anchor="middle">
-                            <text x="80" y="46">a, e → a</text>
-                            <text x="170" y="90">e, e → e</text>
-                            <text x="260" y="46">b, a → e</text>
+                            <text x="80" y="46">a, e/a</text>
+                            <text x="170" y="90">b, a/e</text>
+                            <text x="260" y="46">b, a/e</text>
                         </g>
                         @foreach (var (name, x) in PdaStates)
                         {
                             <g data-state="@name" class="lm-state">
-                                @if (name == "q")
-                                {
-                                    <circle cx="@x" cy="100" r="11.5" class="lm-ring" />
-                                }
+                                <circle cx="@x" cy="100" r="11.5" class="lm-ring" />
                                 <circle cx="@x" cy="100" r="7" class="lm-dot" />
-                                <text x="@x" y="126" text-anchor="middle" class="font-mono text-[14px]">@name</text>
+                                <text x="@x" y="132" text-anchor="middle" class="font-mono text-[14px]">@name</text>
                             </g>
                         }
                         <circle data-token r="5" cx="80" cy="100" class="lm-token" />
                     </svg>
-                    <div class="flex w-14 shrink-0 flex-col items-center">
+                    <div class="w-24 shrink-0">
+                        <p class="mb-1 text-xs text-muted">Stack</p>
                         <div data-stack class="demo-stack"></div>
-                        <span class="mt-1 text-xs text-muted">stack</span>
                     </div>
                 </div>
                 <div class="demo-foot">
                     <div data-chips class="flex min-h-10 gap-1.5"></div>
+                    <span class="font-mono text-sm text-muted">configuration <span data-config class="text-ink"></span></span>
                 </div>
             </figure>
 
             <figure data-demo="tm" class="live-machine" aria-label="A Turing machine adding one to a binary number">
+                <p class="eyebrow mb-2">Turing machine</p>
                 <div class="flex min-h-7 flex-wrap items-center justify-between gap-3">
                     <p class="font-mono text-sm">Add one to a binary number</p>
                     <span data-verdict class="lm-verdict"></span>
@@ -121,6 +110,7 @@
             </figure>
 
             <figure data-demo="cfg" class="live-machine" aria-label="A context-free grammar deriving a palindrome">
+                <p class="eyebrow mb-2">Context-free grammar</p>
                 <div class="flex min-h-7 flex-wrap items-center justify-between gap-3">
                     <p class="font-mono text-sm">
                         S →
@@ -142,17 +132,13 @@
             </figure>
         </div>
     </div>
+    <button type="button" data-prev class="demo-side left-0 -translate-x-1/2" title="Previous" aria-label="Previous model"><Icon Name="arrow-left" Class="size-4" /></button>
+    <button type="button" data-next class="demo-side right-0 translate-x-1/2" title="Next" aria-label="Next model"><Icon Name="arrow-right" Class="size-4" /></button>
 </div>
 
 @code {
-    private static readonly (string Short, string Name)[] Models =
-    [
-        ("DFA", "Deterministic finite automaton"), ("NFA", "Nondeterministic finite automaton"),
-        ("PDA", "Pushdown automaton"), ("TM", "Turing machine"), ("CFG", "Context-free grammar")
-    ];
-
     private static readonly (string Name, int X)[] NfaStates = [("q0", 60), ("q1", 180), ("q2", 300)];
-    private static readonly (string Name, int X)[] PdaStates = [("p", 80), ("q", 260)];
+    private static readonly (string Name, int X)[] PdaStates = [("s", 80), ("f", 260)];
     private static readonly string[] CfgRules = ["aSa", "bSb", "a", "b", "e"];
 
     private ElementReference root;

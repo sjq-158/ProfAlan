@@ -365,7 +365,6 @@ window.profAlan = {
             var clock = motion.clock(root);
             var track = root.querySelector("[data-track]");
             var slides = root.querySelectorAll("[data-demo]");
-            var tabs = root.querySelectorAll("[data-goto]");
             var reduced = motion.reduced();
             var index = 0;
             var visits = Array.prototype.map.call(slides, function () { return 0; });
@@ -506,49 +505,51 @@ window.profAlan = {
             var pda = async function (card, s, n) {
                 var svg = card.querySelector("svg");
                 var stack = card.querySelector("[data-stack]");
+                var config = card.querySelector("[data-config]");
                 var token = svg.querySelector("[data-token]");
                 var state = function (name) { return svg.querySelector('[data-state="' + name + '"]'); };
-                var go = async function (from, to, id) {
-                    state(from).classList.remove("is-active");
-                    await travel(s, token, svg.querySelector('[data-edge="' + id + '"]'), 700);
-                    state(to).classList.add("is-active");
-                    bump(state(to));
-                };
-                var word = ["aabb", "aab", "aaabbb"][n % 3];
+                var delta = { s: { a: ["s-s", "s", "", "a"], b: ["s-f", "f", "a", ""] }, f: { b: ["f-f", "f", "a", ""] } };
+                var word = ["aabb", "aab", "abb"][n % 3];
+                var contents = function () { return Array.prototype.map.call(stack.children, function (c) { return c.textContent; }).join(""); };
+                var show = function (q, rest) { config.textContent = "(" + q + ", " + (rest || "e") + ", " + (contents() || "e") + ")"; };
                 stack.innerHTML = "";
                 var cells = chipsFor(card.querySelector("[data-chips]"), word);
-                var current = "p";
-                var ok = true;
-                state("p").classList.add("is-active");
+                var current = "s";
+                var stuck = false;
+                state("s").classList.add("is-active");
+                show(current, word);
                 await s.run(800);
                 for (var i = 0; i < word.length && s.live(); i++) {
                     cells[i].classList.add("is-next");
                     await s.run(300);
-                    if (word[i] === "a" && current === "p") {
-                        await go("p", "p", "p-p");
-                        if (!s.live()) return;
+                    var move = (delta[current] || {})[word[i]];
+                    if (!move || (move[2] && contents()[0] !== move[2])) { stuck = true; break; }
+                    state(current).classList.remove("is-active");
+                    await travel(s, token, svg.querySelector('[data-edge="' + move[0] + '"]'), 700);
+                    if (!s.live()) return;
+                    current = move[1];
+                    state(current).classList.add("is-active");
+                    bump(state(current));
+                    if (move[2]) {
+                        var top = stack.firstElementChild;
+                        await top.animate([{ opacity: 1 }, { opacity: 0, transform: "translateX(24px)" }], { duration: 320, fill: "forwards" }).finished;
+                        top.remove();
+                    }
+                    if (move[3]) {
                         var item = document.createElement("span");
                         item.className = "lm-chip";
-                        item.textContent = "a";
-                        stack.appendChild(item);
-                        item.animate([{ opacity: 0, transform: "translateY(-24px)" }, { opacity: 1, transform: "none" }], { duration: 380, easing: "cubic-bezier(.2,.7,.2,1)" });
-                    } else {
-                        if (current === "p") { await go("p", "q", "p-q"); current = "q"; }
-                        var top = stack.lastElementChild;
-                        if (word[i] !== "b" || !top) { ok = false; break; }
-                        await go("q", "q", "q-q");
-                        if (!s.live()) return;
-                        await top.animate([{ opacity: 1 }, { opacity: 0, transform: "translateY(-24px)" }], { duration: 320, fill: "forwards" }).finished;
-                        top.remove();
+                        item.textContent = move[3];
+                        stack.prepend(item);
+                        item.animate([{ opacity: 0, transform: "translateY(-16px)" }, { opacity: 1, transform: "none" }], { duration: 380, easing: "cubic-bezier(.2,.7,.2,1)" });
                     }
                     cells[i].classList.remove("is-next");
                     cells[i].classList.add("is-read");
+                    show(current, word.slice(i + 1));
                 }
                 if (!s.live()) return;
-                if (ok && current === "p") { await go("p", "q", "p-q"); current = "q"; }
-                ok = ok && current === "q" && !stack.children.length;
+                var ok = !stuck && !stack.children.length;
                 state(current).classList.add(ok ? "is-accept" : "is-reject");
-                await finish(card, s, ok, ok ? "Accepted" : "Rejected: " + (stack.children.length ? "stack not empty" : "stuck"));
+                await finish(card, s, ok, ok ? "Accepted" : "Rejected: " + (stuck ? "no move" : "stack not empty"));
             };
 
             var tm = async function (card, s, n) {
@@ -556,19 +557,20 @@ window.profAlan = {
                 var head = card.querySelector("[data-head]");
                 var stateText = card.querySelector("[data-tm-state]");
                 var rule = card.querySelector("[data-rule]");
-                var arrows = { R: "→", L: "←", S: "–" };
                 var delta = {
-                    s: { "0": ["s", "0", "R"], "1": ["s", "1", "R"], "⊔": ["c", "⊔", "L"] },
-                    c: { "1": ["c", "0", "L"], "0": ["h", "1", "S"], "⊔": ["h", "1", "S"] }
+                    s: { "#": ["c", "←"] },
+                    c: { "1": ["z", "0"], "0": ["r", "1"], "#": ["r", "1"] },
+                    z: { "0": ["c", "←"] },
+                    r: { "0": ["r", "→"], "1": ["r", "→"], "#": ["h", "#"] }
                 };
                 var moveHead = function (i) {
                     head.style.transform = "translateX(" + tape.children[i].offsetLeft + "px)";
                     Array.prototype.forEach.call(tape.children, function (c, k) { c.classList.toggle("is-next", k === i); });
                 };
-                var word = ["1011", "111", "100"][n % 3];
+                var word = ["1011", "1001", "0111"][n % 3];
                 rule.textContent = "";
-                chipsFor(tape, "⊔" + word + "⊔");
-                var pos = 1;
+                chipsFor(tape, "#" + word + "#");
+                var pos = word.length + 1;
                 var q = "s";
                 stateText.textContent = q;
                 moveHead(pos);
@@ -576,21 +578,20 @@ window.profAlan = {
                 while (q !== "h" && s.live()) {
                     var cell = tape.children[pos];
                     var act = delta[q][cell.textContent];
-                    rule.textContent = "δ(" + q + ", " + cell.textContent + ") = (" + act[0] + ", " + act[1] + ", " + arrows[act[2]] + ")";
-                    if (act[1] !== cell.textContent) {
+                    rule.textContent = "δ(" + q + ", " + cell.textContent + ") = (" + act[0] + ", " + act[1] + ")";
+                    q = act[0];
+                    stateText.textContent = q;
+                    if (act[1] === "←" || act[1] === "→") {
+                        pos += act[1] === "←" ? -1 : 1;
+                        moveHead(pos);
+                    } else if (act[1] !== cell.textContent) {
                         cell.textContent = act[1];
                         cell.animate([{ transform: "rotateX(90deg)" }, { transform: "none" }], { duration: 380 });
                     }
-                    q = act[0];
-                    stateText.textContent = q;
-                    await s.run(450);
-                    if (act[2] === "R") pos++;
-                    if (act[2] === "L") pos--;
-                    moveHead(pos);
-                    await s.run(650);
+                    await s.run(800);
                 }
                 if (!s.live()) return;
-                var result = Array.prototype.map.call(tape.children, function (c) { return c.textContent; }).join("").replace(/⊔/g, "");
+                var result = Array.prototype.map.call(tape.children, function (c) { return c.textContent; }).join("").replace(/#/g, "");
                 await finish(card, s, true, "Halted: " + word + " + 1 = " + result);
             };
 
@@ -637,7 +638,6 @@ window.profAlan = {
                 index = (i + slides.length) % slides.length;
                 track.style.transform = "translateX(" + (-100 * index) + "%)";
                 slides.forEach(function (slide, k) { slide.inert = k !== index; });
-                tabs.forEach(function (tab) { tab.setAttribute("aria-selected", Number(tab.dataset.goto) === index ? "true" : "false"); });
             };
             var cycle = async function () {
                 var s = session = clock.session();
@@ -655,14 +655,13 @@ window.profAlan = {
                 if (!reduced) timer = setTimeout(cycle, 650);
             };
 
-            tabs.forEach(function (tab) { tab.addEventListener("click", function () { go(Number(tab.dataset.goto)); }); });
             root.querySelector("[data-prev]").addEventListener("click", function () { go(index - 1); });
             root.querySelector("[data-next]").addEventListener("click", function () { go(index + 1); });
 
             show(0);
             if (!reduced) cycle();
             else {
-                chipsFor(root.querySelector("[data-tape]"), "⊔1011⊔");
+                chipsFor(root.querySelector("[data-tape]"), "#1011#");
                 root.querySelector("[data-derivation]").innerHTML = "<li>S ⇒ aSa ⇒ abSba ⇒ abba</li>";
                 root.querySelector('[data-demo="dfa"] [data-state="q0"]').classList.add("is-active");
             }

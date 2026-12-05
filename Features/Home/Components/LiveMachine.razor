@@ -3,6 +3,10 @@
 
 <figure @ref="root" class="@(Autoplay ? "live-machine rounded-2xl border border-line bg-card px-6 pb-6 pt-5 shadow-sm" : "live-machine")"
         data-demo="@(Autoplay ? null : "dfa")" data-delta="@Delta" data-words="@Words" data-final="q2" aria-label="A DFA for strings ending in bb reading sample inputs">
+    @if (Title is not null)
+    {
+        <p class="eyebrow mb-2">@Title</p>
+    }
     <div class="flex flex-wrap items-center justify-between gap-3">
         <p class="font-mono text-sm">L = { w ∈ {a, b}* | w ends in bb }</p>
         <span data-verdict class="lm-verdict"></span>
@@ -58,6 +62,7 @@
 
 @code {
     [Parameter] public bool Autoplay { get; set; } = true;
+    [Parameter] public string? Title { get; set; }
 
     private static readonly (string Name, int X)[] States = [("q0", 100), ("q1", 280), ("q2", 460)];
 
