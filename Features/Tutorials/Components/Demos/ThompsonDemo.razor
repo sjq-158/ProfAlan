@@ -6,10 +6,6 @@
             <label class="label" for="thompson-regex">Regular expression</label>
             <input id="thompson-regex" class="field field-mono" value="@regex" placeholder="Enter a regular expression" spellcheck="false" @onchange="e => Set(e.Value?.ToString())" />
         </div>
-        @foreach (var preset in new[] { "a + b", "ab", "a*", "aa(a + b)*bb" })
-        {
-            <button type="button" class="chip hover:bg-soft" @onclick="() => Set(preset)">@preset</button>
-        }
     </div>
     @if (error is not null)
     {
@@ -44,7 +40,8 @@
         else if (RegexParser.TryParse(regex, out var node, out var message))
         {
             error = null;
-            machine = EpsilonNfa.FromRegex(node!).ToAutomaton("ab");
+            var sigma = new string(regex.Where(char.IsLetterOrDigit).Where(c => !Symbols.IsReserved(c)).Distinct().Order().ToArray());
+            machine = EpsilonNfa.FromRegex(node!).ToAutomaton(sigma);
             machine.Name = $"NFA for {regex}";
         }
         else
