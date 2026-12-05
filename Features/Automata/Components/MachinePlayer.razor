@@ -1,0 +1,215 @@
+@* The builder's Play button. It asks for a string, then plays the computation on the diagram with player controls. *@
+@implements IDisposable
+
+@if (!HasTrace)
+{
+    <button type="button" class="btn btn-primary px-3 py-1.5 text-sm" title="Run a string on this machine" @onclick="OpenDialog">
+        <Icon Name="play" /> Play
+    </button>
+}
+else
+{
+    <div class="flex flex-wrap items-center gap-1" role="toolbar" aria-label="Player">
+        <span class="mr-1 max-w-32 truncate font-mono text-xs text-muted" title="@($"w = {Shown}")">w = @Shown</span>
+        <button type="button" class="btn-icon size-8" title="Restart" aria-label="Restart" disabled="@(index == 0)" @onclick="ResetAsync"><Icon Name="reset" /></button>
+        <button type="button" class="btn-icon size-8" title="Previous step" aria-label="Previous step" disabled="@(index == 0)" @onclick="() => MoveAsync(-1)"><Icon Name="step-back" /></button>
+        @if (playing)
+        {
+            <button type="button" class="player-play size-9" title="Pause" aria-label="Pause" @onclick="Pause"><Icon Name="pause" Class="size-4" /></button>
+        }
+        else
+        {
+            <button type="button" class="player-play size-9" title="@(AtEnd ? "Replay" : "Play")" aria-label="@(AtEnd ? "Replay" : "Play")" @onclick="PlayAsync">
+                <Icon Name="@(AtEnd ? "reset" : "play")" Class="size-4" />
+            </button>
+        }
+        <button type="button" class="btn-icon size-8" title="Next step" aria-label="Next step" disabled="@AtEnd" @onclick="() => MoveAsync(1)"><Icon Name="step-forward" /></button>
+        <button type="button" class="btn-icon size-8" title="Skip to the end" aria-label="Skip to the end" disabled="@AtEnd" @onclick="() => SeekAsync(LastStep)"><Icon Name="skip-forward" /></button>
+        <button type="button" class="flex h-8 items-center gap-1 rounded-full border border-line px-2.5 font-mono text-xs transition hover:bg-soft" title="Playback speed: faster" aria-label="Playback speed" @onclick="CycleSpeed">
+            <Icon Name="fast-forward" Class="size-3.5" /> @SpeedLabels[speed]
+        </button>
+        <span class="mx-1 font-mono text-xs text-muted">@index / @LastStep</span>
+        @if (AtEnd)
+        {
+            <VerdictBadge Verdict="result!.Verdict" />
+        }
+        <button type="button" class="btn-icon size-8" title="Run another string" aria-label="Run another string" @onclick="OpenDialog"><Icon Name="pencil" /></button>
+        <button type="button" class="btn-icon size-8" title="Stop" aria-label="Stop" @onclick="StopAsync"><Icon Name="x" /></button>
+    </div>
+}
+
+@if (asking)
+{
+    <div class="fixed inset-0 z-[60] grid place-items-center bg-black/40 px-4" @onclick="() => asking = false">
+        <form class="pop-in card w-full max-w-md p-5 shadow-xl" role="dialog" aria-modal="true" aria-labelledby="@($"{id}-title")"
+              @onclick:stopPropagation="true" @onsubmit="RunAsync" @onsubmit:preventDefault="true" @onkeydown="OnDialogKey">
+            <h2 id="@($"{id}-title")" class="font-display text-xl">Run a string</h2>
+            <p class="mt-1 text-sm text-muted">The machine reads it one step at a time on the diagram. Leave it empty for e, the empty string.</p>
+            <label class="label mt-4" for="@($"{id}-input")">w over Σ = {@string.Join(", ", Machine.Alphabet)}</label>
+            <input @ref="field" id="@($"{id}-input")" class="field field-mono" @bind="input" @bind:event="oninput"
+                   placeholder="e (empty string)" autocomplete="off" spellcheck="false" />
+            @if (problem is not null)
+            {
+                <p class="mt-2 flex items-start gap-2 text-sm text-warn"><Icon Name="alert" Class="mt-0.5 size-4 shrink-0" /> @problem</p>
+            }
+            <div class="mt-5 flex justify-end gap-2">
+                <button type="button" class="btn" @onclick="() => asking = false">Cancel</button>
+                <button type="submit" class="btn btn-primary"><Icon Name="play" /> Run</button>
+            </div>
+        </form>
+    </div>
+}
+
+@code {
+    [Parameter, EditorRequired] public Automaton Machine { get; set; } = default!;
+    [Parameter] public int Revision { get; set; }
+    [Parameter] public EventCallback<Configuration?> OnConfigurationChanged { get; set; }
+    [Parameter] public EventCallback<Verdict?> OnOutcomeChanged { get; set; }
+    [Parameter] public EventCallback<StepNote?> OnStepChanged { get; set; }
+    [Parameter] public EventCallback<RunRecord> OnRunCompleted { get; set; }
+
+    private static readonly int[] Delays = [2600, 1500, 750, 320];
+    private static readonly string[] SpeedLabels = ["0.5×", "1×", "2×", "4×"];
+
+    private readonly string id = $"player-{Guid.NewGuid():N}"[..15];
+    private ElementReference field;
+    private bool asking;
+    private bool focusField;
+    private string input = "";
+    private string word = "";
+    private string? problem;
+    private ComputationResult? result;
+    private int index;
+    private int speed = 1;
+    private bool playing;
+    private int runRevision;
+    private CancellationTokenSource? playback;
+
+    private bool HasTrace => result is { Path.Count: > 0 };
+    private bool AtEnd => result is not null && (result.Path.Count == 0 || index >= result.Path.Count - 1);
+    private Configuration? Current => HasTrace ? result!.Path[index] : null;
+    private int LastStep => HasTrace ? result!.Path.Count - 1 : 0;
+    private string Shown => word.Length == 0 ? "e" : word;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        // Editing the machine ends the run: the computation no longer belongs to it.
+        if (result is not null && Revision != runRevision) await StopAsync();
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!focusField) return;
+        focusField = false;
+        try
+        {
+            await field.FocusAsync();
+        }
+        catch (InvalidOperationException)
+        {
+        }
+    }
+
+    private void OpenDialog()
+    {
+        Pause();
+        problem = null;
+        asking = true;
+        focusField = true;
+    }
+
+    private void OnDialogKey(KeyboardEventArgs e)
+    {
+        if (e.Key == "Escape") asking = false;
+    }
+
+    private async Task RunAsync()
+    {
+        var typed = Symbols.IsEmpty(input) && !Machine.Alphabet.Contains('e') ? "" : input.Trim();
+        var run = MachineEngines.For(Machine).Run(typed);
+        if (run.Verdict == Verdict.InvalidInput)
+        {
+            problem = run.Explanation;
+            return;
+        }
+
+        asking = false;
+        word = typed;
+        result = run;
+        index = 0;
+        runRevision = Revision;
+        await PublishAsync();
+        await OnRunCompleted.InvokeAsync(new RunRecord(typed, run));
+        await PlayAsync();
+    }
+
+    private async Task PlayAsync()
+    {
+        if (!HasTrace) return;
+        if (AtEnd) index = 0;
+        playback?.Cancel();
+        playback = new CancellationTokenSource();
+        var token = playback.Token;
+        playing = true;
+        await PublishAsync();
+        try
+        {
+            while (!AtEnd)
+            {
+                await Task.Delay(Delays[speed], token);
+                index++;
+                await PublishAsync();
+                StateHasChanged();
+            }
+        }
+        catch (TaskCanceledException)
+        {
+            return;
+        }
+        playing = false;
+        StateHasChanged();
+    }
+
+    private void Pause()
+    {
+        playback?.Cancel();
+        playing = false;
+    }
+
+    private async Task MoveAsync(int delta)
+    {
+        Pause();
+        if (!HasTrace) return;
+        index = Math.Clamp(index + delta, 0, LastStep);
+        await PublishAsync();
+    }
+
+    private async Task SeekAsync(int target)
+    {
+        Pause();
+        if (!HasTrace) return;
+        index = Math.Clamp(target, 0, LastStep);
+        await PublishAsync();
+    }
+
+    private async Task ResetAsync() => await SeekAsync(0);
+
+    private void CycleSpeed() => speed = (speed + 1) % Delays.Length;
+
+    private async Task StopAsync()
+    {
+        Pause();
+        result = null;
+        index = 0;
+        await PublishAsync();
+    }
+
+    private async Task PublishAsync()
+    {
+        await OnConfigurationChanged.InvokeAsync(Current);
+        await OnOutcomeChanged.InvokeAsync(AtEnd && HasTrace ? result!.Verdict : null);
+        await OnStepChanged.InvokeAsync(HasTrace ? StepNarrator.Describe(Machine, result!, index) : null);
+    }
+
+    public void Dispose() => playback?.Cancel();
+}
