@@ -13,6 +13,14 @@ public class SampleProblemTests
         return data;
     }
 
+    [Fact]
+    public void Every_topic_has_ten_practice_questions_with_unique_ids()
+    {
+        Assert.Equal(14, SampleProblemLibrary.Lessons.Count);
+        foreach (var lesson in SampleProblemLibrary.Lessons) Assert.Equal(10, SampleProblemLibrary.All.Count(p => p.Lesson == lesson.Code));
+        Assert.Equal(SampleProblemLibrary.All.Count, SampleProblemLibrary.All.Select(p => p.Id).Distinct().Count());
+    }
+
     [Theory]
     [MemberData(nameof(Ids))]
     public void Model_answers_and_given_diagrams_describe_the_language(string id)

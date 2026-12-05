@@ -3,11 +3,14 @@
 
 <div class="space-y-3">
     <div class="flex flex-wrap items-end gap-3">
-        <div>
-            <label class="label" for="@($"{id}-sigma")">Σ</label>
-            <input id="@($"{id}-sigma")" class="field field-mono w-24" maxlength="4" value="@alphabet" spellcheck="false" @onchange="e => SetAlphabetAsync(e.Value?.ToString())" />
-        </div>
-        <p class="pb-2 text-xs text-muted">Conditions in a group must all hold. A condition with several strings holds when any of them does.</p>
+        @if (FixedAlphabet is null)
+        {
+            <div>
+                <label class="label" for="@($"{id}-sigma")">Alphabet (Σ)</label>
+                <input id="@($"{id}-sigma")" class="field field-mono w-32" maxlength="16" value="@string.Join(", ", alphabet.ToCharArray())" placeholder="a, b" spellcheck="false" @onchange="e => SetAlphabetAsync(e.Value?.ToString())" />
+            </div>
+        }
+        <p class="@(FixedAlphabet is null ? "pb-2 text-xs text-muted" : "text-xs text-muted")">Conditions in a group must all hold. A condition with several strings holds when any of them does.</p>
     </div>
 
     @for (var g = 0; g < groups.Count; g++)
@@ -117,6 +120,9 @@
     [Parameter] public LanguageRule? Value { get; set; }
     [Parameter] public EventCallback<LanguageRule> ValueChanged { get; set; }
 
+    /// <summary>An alphabet set elsewhere on the page: the field is hidden and the rule uses this one.</summary>
+    [Parameter] public string? FixedAlphabet { get; set; }
+
     private sealed class Draft
     {
         public ConditionKind Kind { get; set; }
@@ -136,6 +142,7 @@
 
     protected override void OnParametersSet()
     {
+        if (FixedAlphabet is { Length: > 0 } fixedAlphabet && groups.Count > 0) alphabet = fixedAlphabet;
         if (Value is null && groups.Count > 0) return;
         if (Value is not null && ReferenceEquals(Value, loaded)) return;
         var source = Value ?? LanguageRule.Single(new Condition(ConditionKind.StartsWith, "a"));
@@ -143,6 +150,7 @@
         alphabet = source.Alphabet;
         groups = source.Groups.Select(g => g.Conditions.Select(c => new Draft { Kind = c.Kind, Targets = c.Targets.DefaultIfEmpty(alphabet[..1]).ToList(), Count = c.Count }).ToList()).ToList();
         joins = source.Joins.ToList();
+        if (FixedAlphabet is { Length: > 0 } given) alphabet = given;
     }
 
     private static Condition Probe(Draft d) => new(d.Kind, d.Targets, d.Count);
@@ -154,7 +162,7 @@
 
     private Task SetAlphabetAsync(string? value)
     {
-        var symbols = new string((value ?? "").Where(char.IsLetterOrDigit).Distinct().ToArray());
+        var symbols = new string((value ?? "").Where(c => char.IsLetterOrDigit(c) && !Symbols.IsReserved(c)).Distinct().Take(4).ToArray());
         if (symbols.Length > 0) alphabet = symbols;
         return NotifyAsync();
     }

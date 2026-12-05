@@ -55,8 +55,9 @@
                             </select>
                         </div>
                         <div>
-                            <label class="label" for="gen-sigma">Alphabet Σ</label>
-                            <input id="gen-sigma" class="field field-mono" @bind="alphabet" />
+                            <label class="label" for="gen-sigma">Alphabet (Σ)</label>
+                            <input id="gen-sigma" class="field field-mono" placeholder="a, b" value="@string.Join(", ", alphabet.ToCharArray())"
+                                   @onchange="e => alphabet = Sigma(e.Value?.ToString())" />
                         </div>
                     </div>
                     <div>
@@ -201,6 +202,12 @@
     private AnswerKind answerKind = AnswerKind.Dfa;
     private string difficulty = "intermediate";
     private string alphabet = "ab";
+
+    private static string Sigma(string? text)
+    {
+        var symbols = new string((text ?? "").Where(c => char.IsLetterOrDigit(c) && !Symbols.IsReserved(c)).Distinct().ToArray());
+        return symbols.Length == 0 ? "ab" : symbols;
+    }
     private string topic = "";
     private string languageText = "";
     private string explainedText = "";

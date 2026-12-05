@@ -2,8 +2,8 @@
 
 An automata theory and formal languages studio for learning, simulation and assessment.
 Build DFAs, NFAs, PDAs and Turing machines graphically or as transition tables, step through
-every configuration, check grammars and regular expressions, practise on the sample problems from
-the review notes, and answer class questions that the teacher checks and scores.
+every configuration, check grammars and regular expressions, practise on ten questions for each of the
+fourteen topics, and answer class questions that the teacher checks and scores.
 
 All definitions, configurations and acceptance conditions follow Lewis & Papadimitriou,
 *Elements of the Theory of Computation*, 2nd edition.
@@ -16,8 +16,8 @@ Built with Blazor WebAssembly (.NET 10), Tailwind CSS v4 and Supabase (PostgreSQ
 | --- | --- | --- |
 | Landing | `/` | Introduction, a live DFA preview, links into every area |
 | Auth | `/login`, `/register`, `/forgot-password`, `/reset-password` | Supabase email/password auth with Student and Instructor roles, password confirmation on sign-up, and a forgot-password flow: Supabase emails a one-time link that opens `/reset-password`, where the user chooses a new password. In demo mode, with no email, the password is reset on the forgot-password page |
-| Playground | `/playground` (also `/sandbox`) | Empty-by-default graphical and tabular builders with the checker and formal definition beside the diagram and the runtime tests below it, a Play button in the builder's header that asks for a string and then plays it like the tutorial animation, with restart, previous, pause, next, skip to the end, speed and stop controls (a token runs along each arrow taken, the input is crossed off under the diagram, and the result shows as a pill), DFA/NFA/PDA/TM/CFG/Regex checkers, and saved machines (save, save as copy, rename, delete). Every deletion, and replacing a machine with a blank one or an example, asks first in a confirmation dialog. **Sample Problems** (`?kind=problems`) lists the problems from the review notes by topic; an item opens in a three-pane workspace (problem and item navigation, the answer with Run tests and Check answer, and test cases or the Help Bot). **Language Builder** (`?kind=builder`) turns a typed definition into every model |
-| Classes | `/classes` (also `/dashboard`), `/classes/{id}`, `/classes/{id}/questions/...` | Home after sign-in. Teachers create classes, share the join code, manage the roster, create activities and then add questions worth points to each activity, check every answer by hand and see a class performance summary. Students join with the code, answer, and see their marks and feedback |
+| Playground | `/playground` (also `/sandbox`) | Empty-by-default graphical and tabular builders with the checker and formal definition beside the diagram and the runtime tests below it, a Play button in the builder's header that asks for a string and then plays it like the tutorial animation, with restart, previous, pause, next, skip to the end, speed and stop controls (a token runs along each arrow taken, the input is crossed off under the diagram, and the result shows as a pill), DFA/NFA/PDA/TM/CFG/Regex checkers, and saved machines (save, save as copy, rename, delete). Every deletion, and replacing a machine with a blank one or an example, asks first in a confirmation dialog. **Practice Questions** (`?kind=problems`) lists ten questions for each of the fourteen topics, based on the review notes; an item opens in a three-pane workspace (problem and item navigation, the answer with Run tests and Check answer, and test cases or the Help Bot). **Language Builder** (`?kind=builder`) turns a typed definition into every model |
+| Classes | `/classes` (also `/dashboard`), `/classes/{id}`, `/classes/{id}/questions/...` | Home after sign-in. Teachers create classes, share the join code, manage the roster, create activities and then add questions worth points to each activity, each filed under one of the fourteen topics with an alphabet typed as a, b and an optional answer key defined as a language, check every answer by hand and see a class performance summary. Students join with the code, answer, and see their marks and feedback |
 | Tutorials | `/tutorials` (also `/study`) shows an overview of every topic; `/tutorials/{topic}` | Seven topics holding lessons L1–L14 (shown by title), each with a live demo, worked examples, a one-attempt check, and the "Ask ProfAlan" chatbot opened and closed from a chat button |
 
 Formal conventions in the engines:
@@ -66,7 +66,7 @@ Settings are never committed. Each build runs `scripts/write-config.mjs`, which 
 git-ignored `wwwroot/appsettings.json` from environment variables or from a local `.env` file.
 
 1. Copy `.env.example` to `.env`, then fill in `SUPABASE_URL` and `SUPABASE_ANON_KEY`. Find both in the dashboard under **Project Settings → API Keys**. Either the legacy anon key or the newer publishable key works. On a host such as Vercel or Netlify, set the same two variables in the build environment instead.
-2. Open **SQL Editor** in the dashboard and run the migrations in order: [`20261127000000_profalan_schema.sql`](supabase/migrations/20261127000000_profalan_schema.sql), then [`20261130000000_classes.sql`](supabase/migrations/20261130000000_classes.sql), then [`20261203000000_class_questions.sql`](supabase/migrations/20261203000000_class_questions.sql), then [`20261205000000_class_activities.sql`](supabase/migrations/20261205000000_class_activities.sql). The third replaces the old quiz tables with class questions and answers, so it drops `quizzes`, `quiz_test_cases` and `submissions`. The fourth adds activities and moves any existing questions into one activity per class. With the Supabase CLI you can instead run `npx supabase link --project-ref <ref>` and then `npx supabase db push`.
+2. Open **SQL Editor** in the dashboard and run the migrations in order: [`20261127000000_profalan_schema.sql`](supabase/migrations/20261127000000_profalan_schema.sql), then [`20261130000000_classes.sql`](supabase/migrations/20261130000000_classes.sql), then [`20261203000000_class_questions.sql`](supabase/migrations/20261203000000_class_questions.sql), then [`20261205000000_class_activities.sql`](supabase/migrations/20261205000000_class_activities.sql). The third replaces the old quiz tables with class questions and answers, so it drops `quizzes`, `quiz_test_cases` and `submissions`. The fourth adds activities and a topic for each question, renames the teacher columns to `teacher_id` and `teacher_name` so every table names the teacher `teacher_id` and the student `student_id`, and moves any existing questions into one activity per class. With the Supabase CLI you can instead run `npx supabase link --project-ref <ref>` and then `npx supabase db push`.
 3. Under **Authentication → URL Configuration**, add your app origins (for example `http://localhost:5039/**` and your deployed URL with `/**`) to the Redirect URLs. Confirmation emails link back to `/login`, which signs the user in automatically, and password reset emails link to `/reset-password`. Supabase's built-in email service sends only a few emails per hour; for a class, set up custom SMTP under **Authentication → Emails**.
 4. Run `dotnet watch`. The build log prints which mode was configured.
 
@@ -111,7 +111,7 @@ Every push to `main` redeploys automatically, and pull requests get preview depl
 dotnet test tests/ProfAlan.Tests
 ```
 
-The domain layer is plain C#, so the test project compiles it directly. The tests cover the DFA, NFA, PDA and TM engines, regex parsing and equivalence, Earley membership, leftmost derivations, the grammar-to-PDA construction, the language rules against their definitions, every sample problem and its model answer, the answer checker, and the class standings.
+The domain layer is plain C#, so the test project compiles it directly. The tests cover the DFA, NFA, PDA and TM engines, regex parsing and equivalence, Earley membership, leftmost derivations, the grammar-to-PDA construction, the language rules against their definitions, ten practice questions per topic and every model answer, the answer checker, and the class standings.
 
 ## Project structure
 
@@ -126,7 +126,7 @@ Domain/                     Pure C#: no Blazor, no I/O
   Problems/                 SampleProblemLibrary (L1–L14), AnswerChecker, ReferenceAnswer
 Features/
   Auth/                     Pages, AuthSession (AuthenticationStateProvider), Supabase and demo gateways
-  Automata/                 Playground page, StateDiagram, TransitionGrid, ExecutionPanel, checkers, AnswerEditor, RuleEditor, LanguageBuilder, sample problems, library storage
+  Automata/                 Playground page, StateDiagram, TransitionGrid, ExecutionPanel, checkers, AnswerEditor, RuleEditor, LanguageBuilder, practice questions, library storage
   Classes/                  Class, question editor and question pages, PerformanceSummary, ClassStandings, classroom and classwork repositories
   Tutorials/                Tutorial pages, TutorialLibrary, LessonLibrary, lesson demos, TutorChat, GeminiClient, PromptGuard, ProblemVerifier
   Home/                     Landing, features and about pages

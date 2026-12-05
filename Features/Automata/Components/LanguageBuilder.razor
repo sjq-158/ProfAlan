@@ -9,8 +9,8 @@
         <form class="space-y-3 p-5" @onsubmit="Build" @onsubmit:preventDefault="true">
             <div class="grid gap-3 sm:grid-cols-[7rem_minmax(0,1fr)]">
                 <div>
-                    <label class="label" for="@($"{id}-sigma")">Σ</label>
-                    <input id="@($"{id}-sigma")" class="field field-mono" maxlength="8" @bind="alphabet" spellcheck="false" autocomplete="off" />
+                    <label class="label" for="@($"{id}-sigma")">Alphabet (Σ)</label>
+                    <input id="@($"{id}-sigma")" class="field field-mono" maxlength="16" placeholder="a, b" value="@string.Join(", ", alphabet.ToCharArray())" @onchange="SetAlphabet" spellcheck="false" autocomplete="off" />
                 </div>
                 <div>
                     <label class="label" for="@($"{id}-text")">L, in words or as a regular expression</label>
@@ -140,6 +140,8 @@
         alphabet = Alphabet;
         Build();
     }
+
+    private void SetAlphabet(ChangeEventArgs e) => alphabet = e.Value?.ToString() ?? "";
 
     private void Build()
     {
