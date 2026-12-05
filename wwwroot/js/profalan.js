@@ -43,6 +43,18 @@ window.profAlan = {
         element.__profAlanWheel = handler;
     },
 
+    // On the canvas, editing shortcuts belong to the diagram, not to the page (select all, bookmark, scroll).
+    guardCanvasKeys: function (element) {
+        if (!element || element.__profAlanKeys) return;
+        var handler = function (e) {
+            if (e.target !== element) return;
+            var mod = e.ctrlKey || e.metaKey;
+            if ((mod && /^[acdvxyz]$/i.test(e.key)) || (!mod && /^Arrow|^Backspace$/.test(e.key))) e.preventDefault();
+        };
+        element.addEventListener("keydown", handler);
+        element.__profAlanKeys = handler;
+    },
+
     detachWheelZoom: function (element) {
         if (element && element.__profAlanWheel) {
             element.removeEventListener("wheel", element.__profAlanWheel);

@@ -14,7 +14,11 @@
             <button type="button" class="btn btn-ghost px-2.5 py-1.5" title="Arrange states left to right" @onclick="ArrangeAsync">
                 <Icon Name="layout" /> <span class="hidden sm:inline">Auto layout</span>
             </button>
-            <button type="button" class="btn btn-ghost px-2.5 py-1.5 text-fail" title="Delete selection (Del)" disabled="@(selectedState is null && selectedEdge is null)" @onclick="DeleteSelection">
+            <div class="flex items-center gap-0.5">
+                <button type="button" class="btn-icon" title="Undo (Ctrl+Z)" aria-label="Undo" disabled="@(!CanUndo)" @onclick="UndoAsync"><Icon Name="undo" /></button>
+                <button type="button" class="btn-icon" title="Redo (Ctrl+Y)" aria-label="Redo" disabled="@(future.Count == 0)" @onclick="RedoAsync"><Icon Name="redo" /></button>
+            </div>
+            <button type="button" class="btn btn-ghost px-2.5 py-1.5 text-fail" title="Delete selection (Del)" disabled="@(!Selected.Any() && selectedEdge is null)" @onclick="DeleteSelection">
                 <Icon Name="trash" /> <span class="hidden sm:inline">Delete</span>
             </button>
             <div class="relative ml-auto">
@@ -23,7 +27,17 @@
                 @if (showHint)
                 {
                     <div class="fixed inset-0 z-40" @onclick="() => showHint = false"></div>
-                    <p class="pop-in absolute right-0 top-10 z-50 w-72 rounded-xl border border-line bg-card px-4 py-3 text-sm leading-relaxed shadow-lg" role="status">@Hint</p>
+                    <div class="pop-in absolute right-0 top-10 z-50 max-h-[70vh] w-[26rem] max-w-[90vw] overflow-y-auto rounded-xl border border-line bg-card px-4 py-3 text-sm leading-relaxed shadow-lg" role="status">
+                        <p>@Hint</p>
+                        <p class="mt-3 text-xs font-semibold uppercase tracking-[0.12em] text-muted">Keyboard</p>
+                        <dl class="mt-1.5 grid grid-cols-[9.5rem_1fr] gap-x-3 gap-y-1 text-xs">
+                            @foreach (var (keys, action) in Shortcuts)
+                            {
+                                <dt class="font-mono">@keys</dt>
+                                <dd class="text-muted">@action</dd>
+                            }
+                        </dl>
+                    </div>
                 }
             </div>
         </div>
@@ -111,7 +125,7 @@
                 @foreach (var s in Machine.States)
                 {
                     var isActive = s.Name == ActiveState;
-                    var isSelected = selectedState == s.Name;
+                    var isSelected = selectedState == s.Name || picked.Contains(s.Name);
                     <g class="@(ReadOnly ? (dragging == s.Name ? "cursor-grabbing" : "cursor-grab") : tool == DiagramTool.Transition ? "cursor-cell" : "cursor-grab")"
                        @onpointerdown="e => OnStatePointerDown(e, s)" @onpointerdown:stopPropagation="true"
                        @onpointerup="() => OnStatePointerUp(s)" @onpointerup:stopPropagation="true"
@@ -295,6 +309,23 @@
     private (double X, double Y) dragOffset;
     private string? pendingFrom;
     private string? hovered;
+
+    // Several states can be selected (Shift+click, Ctrl+A) to move, copy, cut or delete together.
+    private readonly HashSet<string> picked = [];
+    private Dictionary<string, (double X, double Y)>? groupOffsets;
+
+    // Copied states are kept across diagrams, so they can be pasted into another machine.
+    private static string? clipboard;
+    private int pastes;
+
+    // Undo and redo keep snapshots of the machine after each change.
+    private readonly List<string> history = [];
+    private readonly List<string> future = [];
+    private const int HistoryLimit = 100;
+
+    private IEnumerable<string> Selected => picked.Count > 0 ? picked : selectedState is null ? [] : [selectedState];
+
+    private bool CanUndo => history.Count > 1 || (history.Count == 1 && history[0] != Machine.ToJson());
     private (double X, double Y) connectStart;
     private (double Dx, double Dy) connectDirection;
     private (string From, string To)? bending;
@@ -441,6 +472,9 @@
         {
             shownMachine = Machine;
             previewBox = null;
+            history.Clear();
+            future.Clear();
+            if (!ReadOnly) history.Add(Machine.ToJson());
             ClearSelection();
             FitToScreen();
         }
@@ -454,7 +488,11 @@
         if (!firstRender) return;
         self = DotNetObjectReference.Create(this);
         await JS.InvokeVoidAsync("profAlan.watchFullscreen", board, self);
-        if (!ReadOnly) await JS.InvokeVoidAsync("profAlan.attachWheelZoom", canvas, self);
+        if (!ReadOnly)
+        {
+            await JS.InvokeVoidAsync("profAlan.attachWheelZoom", canvas, self);
+            await JS.InvokeVoidAsync("profAlan.guardCanvasKeys", canvas);
+        }
     }
 
     /// <summary>Sends the token along the arrow of the step just taken, once per step.</summary>
@@ -681,9 +719,27 @@
             return;
         }
 
+        if (e.ShiftKey)
+        {
+            if (selectedState is not null) picked.Add(selectedState);
+            if (!picked.Add(s.Name))
+            {
+                picked.Remove(s.Name);
+                selectedState = picked.FirstOrDefault();
+                return;
+            }
+        }
+        else if (!picked.Contains(s.Name))
+        {
+            picked.Clear();
+        }
+
         dragging = s.Name;
         moved = false;
         dragOffset = (s.X - p.X, s.Y - p.Y);
+        groupOffsets = picked.Count > 1
+            ? picked.Select(Machine.FindState).OfType<StateNode>().ToDictionary(q => q.Name, q => (q.X - p.X, q.Y - p.Y))
+            : null;
         selectedState = s.Name;
         selectedEdge = null;
     }
@@ -831,7 +887,15 @@
         pointer = ToWorld(e.ClientX, e.ClientY);
         placingVisible = placing is not null;
 
-        if (dragging is not null && Machine.FindState(dragging) is { } s)
+        if (dragging is not null && groupOffsets is not null && !ReadOnly)
+        {
+            foreach (var (name, offset) in groupOffsets)
+            {
+                if (Machine.FindState(name) is { } q) (q.X, q.Y) = (Math.Round(pointer.X + offset.X), Math.Round(pointer.Y + offset.Y));
+            }
+            moved = true;
+        }
+        else if (dragging is not null && Machine.FindState(dragging) is { } s)
         {
             (s.X, s.Y) = (Math.Round(pointer.X + dragOffset.X), Math.Round(pointer.Y + dragOffset.Y));
             moved = true;
@@ -909,6 +973,7 @@
     {
         var wasMoving = dragging is not null && moved;
         dragging = null;
+        groupOffsets = null;
         moved = false;
         if (!wasMoving) return;
         if (ReadOnly) GrowPreviewBox();
@@ -978,9 +1043,10 @@
 
     private async Task DeleteSelection()
     {
-        if (selectedState is not null && Machine.FindState(selectedState) is { } s)
+        var doomed = Selected.Select(Machine.FindState).OfType<StateNode>().ToList();
+        if (doomed.Count > 0)
         {
-            Machine.RemoveState(s);
+            foreach (var s in doomed) Machine.RemoveState(s);
         }
         else if (selectedEdge is { } e)
         {
@@ -993,8 +1059,40 @@
     private async Task OnKeyDown(KeyboardEventArgs e)
     {
         if (ReadOnly) return;
+        if (e.CtrlKey || e.MetaKey)
+        {
+            switch (e.Key.ToLowerInvariant())
+            {
+                case "z" when e.ShiftKey:
+                case "y":
+                    await RedoAsync();
+                    break;
+                case "z":
+                    await UndoAsync();
+                    break;
+                case "c":
+                    Copy();
+                    break;
+                case "x":
+                    if (Copy()) await DeleteSelection();
+                    break;
+                case "v":
+                    await PasteAsync(clipboard);
+                    break;
+                case "d":
+                    await PasteAsync(Snapshot());
+                    break;
+                case "a":
+                    SelectAll();
+                    break;
+            }
+            return;
+        }
         switch (e.Key)
         {
+            case "ArrowUp" or "ArrowDown" or "ArrowLeft" or "ArrowRight":
+                await NudgeAsync(e.Key, e.ShiftKey ? 1 : 10);
+                break;
             case "Delete" or "Backspace":
                 await DeleteSelection();
                 break;
@@ -1028,9 +1126,125 @@
     {
         selectedState = null;
         selectedEdge = null;
+        picked.Clear();
     }
 
-    private Task NotifyChangedAsync() => OnChanged.InvokeAsync();
+    private Task NotifyChangedAsync()
+    {
+        Remember();
+        return OnChanged.InvokeAsync();
+    }
+
+    /// <summary>Keeps a snapshot of the machine as it is now, unless nothing changed.</summary>
+    private void Remember()
+    {
+        var json = Machine.ToJson();
+        if (history.Count > 0 && history[^1] == json) return;
+        history.Add(json);
+        if (history.Count > HistoryLimit) history.RemoveAt(0);
+        future.Clear();
+    }
+
+    private async Task UndoAsync()
+    {
+        // A change made in the table is not in the history yet; keep it so redo can bring it back.
+        var now = Machine.ToJson();
+        if (history.Count == 0 || history[^1] != now) history.Add(now);
+        if (history.Count < 2) return;
+        future.Add(history[^1]);
+        history.RemoveAt(history.Count - 1);
+        await RestoreAsync(history[^1]);
+    }
+
+    private async Task RedoAsync()
+    {
+        if (future.Count == 0) return;
+        var json = future[^1];
+        future.RemoveAt(future.Count - 1);
+        history.Add(json);
+        await RestoreAsync(json);
+    }
+
+    private async Task RestoreAsync(string json)
+    {
+        var saved = Automaton.FromJson(json);
+        Machine.States = saved.States;
+        Machine.Transitions = saved.Transitions;
+        Machine.Alphabet = saved.Alphabet;
+        Machine.StackAlphabet = saved.StackAlphabet;
+        ClearSelection();
+        await OnChanged.InvokeAsync();
+    }
+
+    /// <summary>The selected states and the arrows between them, as JSON.</summary>
+    private string? Snapshot()
+    {
+        var names = Selected.ToHashSet();
+        if (names.Count == 0) return null;
+        var part = Machine.Clone();
+        part.States = part.States.Where(s => names.Contains(s.Name)).ToList();
+        part.Transitions = part.Transitions.Where(t => names.Contains(t.From) && names.Contains(t.To)).ToList();
+        return part.ToJson();
+    }
+
+    private bool Copy()
+    {
+        if (Snapshot() is not { } json) return false;
+        clipboard = json;
+        pastes = 0;
+        return true;
+    }
+
+    /// <summary>Adds copies of the states, a little offset each time, with fresh names, and selects them.</summary>
+    private async Task PasteAsync(string? json)
+    {
+        if (json is null) return;
+        var part = Automaton.FromJson(json);
+        if (part.States.Count == 0) return;
+        var offset = 30 * ++pastes;
+        var names = new Dictionary<string, string>();
+        picked.Clear();
+        foreach (var source in part.States)
+        {
+            var copy = Machine.AddState(source.X + offset, source.Y + offset);
+            copy.IsInitial = false;
+            copy.IsFinal = source.IsFinal;
+            copy.IsHalting = source.IsHalting;
+            if (Machine.IsMachineSchema && source.Machine.Length > 0) copy.Machine = source.Machine;
+            names[source.Name] = copy.Name;
+            picked.Add(copy.Name);
+        }
+        if (Machine.InitialState is null) Machine.MakeInitial(Machine.FindState(names.Values.First())!);
+        foreach (var rule in part.Transitions)
+        {
+            var copy = rule.Copy();
+            copy.Id = Guid.NewGuid().ToString("N")[..8];
+            copy.From = names[rule.From];
+            copy.To = names[rule.To];
+            Machine.Transitions.Add(copy);
+        }
+        selectedState = picked.Count == 1 ? picked.First() : null;
+        if (picked.Count == 1) picked.Clear();
+        selectedEdge = null;
+        await NotifyChangedAsync();
+    }
+
+    private void SelectAll()
+    {
+        picked.Clear();
+        foreach (var s in Machine.States) picked.Add(s.Name);
+        selectedState = null;
+        selectedEdge = null;
+    }
+
+    private async Task NudgeAsync(string key, double step)
+    {
+        var states = Selected.Select(Machine.FindState).OfType<StateNode>().ToList();
+        if (states.Count == 0) return;
+        (double dx, double dy) = key switch { "ArrowUp" => (0.0, -step), "ArrowDown" => (0.0, step), "ArrowLeft" => (-step, 0.0), _ => (step, 0.0) };
+        foreach (var s in states) (s.X, s.Y) = (s.X + dx, s.Y + dy);
+        await NotifyChangedAsync();
+    }
 
     public async ValueTask DisposeAsync()
     {
@@ -1049,6 +1263,22 @@
     private sealed record SvgPoint(double X, double Y);
 
     private bool showHint;
+
+    private static readonly (string Keys, string Action)[] Shortcuts =
+    [
+        ("Ctrl+Z", "undo"),
+        ("Ctrl+Y", "redo (also Ctrl+Shift+Z)"),
+        ("Ctrl+C, X, V", "copy, cut and paste states with their arrows"),
+        ("Ctrl+D", "duplicate the selection"),
+        ("Ctrl+A", "select every state"),
+        ("Shift+click", "add a state to the selection"),
+        ("Arrow keys", "move the selection (Shift for 1 step)"),
+        ("Del", "delete the selection (also Backspace)"),
+        ("Esc", "clear the selection"),
+        ("V / S / T", "select, add state, add transition"),
+        ("+ / - / 0", "zoom in, zoom out, fit"),
+        ("Cmd", "works in place of Ctrl on a Mac")
+    ];
 
     // The state panel can be moved by its header and resized from its corner; it keeps its place between selections.
     private (double X, double Y) inspectorOffset;
