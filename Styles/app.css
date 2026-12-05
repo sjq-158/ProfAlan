@@ -359,6 +359,43 @@ svg [data-edge].is-hot { stroke-width: 2.8; }
 .lm-verdict.is-accept { background: var(--color-pass); }
 .lm-verdict.is-reject { background: var(--color-fail); }
 
+/* Landing page model demos */
+.demo-card {
+  @apply flex min-h-[22rem] flex-col rounded-2xl border border-line bg-card px-6 pb-5 pt-5 shadow-sm;
+}
+
+.demo-head { @apply mb-2 flex min-h-6 flex-wrap items-center justify-between gap-3; }
+.demo-foot { @apply mt-auto flex min-h-10 flex-wrap items-center justify-between gap-3 pt-3; }
+
+.demo-stack {
+  display: flex;
+  flex-direction: column-reverse;
+  gap: 4px;
+  width: 3.25rem;
+  height: 8.5rem;
+  padding: 4px;
+  border: 2px solid var(--pa-line);
+  border-top: none;
+  border-radius: 0 0 0.6rem 0.6rem;
+}
+
+.demo-stack .lm-chip { width: 100%; height: 1.75rem; flex: none; }
+
+.demo-head-marker {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 2.25rem;
+  text-align: center;
+  color: var(--pa-highlight);
+  transition: transform 0.45s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+.demo-rule { border-radius: 0.3rem; padding: 0 0.2rem; transition: background 0.25s, color 0.25s; }
+.demo-rule.is-used { background: var(--pa-highlight); color: white; }
+.demo-var.is-hot { color: var(--pa-highlight); font-weight: 700; text-decoration: underline; text-underline-offset: 4px; }
+.demo-new { color: var(--pa-highlight); }
+
 /* Step-by-step visualizer: a video-style timeline and a callout beside the active state. */
 @property --progress {
   syntax: "<percentage>";
