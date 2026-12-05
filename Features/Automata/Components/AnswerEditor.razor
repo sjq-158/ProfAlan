@@ -11,8 +11,11 @@
                 <div class="card-header"><p class="eyebrow">@Kind.Label()</p></div>
                 <MachineView Machine="machine" ActiveState="@active?.State" ActiveRuleId="@active?.RuleId" Outcome="outcome" Reading="active" DiagramClass="h-80" />
             </section>
-            <div class="grid gap-5 xl:grid-cols-2">
-                <DefinitionIssues Machine="machine" ReadOnly="true" OnChanged="OnMachineChangedAsync" />
+            <div class="@($"grid gap-5 {(ShowChecker ? "xl:grid-cols-2" : "")}")">
+                @if (ShowChecker)
+                {
+                    <DefinitionIssues Machine="machine" ReadOnly="true" OnChanged="OnMachineChangedAsync" />
+                }
                 <ExecutionPanel Machine="machine" Revision="revision" OnConfigurationChanged="c => active = c" OnOutcomeChanged="v => outcome = v" OnStepChanged="n => step = n" />
             </div>
         </div>
@@ -23,7 +26,10 @@
             <div class="@("grid items-start gap-5 @5xl:grid-cols-[minmax(0,1fr)_22rem]")">
                 <MachineWorkbench Machine="machine" Revision="revision" OnChanged="OnMachineChangedAsync" />
                 <div class="min-w-0 space-y-5">
-                    <DefinitionIssues Machine="machine" OnChanged="OnMachineChangedAsync" />
+                    @if (ShowChecker)
+                    {
+                        <DefinitionIssues Machine="machine" OnChanged="OnMachineChangedAsync" />
+                    }
                     <FormalDefinition Machine="machine" OnChanged="OnMachineChangedAsync" />
                 </div>
             </div>
@@ -99,6 +105,8 @@ else
     [Parameter] public string Answer { get; set; } = "";
     [Parameter] public EventCallback<string> AnswerChanged { get; set; }
     [Parameter] public bool ReadOnly { get; set; }
+    // Class questions are checked by the teacher, so they hide the definition checker.
+    [Parameter] public bool ShowChecker { get; set; } = true;
 
     private readonly string id = $"answer-{Guid.NewGuid():N}"[..14];
     private Automaton? machine;
