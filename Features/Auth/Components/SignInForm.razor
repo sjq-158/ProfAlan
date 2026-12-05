@@ -9,7 +9,7 @@
         <label class="label" for="login-email">Email</label>
         <div class="relative">
             <Icon Name="mail" Class="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted" />
-            <InputText id="login-email" type="email" class="field pl-9" @bind-Value="form.Email" autocomplete="email" placeholder="you@school.edu" />
+            <InputText id="login-email" type="email" class="field pl-9" @bind-Value="form.Email" autocomplete="email" placeholder="Enter email" />
         </div>
         <ValidationMessage For="() => form.Email" class="mt-1 text-xs text-fail" />
     </div>
@@ -21,7 +21,7 @@
         </div>
         <div class="relative">
             <Icon Name="lock" Class="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted" />
-            <InputText id="login-password" type="@(showPassword ? "text" : "password")" class="field pl-9 pr-10" @bind-Value="form.Password" autocomplete="current-password" />
+            <InputText id="login-password" type="@(showPassword ? "text" : "password")" class="field pl-9 pr-10" @bind-Value="form.Password" autocomplete="current-password" placeholder="Enter password" />
             <button type="button" class="absolute inset-y-0 right-0 grid w-10 place-items-center text-muted hover:text-ink"
                     aria-label="@(showPassword ? "Hide password" : "Show password")" @onclick="() => showPassword = !showPassword">
                 <Icon Name="@(showPassword ? "eye-off" : "eye")" />

@@ -6,7 +6,7 @@
         {
             <div class="min-w-48 flex-1">
                 <label class="label" for="@($"{id}-regex")">Regular expression (built with Thompson's construction)</label>
-                <input id="@($"{id}-regex")" class="field field-mono" value="@regex" spellcheck="false" @onchange="e => SetRegex(e.Value?.ToString())" />
+                <input id="@($"{id}-regex")" class="field field-mono" value="@regex" placeholder="Enter a regular expression" spellcheck="false" @onchange="e => SetRegex(e.Value?.ToString())" />
             </div>
         }
         else
@@ -103,7 +103,7 @@
 
     private readonly string id = $"subset-{Guid.NewGuid():N}"[..15];
     private string choice = "ends-ab";
-    private string regex = "(a + b)*ab";
+    private string regex = "";
     private string? error;
     private Automaton? nfa;
     private Automaton? dfa;
@@ -144,6 +144,11 @@
         error = null;
         if (Epsilon)
         {
+            if (string.IsNullOrWhiteSpace(regex))
+            {
+                nfa = dfa = null;
+                return;
+            }
             if (!RegexParser.TryParse(regex, out var node, out var message))
             {
                 error = message;

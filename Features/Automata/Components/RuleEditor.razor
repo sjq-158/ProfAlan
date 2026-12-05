@@ -6,7 +6,7 @@
         {
             <div>
                 <label class="label" for="@($"{id}-sigma")">Alphabet (Σ)</label>
-                <input id="@($"{id}-sigma")" class="field field-mono w-32" maxlength="16" value="@string.Join(", ", alphabet.ToCharArray())" placeholder="a, b" spellcheck="false" @onchange="e => SetAlphabetAsync(e.Value?.ToString())" />
+                <input id="@($"{id}-sigma")" class="field field-mono w-32" maxlength="16" value="@string.Join(", ", alphabet.ToCharArray())" placeholder="Enter symbols" spellcheck="false" @onchange="e => SetAlphabetAsync(e.Value?.ToString())" />
             </div>
         }
         <p class="@(FixedAlphabet is null ? "pb-2 text-xs text-muted" : "text-xs text-muted")">Conditions in a group must all hold. A condition with several strings holds when any of them does.</p>
@@ -68,7 +68,7 @@
                                     <span class="text-xs font-semibold text-muted">or</span>
                                 }
                                 <span class="flex items-center">
-                                    <input class="field field-mono w-24" maxlength="6" value="@condition.Targets[t]" spellcheck="false" aria-label="String"
+                                    <input class="field field-mono w-24" maxlength="6" value="@condition.Targets[t]" spellcheck="false" aria-label="String" placeholder="Enter string"
                                            @onchange="e => ChangeAsync(() => condition.Targets[targetIndex] = (e.Value?.ToString() ?? string.Empty).Trim())" />
                                     @if (condition.Targets.Count > 1)
                                     {

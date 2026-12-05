@@ -16,7 +16,7 @@
         {
             <label class="flex items-center gap-2 text-sm" title="The symbols of the language, such as a, b">
                 <span class="font-mono text-muted">Σ =</span>
-                <input class="field field-mono w-32 py-1 text-sm" value="@string.Join(", ", Machine.Alphabet)" placeholder="a, b"
+                <input class="field field-mono w-32 py-1 text-sm" value="@string.Join(", ", Machine.Alphabet)" placeholder="Enter symbols"
                        aria-label="Symbols of the language Σ" spellcheck="false" autocomplete="off" @onchange="SetAlphabetAsync" />
             </label>
             @if (alphabetNote is not null)

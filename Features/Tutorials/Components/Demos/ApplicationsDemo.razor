@@ -26,7 +26,7 @@
     <form class="flex flex-wrap items-end gap-3" @onsubmit="Run" @onsubmit:preventDefault="true">
         <div class="min-w-40 flex-1">
             <label class="label" for="app-input">Input over {@string.Join(", ", chosen.Dfa.Alphabet.ToCharArray())}</label>
-            <input id="app-input" class="field field-mono" @bind="input" spellcheck="false" autocomplete="off" />
+            <input id="app-input" class="field field-mono" @bind="input" placeholder="Enter a string" spellcheck="false" autocomplete="off" />
         </div>
         <button type="submit" class="btn btn-primary"><Icon Name="play" /> Run</button>
     </form>
@@ -73,7 +73,7 @@
     private App chosen = Apps[0];
     private Automaton machine = Apps[0].Dfa.ToAutomaton();
     private string program = DfaConversions.ToCode(Apps[0].Dfa);
-    private string input = "110";
+    private string input = "";
     private List<string> trace = [];
     private int shown;
     private Verdict verdict;
@@ -81,15 +81,14 @@
 
     private string? ActiveState => trace.Count > 0 ? trace[shown] : null;
 
-    protected override void OnInitialized() => Run();
-
     private void Choose(App app)
     {
         chosen = app;
         machine = app.Dfa.ToAutomaton(MachineKind.Dfa, app.Title);
         program = DfaConversions.ToCode(app.Dfa);
-        input = app.Key == "turnstile" ? "cpcp" : "1101";
-        Run();
+        input = "";
+        trace = [];
+        error = null;
     }
 
     private void Run()

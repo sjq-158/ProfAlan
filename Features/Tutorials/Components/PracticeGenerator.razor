@@ -56,13 +56,13 @@
                         </div>
                         <div>
                             <label class="label" for="gen-sigma">Alphabet (Σ)</label>
-                            <input id="gen-sigma" class="field field-mono" placeholder="a, b" value="@string.Join(", ", alphabet.ToCharArray())"
-                                   @onchange="e => alphabet = Sigma(e.Value?.ToString())" />
+                            <input id="gen-sigma" class="field field-mono" placeholder="Enter symbols" value="@sigmaText"
+                                   @onchange="e => alphabet = Sigma(sigmaText = e.Value?.ToString() ?? string.Empty)" />
                         </div>
                     </div>
                     <div>
                         <label class="label" for="gen-topic">Topic focus (optional)</label>
-                        <input id="gen-topic" class="field" @bind="topic" placeholder="substrings, counting modulo k, ..." />
+                        <input id="gen-topic" class="field" @bind="topic" placeholder="Enter a topic" />
                     </div>
                     <button type="button" class="btn btn-primary w-full" disabled="@(!Ready || busy)" @onclick="GenerateAsync">
                         @if (busy) { <Spinner /> } else { <Icon Name="wand" /> }
@@ -73,7 +73,7 @@
                 {
                     <div>
                         <label class="label" for="explain-text">Regular expression, grammar or set notation</label>
-                        <textarea id="explain-text" rows="3" class="field field-mono" @bind="languageText" placeholder="(a + b)*bba(a + b)*"></textarea>
+                        <textarea id="explain-text" rows="3" class="field field-mono" @bind="languageText" placeholder="Enter a language"></textarea>
                     </div>
                     <button type="button" class="btn btn-primary w-full" disabled="@(!Ready || busy || string.IsNullOrWhiteSpace(languageText))" @onclick="ExplainAsync">
                         @if (busy) { <Spinner /> } else { <Icon Name="book" /> }
@@ -201,6 +201,7 @@
     private AnswerKind answerKind = AnswerKind.Dfa;
     private string difficulty = "intermediate";
     private string alphabet = "ab";
+    private string sigmaText = "";
 
     private static string Sigma(string? text)
     {

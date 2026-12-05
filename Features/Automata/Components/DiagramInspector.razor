@@ -20,7 +20,7 @@
         {
             <label class="label" for="node-machine">Machines run by this node, in order</label>
             <input id="node-machine" class="field field-mono text-base" value="@schemaNode.Machine" spellcheck="false" autocomplete="off"
-                   placeholder="e.g. R# E Y R" @onchange="e => SetMachineAsync(schemaNode, e.Value?.ToString())" />
+                   placeholder="Enter a machine" @onchange="e => SetMachineAsync(schemaNode, e.Value?.ToString())" />
             <p class="mt-1.5 text-xs leading-relaxed text-muted">
                 Type the machines separated by spaces: R and L move one cell, R# and L# move to the next #, R^2# repeats R# twice,
                 E erases, and any other symbol is written (Y, N, I, # or a symbol of Σ).
@@ -121,7 +121,7 @@
                     @foreach (var rule in rules)
                     {
                         <div class="mb-2 flex items-center gap-2">
-                            <input class="field field-mono" value="@Symbols.Show(rule.Read)" placeholder="e" @onchange="e => UpdateAsync(() => rule.Read = Symbols.Normalize(e.Value?.ToString()))" />
+                            <input class="field field-mono" value="@Symbols.Show(rule.Read)" placeholder="Enter a string" @onchange="e => UpdateAsync(() => rule.Read = Symbols.Normalize(e.Value?.ToString()))" />
                             <button type="button" class="btn-icon shrink-0 text-fail" aria-label="Remove rule" @onclick="() => AskRemoveRule(rule)"><Icon Name="x" /></button>
                         </div>
                     }
@@ -146,7 +146,7 @@
                 case MachineKind.Turing when Machine.IsMachineSchema:
                     <label class="label" for="arrow-symbols">Follow this arrow when the head scans</label>
                     <input id="arrow-symbols" class="field field-mono text-base" value="@string.Join(", ", rules.Select(r => r.Read).Where(r => r.Length > 0))"
-                           spellcheck="false" autocomplete="off" placeholder="e.g. a, #" @onchange="e => SetArrowSymbolsAsync(edge.From, edge.To, e.Value?.ToString())" />
+                           spellcheck="false" autocomplete="off" placeholder="Enter symbols" @onchange="e => SetArrowSymbolsAsync(edge.From, edge.To, e.Value?.ToString())" />
                     <p class="mt-1.5 text-xs leading-relaxed text-muted">
                         Type the scanned symbols separated by commas. σ means any symbol except # and is remembered, so a later σ in a node
                         writes it back. Leave the box empty for an arrow taken on any symbol; it must then be the node's only arrow.

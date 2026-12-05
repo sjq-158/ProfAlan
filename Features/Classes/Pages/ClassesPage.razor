@@ -64,7 +64,7 @@
                     <form class="mt-3 space-y-3" @onsubmit="CreateAsync" @onsubmit:preventDefault="true">
                         <div>
                             <label class="label" for="class-name">Class name</label>
-                            <input id="class-name" class="field" maxlength="120" @bind="newName" @bind:event="oninput" placeholder="e.g. CS 3101 Automata, Section A" />
+                            <input id="class-name" class="field" maxlength="120" @bind="newName" @bind:event="oninput" placeholder="Enter class name" />
                         </div>
                         <button type="submit" class="btn btn-primary w-full justify-center" disabled="@(busy || string.IsNullOrWhiteSpace(newName))">
                             @if (busy)

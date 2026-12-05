@@ -22,7 +22,7 @@
     <form class="flex flex-wrap items-end gap-3" @onsubmit="Derive" @onsubmit:preventDefault="true">
         <div class="min-w-40 flex-1">
             <label class="label" for="grammar-demo-word">Derive a string</label>
-            <input id="grammar-demo-word" class="field field-mono" @bind="word" spellcheck="false" autocomplete="off" />
+            <input id="grammar-demo-word" class="field field-mono" @bind="word" placeholder="Enter a string" spellcheck="false" autocomplete="off" />
         </div>
         <button type="submit" class="btn btn-primary" disabled="@(grammar is null)"><Icon Name="play" /> Derive</button>
     </form>
@@ -46,7 +46,7 @@
     private string rules = Problems[0].ModelAnswer!;
     private ContextFreeGrammar? grammar;
     private string? error;
-    private string word = "aabb";
+    private string word = "";
     private string tested = "";
     private bool? member;
     private Derivation? derivation;
@@ -58,7 +58,6 @@
     private void Choose(SampleProblem problem)
     {
         chosen = problem;
-        word = problem.Alphabet == "abcd" ? "abcd" : "aabb";
         SetRules(problem.ModelAnswer);
     }
 

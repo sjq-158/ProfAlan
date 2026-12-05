@@ -60,11 +60,11 @@
                 </div>
                 <div>
                     <label class="label" for="q-title">Title</label>
-                    <input id="q-title" class="field" maxlength="160" @bind="question.Title" placeholder="e.g. DFA for strings that end in aab" />
+                    <input id="q-title" class="field" maxlength="160" @bind="question.Title" placeholder="Enter title" />
                 </div>
                 <div>
                     <label class="label" for="q-prompt">Question</label>
-                    <textarea id="q-prompt" rows="4" class="field leading-relaxed" maxlength="4000" @bind="question.Prompt" placeholder="State the language and what students must hand in."></textarea>
+                    <textarea id="q-prompt" rows="4" class="field leading-relaxed" maxlength="4000" @bind="question.Prompt" placeholder="Enter the question"></textarea>
                 </div>
                 <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
                     <div>
@@ -88,8 +88,8 @@
                         </div>
                         <div>
                             <label class="label" for="q-sigma">Alphabet (Σ)</label>
-                            <input id="q-sigma" class="field field-mono" maxlength="40" value="@string.Join(", ", question.Alphabet.ToCharArray())" placeholder="a, b"
-                                   @onchange="e => question.Alphabet = Sigma(e.Value?.ToString())" />
+                            <input id="q-sigma" class="field field-mono" maxlength="40" value="@sigmaText" placeholder="Enter symbols"
+                                   @onchange="SetAlphabet" />
                         </div>
                     }
                     <div>
@@ -137,6 +137,7 @@
     private bool loading = true;
     private bool saving;
     private IReadOnlyList<ClassActivity> activities = [];
+    private string sigmaText = "";
 
     private string BackHref => question.ActivityId is { } activityId ? $"classes/{ClassId}/activities/{activityId}" : $"classes/{ClassId}";
 
@@ -160,6 +161,7 @@
             if (Id is { } id && await Classwork.QuestionAsync(id) is { } existing)
             {
                 question = existing.Copy();
+                sigmaText = string.Join(", ", question.Alphabet.ToCharArray());
             }
             else
             {
@@ -173,6 +175,7 @@
                     question.Prompt = draft.Prompt;
                     question.AnswerKind = draft.AnswerKind.IsDiagram() ? draft.AnswerKind : AnswerKind.Text;
                     question.Alphabet = draft.Alphabet;
+                    sigmaText = string.Join(", ", draft.Alphabet.ToCharArray());
                 }
             }
         }
@@ -199,6 +202,12 @@
     {
         var diagram = e.Value?.ToString() == "diagram";
         if (diagram != question.AnswerKind.IsDiagram()) question.AnswerKind = diagram ? AnswerKind.Dfa : AnswerKind.Text;
+    }
+
+    private void SetAlphabet(ChangeEventArgs e)
+    {
+        sigmaText = e.Value?.ToString() ?? "";
+        question.Alphabet = Sigma(sigmaText);
     }
 
     private static string Sigma(string? text)

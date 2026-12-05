@@ -89,14 +89,14 @@
             <div class="grid gap-3 border-t border-line pt-3 @(Machine.Kind == MachineKind.Pda ? "sm:grid-cols-2" : "")">
                 <div>
                     <label class="label" for="@($"{id}-sigma")">@(Machine.Kind == MachineKind.Turing ? "Input symbols" : "Alphabet (Σ)")</label>
-                    <input id="@($"{id}-sigma")" class="field field-mono" value="@string.Join(", ", Machine.Alphabet)" placeholder="a, b"
+                    <input id="@($"{id}-sigma")" class="field field-mono" value="@string.Join(", ", Machine.Alphabet)" placeholder="Enter symbols"
                            @onchange="e => SetAlphabetAsync(e.Value?.ToString(), stack: false)" />
                 </div>
                 @if (Machine.Kind == MachineKind.Pda)
                 {
                     <div>
                         <label class="label" for="@($"{id}-gamma")">Stack alphabet Γ</label>
-                        <input id="@($"{id}-gamma")" class="field field-mono" value="@string.Join(", ", Machine.StackAlphabet)" placeholder="a, b"
+                        <input id="@($"{id}-gamma")" class="field field-mono" value="@string.Join(", ", Machine.StackAlphabet)" placeholder="Enter symbols"
                                @onchange="e => SetAlphabetAsync(e.Value?.ToString(), stack: true)" />
                     </div>
                 }

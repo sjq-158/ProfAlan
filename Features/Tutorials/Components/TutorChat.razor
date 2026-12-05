@@ -86,7 +86,7 @@ else if (open)
         </div>
 
         <form class="flex gap-2 border-t border-line p-3" @onsubmit="() => SendAsync(draft)" @onsubmit:preventDefault="true">
-            <input class="field flex-1" placeholder="@(Gemini.Ready ? "Ask about automata or languages" : "The assistant is not available here")" @bind="draft" @bind:event="oninput"
+            <input class="field flex-1" placeholder="@(Gemini.Ready ? "Enter a question" : "The assistant is not available here")" @bind="draft" @bind:event="oninput"
                    autocomplete="off" disabled="@(!Gemini.Ready)" aria-label="Your question" />
             <button type="submit" class="btn btn-primary px-3" disabled="@(busy || !Gemini.Ready || string.IsNullOrWhiteSpace(draft))" aria-label="Send"><Icon Name="send" /></button>
         </form>

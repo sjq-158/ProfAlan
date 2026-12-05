@@ -23,7 +23,7 @@
         </div>
         <div class="space-y-3 p-5">
             <label class="label" for="grammar-rules">Rules R, one variable per line. The first left-hand side is S.</label>
-            <textarea id="grammar-rules" rows="7" class="field field-mono text-[14px] leading-relaxed" spellcheck="false" placeholder="S → aSb | e"
+            <textarea id="grammar-rules" rows="7" class="field field-mono text-[14px] leading-relaxed" spellcheck="false" placeholder="Enter rules"
                       value="@Rules" @oninput="e => SetRulesAsync(e.Value?.ToString())"></textarea>
             <p class="text-xs text-muted">Variables are A–Z, everything else is a terminal. Separate alternatives with |, write e for the empty string.</p>
 
@@ -103,13 +103,13 @@
 </div>
 
 @code {
-    [Parameter] public string Rules { get; set; } = "S → aSb | e";
+    [Parameter] public string Rules { get; set; } = "";
     [Parameter] public EventCallback<string> RulesChanged { get; set; }
     [Parameter] public EventCallback<Automaton> OnOpenMachine { get; set; }
 
     private ContextFreeGrammar? grammar;
     private string? error;
-    private string word = "aabb";
+    private string word = "";
     private bool? member;
     private Derivation? derivation;
 

@@ -19,19 +19,28 @@
         </div>
         <div>
             <label class="label" for="@($"{Topic}-pattern")">Pattern over {a, b}</label>
-            <input id="@($"{Topic}-pattern")" class="field field-mono w-28" maxlength="5" value="@language.Pattern" spellcheck="false" @oninput="e => Update(pattern: e.Value?.ToString())" />
+            <input id="@($"{Topic}-pattern")" class="field field-mono w-28" maxlength="5" value="@language.Pattern" placeholder="Enter a pattern" spellcheck="false" @oninput="e => Update(pattern: e.Value?.ToString())" />
         </div>
         <label class="flex h-[38px] items-center gap-2 rounded-lg border border-line px-3 text-sm">
             <input type="checkbox" class="size-4 accent-[var(--pa-ink)]" checked="@language.Negated" @onchange="e => Update(negated: (bool)e.Value!)" />
             Negation (not)
         </label>
-        <p class="font-mono text-sm sm:ml-auto">@language.SetNotation</p>
+        @if (language.Pattern.Length > 0)
+        {
+            <p class="font-mono text-sm sm:ml-auto">@language.SetNotation</p>
+        }
         @if (patternError is not null)
         {
             <p class="w-full text-xs text-fail">@patternError</p>
         }
     </div>
 
+    @if (language.Pattern.Length == 0)
+    {
+        <p class="mt-4 rounded-2xl border border-dashed border-line px-5 py-6 text-center text-sm text-muted">Enter a pattern to see the worked example.</p>
+    }
+    else
+    {
     <figure class="mt-4 overflow-hidden rounded-2xl border border-line bg-card">
         <figcaption class="flex flex-wrap items-center gap-2 border-b border-line px-5 py-2.5">
             <span class="text-xs font-semibold uppercase tracking-[0.12em] text-muted">@Heading</span>
@@ -125,12 +134,13 @@
             }
         }
     </div>
+    }
 </section>
 
 @code {
     [Parameter, EditorRequired] public string Topic { get; set; } = "";
 
-    private PatternLanguage language = new(PatternRelation.StartsWith, "aaa", false);
+    private PatternLanguage language = new(PatternRelation.StartsWith, "", false);
     private string? patternError;
     private Automaton? machine;
     private string regex = "";
@@ -227,18 +237,22 @@
         </div>
     };
 
-    protected override void OnInitialized() => Build();
-
     private void Update(PatternRelation? relation = null, string? pattern = null, bool? negated = null)
     {
-        var text = pattern ?? language.Pattern;
-        if (text.Length == 0 || text.Any(c => c is not ('a' or 'b')))
+        var text = (pattern ?? language.Pattern).Trim();
+        if (text.Any(c => c is not ('a' or 'b')))
         {
-            patternError = "Use a non-empty pattern of a's and b's.";
+            patternError = "Use only a's and b's.";
             return;
         }
         patternError = null;
         language = language with { Relation = relation ?? language.Relation, Pattern = text, Negated = negated ?? language.Negated };
+        if (text.Length == 0)
+        {
+            verdict = null;
+            result = null;
+            return;
+        }
         Build();
         if (verdict is not null) Run();
     }

@@ -95,9 +95,9 @@
                     <h2 id="activity-title" class="font-display text-xl">@(activities.Any(a => a.Id == draft.Id) ? "Edit activity" : "New activity")</h2>
                     <p class="mt-1 text-sm text-muted">An activity holds a set of questions, such as a quiz or a lab. Add its questions after you create it.</p>
                     <label class="label mt-4" for="activity-name">Title</label>
-                    <input @ref="activityField" id="activity-name" class="field" maxlength="160" @bind="draft.Title" @bind:event="oninput" placeholder="e.g. Activity 1: DFAs" />
+                    <input @ref="activityField" id="activity-name" class="field" maxlength="160" @bind="draft.Title" @bind:event="oninput" placeholder="Enter activity title" />
                     <label class="label mt-4" for="activity-instructions">Instructions <span class="font-normal text-muted">(optional)</span></label>
-                    <textarea id="activity-instructions" rows="3" class="field leading-relaxed" maxlength="4000" @bind="draft.Instructions" placeholder="What students should know before they start"></textarea>
+                    <textarea id="activity-instructions" rows="3" class="field leading-relaxed" maxlength="4000" @bind="draft.Instructions" placeholder="Enter instructions"></textarea>
                     <div class="mt-6 flex justify-end gap-2">
                         <button type="button" class="btn" @onclick="() => editingActivity = null">Cancel</button>
                         <button type="submit" class="btn btn-primary" disabled="@(string.IsNullOrWhiteSpace(draft.Title) || savingActivity)">

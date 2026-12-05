@@ -55,16 +55,16 @@ else
             }
             else if (Kind == AnswerKind.Regex)
             {
-                <input class="field field-mono text-base" value="@Answer" @oninput="e => SetTextAsync(e.Value?.ToString())" placeholder="Type R, e.g. a(a + b)*bb" spellcheck="false" aria-label="Regular expression" />
+                <input class="field field-mono text-base" value="@Answer" @oninput="e => SetTextAsync(e.Value?.ToString())" placeholder="Enter a regular expression" spellcheck="false" aria-label="Regular expression" />
                 <p class="text-xs text-muted">Union is +. Star is *. Write e for the empty string and ∅ for the empty set.</p>
             }
             else if (Kind == AnswerKind.Text)
             {
-                <textarea rows="9" class="field leading-relaxed" value="@Answer" @oninput="e => SetTextAsync(e.Value?.ToString())" placeholder="Write your answer" aria-label="Written answer"></textarea>
+                <textarea rows="9" class="field leading-relaxed" value="@Answer" @oninput="e => SetTextAsync(e.Value?.ToString())" placeholder="Enter your answer" aria-label="Written answer"></textarea>
             }
             else
             {
-                <textarea rows="7" class="field field-mono text-[14px] leading-relaxed" value="@Answer" @oninput="e => SetTextAsync(e.Value?.ToString())" placeholder="One rule per line, e.g. S → aS | e" spellcheck="false" aria-label="Grammar rules"></textarea>
+                <textarea rows="7" class="field field-mono text-[14px] leading-relaxed" value="@Answer" @oninput="e => SetTextAsync(e.Value?.ToString())" placeholder="Enter rules, one per line" spellcheck="false" aria-label="Grammar rules"></textarea>
                 <p class="text-xs text-muted">
                     Variables are A–Z and the first left-hand side is the start symbol. Separate alternatives with | and write e for the empty string.
                     @(Kind == AnswerKind.RegularGrammar ? " Every rule must be right-linear: A → wB or A → w." : "")

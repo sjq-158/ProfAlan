@@ -26,7 +26,7 @@
                 <div>
                     <label class="label" for="regex-text">R</label>
                     <input id="regex-text" class="field field-mono text-base" value="@Expression" @oninput="e => SetExpressionAsync(e.Value?.ToString())"
-                           placeholder="a(a + b)*bb" spellcheck="false" autocomplete="off" />
+                           placeholder="Enter a regular expression" spellcheck="false" autocomplete="off" />
                 </div>
                 <p class="text-xs text-muted">Type union as + (| also works), star as *, e for the empty string and ∅ for the empty set.</p>
 
@@ -104,7 +104,7 @@
             else
             {
                 <label class="label" for="regex-other">R₂</label>
-                <input id="regex-other" class="field field-mono" @bind="other" placeholder="(a + b)*bb" spellcheck="false" />
+                <input id="regex-other" class="field field-mono" @bind="other" placeholder="Enter a regular expression" spellcheck="false" />
             }
 
             <button type="button" class="btn btn-primary w-full" disabled="@(parsed is null)" @onclick="Compare"><Icon Name="equal" /> Compare languages</button>
@@ -134,7 +134,7 @@
 </div>
 
 @code {
-    [Parameter] public string Expression { get; set; } = "a(a + b)*bb";
+    [Parameter] public string Expression { get; set; } = "";
     [Parameter] public EventCallback<string> ExpressionChanged { get; set; }
     [Parameter] public IReadOnlyList<Automaton> FiniteMachines { get; set; } = [];
     [Parameter] public EventCallback<Automaton> OnOpenMachine { get; set; }

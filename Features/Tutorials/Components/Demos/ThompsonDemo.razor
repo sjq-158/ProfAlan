@@ -4,7 +4,7 @@
     <div class="flex flex-wrap items-end gap-3">
         <div class="min-w-48 flex-1">
             <label class="label" for="thompson-regex">Regular expression</label>
-            <input id="thompson-regex" class="field field-mono" value="@regex" spellcheck="false" @onchange="e => Set(e.Value?.ToString())" />
+            <input id="thompson-regex" class="field field-mono" value="@regex" placeholder="Enter a regular expression" spellcheck="false" @onchange="e => Set(e.Value?.ToString())" />
         </div>
         @foreach (var preset in new[] { "a + b", "ab", "a*", "aa(a + b)*bb" })
         {
@@ -29,16 +29,19 @@
 </div>
 
 @code {
-    private string regex = "aa(a + b)*bb";
+    private string regex = "";
     private string? error;
     private Automaton? machine;
-
-    protected override void OnInitialized() => Set(regex);
 
     private void Set(string? text)
     {
         regex = text ?? "";
-        if (RegexParser.TryParse(regex, out var node, out var message))
+        if (string.IsNullOrWhiteSpace(regex))
+        {
+            error = null;
+            machine = null;
+        }
+        else if (RegexParser.TryParse(regex, out var node, out var message))
         {
             error = null;
             machine = EpsilonNfa.FromRegex(node!).ToAutomaton("ab");
