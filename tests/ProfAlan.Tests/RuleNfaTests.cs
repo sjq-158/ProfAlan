@@ -37,4 +37,15 @@ public class RuleNfaTests
         Assert.Equal(Verdict.Accepted, engine.Run("aba").Verdict);
         Assert.Equal(Verdict.Rejected, engine.Run("ab").Verdict);
     }
+
+    [Theory]
+    [InlineData("does not contain aba")]
+    [InlineData("does not start with ab")]
+    [InlineData("does not end with ba")]
+    [InlineData("does not start with a and does not end with bb")]
+    public void Negated_conditions_read_symbols_without_e_arrows(string text)
+    {
+        var nfa = RuleNfa.Build(LanguageParser.Parse(text, "ab").Rule!);
+        Assert.DoesNotContain(nfa.Transitions, t => t.Read.Length == 0);
+    }
 }
