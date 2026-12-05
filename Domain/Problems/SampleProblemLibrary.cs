@@ -8,20 +8,20 @@ public static class SampleProblemLibrary
 {
     public static readonly IReadOnlyList<Lesson> Lessons =
     [
-        new("L1", "Language to regular expression", "regex"),
+        new("L1", "Language to Regex", "regex"),
         new("L2", "Language to DFA", "dfa"),
         new("L3", "Language to NFA", "nfa"),
         new("L4", "NFA to DFA", "nfa"),
-        new("L5", "NFA with e-moves to DFA", "nfa"),
-        new("L6", "DFA to regular expression", "regex"),
-        new("L7", "Regular expression to NFA", "regex"),
-        new("L8", "Properties of finite automata", "dfa"),
-        new("L9", "Applications of finite automata", "dfa"),
-        new("L10", "Pumping theorem", "dfa"),
-        new("L11", "Context-free grammars", "cfg"),
-        new("L12", "Regular grammars", "cfg"),
-        new("L13", "Pushdown automata", "pda"),
-        new("L14", "Turing machines", "tm")
+        new("L5", "NFA with e to DFA", "nfa"),
+        new("L6", "DFA to Regex", "regex"),
+        new("L7", "Regex to NFA", "regex"),
+        new("L8", "Properties of Finite Automata", "dfa"),
+        new("L9", "Applications of Finite Automata / FSM", "dfa"),
+        new("L10", "Pumping Theorem", "dfa"),
+        new("L11", "Context-Free Grammar", "cfg"),
+        new("L12", "Regular Grammar", "cfg"),
+        new("L13", "Pushdown Automata", "pda"),
+        new("L14", "Turing Machine", "tm")
     ];
 
     public static Lesson LessonFor(string code) => Lessons.First(l => l.Code == code);
