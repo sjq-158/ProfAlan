@@ -52,9 +52,7 @@
             {
                 @if (teaching)
                 {
-                    <EmptyState IconName="checks" Title="No questions yet" Message="Add the first question to this activity. Each one is worth the points you set.">
-                        <a href="@($"classes/{ClassId}/questions/new?activity={Id}")" class="btn btn-primary"><Icon Name="plus" /> Add question</a>
-                    </EmptyState>
+                    <EmptyState IconName="checks" Title="No questions yet" Message="Press Add question to write the first one. Each question is worth the points you set." />
                 }
                 else
                 {

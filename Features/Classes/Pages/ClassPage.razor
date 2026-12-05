@@ -178,9 +178,7 @@
     {
         if (activities.Count == 0)
         {
-            <EmptyState IconName="checks" Title="No activities yet" Message="Create an activity first, such as a quiz or a lab, then open it to add its questions. Each question is worth the points you set.">
-                <button type="button" class="btn btn-primary" @onclick="NewActivity"><Icon Name="plus" /> New activity</button>
-            </EmptyState>
+            <EmptyState IconName="checks" Title="No activities yet" Message="Press New activity to create one, such as a quiz or a lab, then open it to add its questions." />
         }
         else
         {

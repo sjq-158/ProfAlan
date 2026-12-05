@@ -1,8 +1,6 @@
 @page "/classes/{ClassId:guid}/questions/new"
 @page "/classes/{ClassId:guid}/questions/{Id:guid}/edit"
 @attribute [Authorize]
-@using ProfAlan.Domain.Languages
-@using ProfAlan.Domain.Regular
 @inject IClassroomRepository Classes
 @inject IClassworkRepository Classwork
 @inject PendingQuestionDraft Pending
@@ -14,7 +12,7 @@
 
 <div class="mx-auto max-w-5xl px-4 py-8 sm:px-6">
     <PageHeader BackHref="@BackHref" BackLabel="@(question.ActivityId is null ? "Back to the class" : "Back to the activity")" Eyebrow="@(classroom?.Name ?? "Class")" Title="@(Id is null ? "Add a question" : "Edit question")"
-                Subtitle="Most questions ask for a diagram. Write the question, choose its activity, and set how many points it is worth." />
+                Subtitle="Write the question, choose whether students answer with a diagram or in a text box, and set its points. You check every answer yourself." />
 
     @if (loading)
     {
@@ -68,30 +66,32 @@
                     <label class="label" for="q-prompt">Question</label>
                     <textarea id="q-prompt" rows="4" class="field leading-relaxed" maxlength="4000" @bind="question.Prompt" placeholder="State the language and what students must hand in."></textarea>
                 </div>
-                <div class="grid gap-4 sm:grid-cols-3">
+                <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
                     <div>
-                        <label class="label" for="q-kind">Students hand in</label>
-                        <select id="q-kind" class="field" value="@question.AnswerKind"
-                                @onchange="e => question.AnswerKind = Enum.Parse<AnswerKind>(e.Value!.ToString()!)">
-                            <optgroup label="Diagrams">
+                        <label class="label" for="q-type">Answer type</label>
+                        <select id="q-type" class="field" value="@(question.AnswerKind.IsDiagram() ? "diagram" : "text")" @onchange="SetType">
+                            <option value="diagram">Diagram</option>
+                            <option value="text">Text box</option>
+                        </select>
+                    </div>
+                    @if (question.AnswerKind.IsDiagram())
+                    {
+                        <div>
+                            <label class="label" for="q-kind">Diagram</label>
+                            <select id="q-kind" class="field" value="@question.AnswerKind"
+                                    @onchange="e => question.AnswerKind = Enum.Parse<AnswerKind>(e.Value!.ToString()!)">
                                 @foreach (var kind in new[] { AnswerKind.Dfa, AnswerKind.Nfa, AnswerKind.Pda, AnswerKind.Turing })
                                 {
                                     <option value="@kind">@kind.Label()</option>
                                 }
-                            </optgroup>
-                            <optgroup label="Written">
-                                @foreach (var kind in new[] { AnswerKind.Regex, AnswerKind.Grammar, AnswerKind.RegularGrammar, AnswerKind.Text })
-                                {
-                                    <option value="@kind">@kind.Label()</option>
-                                }
-                            </optgroup>
-                        </select>
-                    </div>
-                    <div>
-                        <label class="label" for="q-sigma">Alphabet (Σ)</label>
-                        <input id="q-sigma" class="field field-mono" maxlength="40" value="@string.Join(", ", question.Alphabet.ToCharArray())" placeholder="a, b"
-                               @onchange="e => SetAlphabet(e.Value?.ToString())" />
-                    </div>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="label" for="q-sigma">Alphabet (Σ)</label>
+                            <input id="q-sigma" class="field field-mono" maxlength="40" value="@string.Join(", ", question.Alphabet.ToCharArray())" placeholder="a, b"
+                                   @onchange="e => question.Alphabet = Sigma(e.Value?.ToString())" />
+                        </div>
+                    }
                     <div>
                         <label class="label" for="q-points">Points</label>
                         <input id="q-points" type="number" min="1" max="100" class="field field-mono" @bind="question.Points" />
@@ -101,18 +101,6 @@
                     <input type="checkbox" class="size-4 accent-[var(--pa-ink)]" @bind="question.IsPublished" />
                     Publish now, so students can see and answer it
                 </label>
-            </section>
-
-            <section class="card">
-                <div class="card-header"><p class="eyebrow">Answer key (only you see it)</p></div>
-                <div class="space-y-3 p-5">
-                    <RuleEditor Value="rule" ValueChanged="OnRuleChanged" FixedAlphabet="@question.Alphabet" />
-                    @if (answerKey.Length > 0)
-                    {
-                        <p class="rounded-xl bg-soft px-4 py-3 font-mono text-sm">Key: @answerKey</p>
-                    }
-                    <p class="text-xs text-muted">Optional. Define the language with conditions, and its regular expression becomes the key, so you can compare any answer with the language while checking. You still decide the mark.</p>
-                </div>
             </section>
 
             <div class="flex flex-wrap items-center gap-3">
@@ -151,8 +139,6 @@
     private IReadOnlyList<ClassActivity> activities = [];
 
     private string BackHref => question.ActivityId is { } activityId ? $"classes/{ClassId}/activities/{activityId}" : $"classes/{ClassId}";
-    private string answerKey = "";
-    private LanguageRule? rule;
 
     private string? Problem =>
         activities.All(a => a.Id != question.ActivityId) ? "Choose the activity this question belongs to."
@@ -174,7 +160,6 @@
             if (Id is { } id && await Classwork.QuestionAsync(id) is { } existing)
             {
                 question = existing.Copy();
-                answerKey = await Classwork.AnswerKeyAsync(id);
             }
             else
             {
@@ -186,9 +171,8 @@
                 {
                     question.Title = draft.Title;
                     question.Prompt = draft.Prompt;
-                    question.AnswerKind = draft.AnswerKind;
+                    question.AnswerKind = draft.AnswerKind.IsDiagram() ? draft.AnswerKind : AnswerKind.Text;
                     question.Alphabet = draft.Alphabet;
-                    answerKey = draft.AnswerKey;
                 }
             }
         }
@@ -211,16 +195,10 @@
     private async Task PlaceAtEndAsync() =>
         question.Position = (await Classwork.QuestionsAsync(ClassId)).Count(q => q.ActivityId == question.ActivityId);
 
-    private void OnRuleChanged(LanguageRule value)
+    private void SetType(ChangeEventArgs e)
     {
-        rule = value;
-        answerKey = value.Problem() is null ? StateElimination.FromDfa(value.ToDfa().ToAutomaton()).ToString() : "";
-    }
-
-    private void SetAlphabet(string? text)
-    {
-        question.Alphabet = Sigma(text);
-        if (rule is not null) OnRuleChanged(rule with { Alphabet = question.Alphabet });
+        var diagram = e.Value?.ToString() == "diagram";
+        if (diagram != question.AnswerKind.IsDiagram()) question.AnswerKind = diagram ? AnswerKind.Dfa : AnswerKind.Text;
     }
 
     private static string Sigma(string? text)
@@ -235,8 +213,7 @@
         saving = true;
         try
         {
-            var saved = await Classwork.SaveQuestionAsync(question);
-            await Classwork.SaveAnswerKeyAsync(saved.Id, answerKey);
+            await Classwork.SaveQuestionAsync(question);
             Notifier.Success(question.IsPublished ? "Question saved and published." : "Question saved as a draft.");
             Navigation.NavigateTo(BackHref);
         }

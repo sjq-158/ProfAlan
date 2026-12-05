@@ -55,10 +55,6 @@ public sealed class SupabaseClassworkRepository(SupabaseRest db) : IClassworkRep
         [property: JsonPropertyName("is_published")] bool IsPublished,
         [property: JsonPropertyName("updated_at")] DateTimeOffset UpdatedAt);
 
-    private sealed record KeyRow(
-        [property: JsonPropertyName("question_id")] Guid QuestionId,
-        [property: JsonPropertyName("key_text")] string KeyText);
-
     private sealed record AnswerRow(
         [property: JsonPropertyName("id")] Guid Id,
         [property: JsonPropertyName("question_id")] Guid QuestionId,
@@ -110,15 +106,6 @@ public sealed class SupabaseClassworkRepository(SupabaseRest db) : IClassworkRep
     }
 
     public Task DeleteQuestionAsync(Guid questionId) => db.DeleteAsync($"class_questions?id=eq.{questionId}");
-
-    public async Task<string> AnswerKeyAsync(Guid questionId)
-    {
-        var rows = await db.SelectAsync<KeyRow>($"class_answer_keys?select=question_id,key_text&question_id=eq.{questionId}");
-        return rows.Count == 0 ? "" : rows[0].KeyText;
-    }
-
-    public async Task SaveAnswerKeyAsync(Guid questionId, string text) =>
-        await db.UpsertAsync<KeyRow>("class_answer_keys?select=question_id,key_text", new KeyRow(questionId, text.Trim()));
 
     public async Task<IReadOnlyList<ClassAnswer>> AnswersAsync(Guid classId)
     {

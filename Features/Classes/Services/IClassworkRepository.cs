@@ -15,8 +15,6 @@ public interface IClassworkRepository
     Task<ClassQuestion> SaveQuestionAsync(ClassQuestion question);
     Task DeleteQuestionAsync(Guid questionId);
 
-    Task<string> AnswerKeyAsync(Guid questionId);
-    Task SaveAnswerKeyAsync(Guid questionId, string text);
 
     Task<IReadOnlyList<ClassAnswer>> AnswersAsync(Guid classId);
 

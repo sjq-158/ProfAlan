@@ -75,8 +75,6 @@
     private bool submitting;
 
     private ClassAnswer? selected;
-    private string answerKey = "";
-    private CheckResult? comparison;
 
     private string DraftKey => $"profalan.class-answer.{Auth.Current?.UserId}.{Id}";
 
@@ -94,7 +92,6 @@
             if (teaching)
             {
                 members = await Classes.MembersAsync(ClassId);
-                answerKey = await Classwork.AnswerKeyAsync(Id);
                 selected = answers.FirstOrDefault(a => a.Id == AnswerQuery) ?? answers.Where(a => !a.IsChecked).MinBy(a => a.SubmittedAt) ?? answers.FirstOrDefault();
             }
             else
@@ -216,27 +213,6 @@
                                 <p class="eyebrow mb-4">Your mark</p>
                                 <AnswerCheckForm Answer="selected" MaxPoints="question.Points" OnSave="SaveCheckAsync" />
                             </section>
-                            @if (question.AnswerKind.IsTestable() && HasKey)
-                            {
-                                <section class="card p-5">
-                                    <p class="eyebrow">Compare with the answer key</p>
-                                    <p class="mt-2 text-sm text-muted">A helper, not the mark: it looks for a string the answer gets wrong.</p>
-                                    <button type="button" class="btn mt-3" @onclick="Compare"><Icon Name="checks" /> Compare</button>
-                                    @if (comparison is { } c)
-                                    {
-                                        <p class="@($"mt-3 flex items-start gap-2 text-sm {(c.Correct ? "text-pass" : "text-fail")}")">
-                                            <Icon Name="@(c.Correct ? "check" : "x")" Class="mt-0.5 size-4 shrink-0" /> @c.Summary
-                                        </p>
-                                    }
-                                </section>
-                            }
-                            @if (KeyText is { } key)
-                            {
-                                <details class="card px-5 py-4">
-                                    <summary class="cursor-pointer text-sm font-semibold">Answer key</summary>
-                                    <pre class="mt-3 whitespace-pre-wrap break-words font-mono text-sm">@key</pre>
-                                </details>
-                            }
                         </div>
                     </div>
                 }
@@ -244,24 +220,10 @@
         </div>
     };
 
-    private bool HasKey => ReferenceAnswer.Oracle(answerKey, out _) is not null;
-
-    private string? KeyText => answerKey.Length > 0 ? answerKey : null;
-
     private void Select(ClassAnswer? answer)
     {
         if (answer is null) return;
         selected = answer;
-        comparison = null;
-    }
-
-    private void Compare()
-    {
-        if (selected is null || question is null) return;
-        var oracle = ReferenceAnswer.Oracle(answerKey, out var error);
-        comparison = oracle is null
-            ? new CheckResult(false, $"The answer key could not be read: {error}")
-            : AnswerChecker.Check(question.AnswerKind, selected.Answer, question.Alphabet, oracle, ReferenceAnswer.RegularForm(answerKey, question.Alphabet));
     }
 
     private async Task SaveCheckAsync(AnswerCheck check)
@@ -273,7 +235,6 @@
             answers = answers.Select(a => a.Id == updated.Id ? updated : a).ToList();
             Notifier.Success($"Saved: {updated.PointsAwarded} of {question!.Points} points for {updated.StudentName}.");
             selected = answers.Where(a => !a.IsChecked).MinBy(a => a.SubmittedAt) ?? updated;
-            comparison = null;
         }
         catch (Exception ex)
         {

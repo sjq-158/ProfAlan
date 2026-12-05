@@ -8,7 +8,6 @@ public sealed class DemoClassworkRepository(BrowserStorage storage, AuthSession 
 {
     private const string ActivitiesKey = "profalan.demo.class-activities";
     private const string QuestionsKey = "profalan.demo.class-questions";
-    private const string KeysKey = "profalan.demo.answer-keys";
     private const string AnswersKey = "profalan.demo.class-answers";
 
     public async Task<IReadOnlyList<ClassActivity>> ActivitiesAsync(Guid classId) =>
@@ -67,17 +66,6 @@ public sealed class DemoClassworkRepository(BrowserStorage storage, AuthSession 
         var answers = await LoadAsync<ClassAnswer>(AnswersKey);
         answers.RemoveAll(a => a.QuestionId == questionId);
         await storage.SetJsonAsync(AnswersKey, answers);
-    }
-
-    public async Task<string> AnswerKeyAsync(Guid questionId) =>
-        (await LoadAsync<AnswerKey>(KeysKey)).FirstOrDefault(k => k.QuestionId == questionId)?.Text ?? "";
-
-    public async Task SaveAnswerKeyAsync(Guid questionId, string text)
-    {
-        var keys = await LoadAsync<AnswerKey>(KeysKey);
-        keys.RemoveAll(k => k.QuestionId == questionId);
-        keys.Add(new AnswerKey(questionId, text.Trim()));
-        await storage.SetJsonAsync(KeysKey, keys);
     }
 
     public async Task<IReadOnlyList<ClassAnswer>> AnswersAsync(Guid classId)

@@ -22,5 +22,3 @@ public sealed class ClassQuestion
 
     public ClassQuestion Copy() => (ClassQuestion)MemberwiseClone();
 }
-
-public sealed record AnswerKey(Guid QuestionId, string Text);
