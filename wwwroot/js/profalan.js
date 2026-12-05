@@ -607,7 +607,11 @@ window.profAlan = {
                 var pos = word.length + 1;
                 var q = "s";
                 stateText.textContent = q;
+                // The head starts on the last # of #w#, so it is placed there without sliding in.
+                head.style.transition = "none";
                 moveHead(pos);
+                void head.offsetWidth;
+                head.style.transition = "";
                 await s.run(900);
                 while (q !== "h" && s.live()) {
                     var cell = tape.children[pos];
@@ -695,7 +699,11 @@ window.profAlan = {
             show(0);
             if (!reduced) cycle();
             else {
-                chipsFor(root.querySelector("[data-tape]"), "#1011#");
+                var cells = chipsFor(root.querySelector("[data-tape]"), "#1011#");
+                cells[cells.length - 1].classList.add("is-next");
+                var still = root.querySelector('[data-demo="tm"] [data-head]');
+                still.style.left = "auto";
+                still.style.right = "0";
                 root.querySelector("[data-derivation]").innerHTML = "<li>S ⇒ aSa ⇒ abSba ⇒ abba</li>";
                 root.querySelector('[data-demo="dfa"] [data-state="q0"]').classList.add("is-active");
             }

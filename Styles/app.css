@@ -610,12 +610,14 @@ svg [data-edge].is-hot { stroke-width: 2.8; }
   74%, 100% { transform: translateX(160px); }
 }
 
+/* The head starts on the last # of #w# and moves left one cell at a time to the first #. */
 @keyframes reel-scan {
-  0%, 14% { transform: translateX(0); }
-  24%, 38% { transform: translateX(34px); }
-  48%, 62% { transform: translateX(68px); }
-  72%, 86% { transform: translateX(102px); }
-  96%, 100% { transform: translateX(136px); }
+  0%, 12% { transform: translateX(0); }
+  20%, 30% { transform: translateX(-34px); }
+  38%, 48% { transform: translateX(-68px); }
+  56%, 66% { transform: translateX(-102px); }
+  74%, 84% { transform: translateX(-136px); }
+  92%, 100% { transform: translateX(-170px); }
 }
 
 .reel-draw { stroke-dasharray: 1; stroke-dashoffset: 1; animation: reel-draw 0.7s ease forwards var(--d, 0s); }
