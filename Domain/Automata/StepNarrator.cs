@@ -16,7 +16,7 @@ public static class StepNarrator
         {
             var start = machine.Kind switch
             {
-                MachineKind.Turing => $"Start in {current.State} with the head on the blank right after ▷.",
+                MachineKind.Turing => $"Start in {current.State} with the head on the last # of #w#.",
                 MachineKind.Pda => $"Start in {current.State} with w = {Symbols.Show(current.Input)} and an empty stack.",
                 _ => $"Start in {current.State} with w = {Symbols.Show(current.Input)}."
             };

@@ -27,7 +27,7 @@ public sealed class TuringEngine(Automaton machine) : IMachineEngine
             }
             if (!Symbols.IsMove(rule.Action) && rule.Action.Length != 1)
             {
-                issues.Add(DefinitionIssue.Error($"{rule.Formal(MachineKind.Turing)} must write one symbol or move ← / →."));
+                issues.Add(DefinitionIssue.Error($"{rule.Formal(MachineKind.Turing)} must write one symbol or move L or R."));
             }
             if (machine.FindState(rule.From)?.IsHalting == true)
             {
@@ -35,7 +35,7 @@ public sealed class TuringEngine(Automaton machine) : IMachineEngine
             }
             if (rule.Read == Symbols.LeftEnd.ToString() && Symbols.NormalizeAction(rule.Action) != Symbols.MoveRight)
             {
-                issues.Add(DefinitionIssue.Error($"{rule.Formal(MachineKind.Turing)}: on ▷ the head must move →."));
+                issues.Add(DefinitionIssue.Error($"{rule.Formal(MachineKind.Turing)}: on ▷ the head must move R."));
             }
             if (rule.Action == Symbols.LeftEnd.ToString())
             {

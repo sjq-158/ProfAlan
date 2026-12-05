@@ -10,8 +10,9 @@ public sealed class Tape
 
     public Tape(string input)
     {
-        cells = new StringBuilder().Append(Symbols.LeftEnd).Append(Symbols.Blank).Append(input);
-        Head = 1;
+        // ▷#w# with the head on the last #, as in the class notation.
+        cells = new StringBuilder().Append(Symbols.LeftEnd).Append(Symbols.Blank).Append(input).Append(Symbols.Blank);
+        Head = cells.Length - 1;
     }
 
     public char Read() => cells[Head];

@@ -63,10 +63,11 @@ internal static class Machines
         void Rule(string from, char read, string to, string action) =>
             m.Transitions.Add(new TransitionRule { From = from, Read = read.ToString(), To = to, Action = action });
 
-        Rule("s", Symbols.Blank, "even", Symbols.MoveRight);
+        // The head starts on the last # and reads w from right to left.
+        Rule("s", Symbols.Blank, "even", Symbols.MoveLeft);
         Rule("s", Symbols.LeftEnd, "s", Symbols.MoveRight);
-        Rule("even", 'a', "odd", Symbols.MoveRight);
-        Rule("odd", 'a', "even", Symbols.MoveRight);
+        Rule("even", 'a', "odd", Symbols.MoveLeft);
+        Rule("odd", 'a', "even", Symbols.MoveLeft);
         Rule("even", Symbols.Blank, "y", Symbols.Blank.ToString());
         Rule("odd", Symbols.Blank, "n", Symbols.Blank.ToString());
         return m;

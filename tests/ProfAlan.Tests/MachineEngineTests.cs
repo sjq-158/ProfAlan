@@ -94,11 +94,11 @@ public class TuringEngineTests
     }
 
     [Fact]
-    public void Starts_on_the_blank_after_the_left_end()
+    public void Starts_on_the_last_blank_after_w()
     {
         var first = new TuringEngine(Machines.EvenLengthDecider()).Run("aa").Path[0];
-        Assert.Equal($"{Symbols.LeftEnd}{Symbols.Blank}aa", first.Tape);
-        Assert.Equal(1, first.Head);
+        Assert.Equal($"{Symbols.LeftEnd}{Symbols.Blank}aa{Symbols.Blank}", first.Tape);
+        Assert.Equal(4, first.Head);
     }
 
     [Fact]
@@ -113,9 +113,9 @@ public class TuringEngineTests
     public void Reports_non_halting_runs()
     {
         var m = Machines.EvenLengthDecider();
-        m.Transitions.First(t => t.From == "even" && t.Read == Symbols.Blank.ToString()).Action = Symbols.MoveLeft;
+        m.Transitions.First(t => t.From == "even" && t.Read == Symbols.Blank.ToString()).Action = Symbols.MoveRight;
         m.Transitions.First(t => t.From == "even" && t.Read == Symbols.Blank.ToString()).To = "odd";
-        m.Transitions.First(t => t.From == "odd" && t.Read == Symbols.Blank.ToString()).Action = Symbols.MoveRight;
+        m.Transitions.First(t => t.From == "odd" && t.Read == Symbols.Blank.ToString()).Action = Symbols.MoveLeft;
         m.Transitions.First(t => t.From == "odd" && t.Read == Symbols.Blank.ToString()).To = "even";
         Assert.Equal(Verdict.DidNotHalt, new TuringEngine(m).Run("").Verdict);
     }
