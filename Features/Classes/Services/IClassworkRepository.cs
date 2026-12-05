@@ -2,9 +2,15 @@ using ProfAlan.Features.Classes.Models;
 
 namespace ProfAlan.Features.Classes.Services;
 
-/// <summary>A class's questions, the teacher's answer keys, and the students' answers.</summary>
+/// <summary>A class's activities and their questions, the teacher's answer keys, and the students' answers.</summary>
 public interface IClassworkRepository
 {
+    Task<IReadOnlyList<ClassActivity>> ActivitiesAsync(Guid classId);
+    Task<ClassActivity> SaveActivityAsync(ClassActivity activity);
+
+    /// <summary>Deletes the activity with its questions and their answers.</summary>
+    Task DeleteActivityAsync(Guid activityId);
+
     /// <summary>The teacher sees every question; a student sees only published ones.</summary>
     Task<IReadOnlyList<ClassQuestion>> QuestionsAsync(Guid classId);
 

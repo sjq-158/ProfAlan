@@ -11,11 +11,30 @@ namespace ProfAlan.Features.Classes.Services;
 /// </summary>
 public sealed class SupabaseClassworkRepository(SupabaseRest db) : IClassworkRepository
 {
-    private const string QuestionColumns = "id,class_id,position,title,prompt,answer_kind,alphabet,points,sample_id,is_published,created_at";
+    private const string QuestionColumns = "id,class_id,activity_id,position,title,prompt,answer_kind,alphabet,points,sample_id,is_published,created_at";
+
+    private const string ActivityColumns = "id,class_id,position,title,instructions,created_at";
+
+    private sealed record ActivityRow(
+        [property: JsonPropertyName("id")] Guid Id,
+        [property: JsonPropertyName("class_id")] Guid ClassId,
+        [property: JsonPropertyName("position")] int Position,
+        [property: JsonPropertyName("title")] string Title,
+        [property: JsonPropertyName("instructions")] string Instructions,
+        [property: JsonPropertyName("created_at")] DateTimeOffset CreatedAt);
+
+    private sealed record ActivityWrite(
+        [property: JsonPropertyName("id")] Guid Id,
+        [property: JsonPropertyName("class_id")] Guid ClassId,
+        [property: JsonPropertyName("position")] int Position,
+        [property: JsonPropertyName("title")] string Title,
+        [property: JsonPropertyName("instructions")] string Instructions,
+        [property: JsonPropertyName("updated_at")] DateTimeOffset UpdatedAt);
 
     private sealed record QuestionRow(
         [property: JsonPropertyName("id")] Guid Id,
         [property: JsonPropertyName("class_id")] Guid ClassId,
+        [property: JsonPropertyName("activity_id")] Guid? ActivityId,
         [property: JsonPropertyName("position")] int Position,
         [property: JsonPropertyName("title")] string Title,
         [property: JsonPropertyName("prompt")] string Prompt,
@@ -29,6 +48,7 @@ public sealed class SupabaseClassworkRepository(SupabaseRest db) : IClassworkRep
     private sealed record QuestionWrite(
         [property: JsonPropertyName("id")] Guid Id,
         [property: JsonPropertyName("class_id")] Guid ClassId,
+        [property: JsonPropertyName("activity_id")] Guid? ActivityId,
         [property: JsonPropertyName("position")] int Position,
         [property: JsonPropertyName("title")] string Title,
         [property: JsonPropertyName("prompt")] string Prompt,
@@ -56,6 +76,24 @@ public sealed class SupabaseClassworkRepository(SupabaseRest db) : IClassworkRep
         [property: JsonPropertyName("feedback")] string Feedback,
         [property: JsonPropertyName("checked_at")] DateTimeOffset? CheckedAt);
 
+    public async Task<IReadOnlyList<ClassActivity>> ActivitiesAsync(Guid classId)
+    {
+        var rows = await db.SelectAsync<ActivityRow>($"class_activities?select={ActivityColumns}&class_id=eq.{classId}&order=position,created_at");
+        return rows.Select(r => new ClassActivity
+        {
+            Id = r.Id, ClassId = r.ClassId, Position = r.Position, Title = r.Title, Instructions = r.Instructions, CreatedAt = r.CreatedAt
+        }).ToList();
+    }
+
+    public async Task<ClassActivity> SaveActivityAsync(ClassActivity a)
+    {
+        var r = await db.UpsertAsync<ActivityRow>($"class_activities?select={ActivityColumns}",
+            new ActivityWrite(a.Id, a.ClassId, a.Position, a.Title.Trim(), a.Instructions.Trim(), DateTimeOffset.UtcNow));
+        return new ClassActivity { Id = r.Id, ClassId = r.ClassId, Position = r.Position, Title = r.Title, Instructions = r.Instructions, CreatedAt = r.CreatedAt };
+    }
+
+    public Task DeleteActivityAsync(Guid activityId) => db.DeleteAsync($"class_activities?id=eq.{activityId}");
+
     public async Task<IReadOnlyList<ClassQuestion>> QuestionsAsync(Guid classId)
     {
         var rows = await db.SelectAsync<QuestionRow>($"class_questions?select={QuestionColumns}&class_id=eq.{classId}&order=position,created_at");
@@ -71,7 +109,7 @@ public sealed class SupabaseClassworkRepository(SupabaseRest db) : IClassworkRep
     public async Task<ClassQuestion> SaveQuestionAsync(ClassQuestion q)
     {
         var row = await db.UpsertAsync<QuestionRow>($"class_questions?select={QuestionColumns}", new QuestionWrite(
-            q.Id, q.ClassId, q.Position, q.Title.Trim(), q.Prompt.Trim(), KindName(q.AnswerKind), q.Alphabet, q.Points, q.SampleId, q.IsPublished, DateTimeOffset.UtcNow));
+            q.Id, q.ClassId, q.ActivityId, q.Position, q.Title.Trim(), q.Prompt.Trim(), KindName(q.AnswerKind), q.Alphabet, q.Points, q.SampleId, q.IsPublished, DateTimeOffset.UtcNow));
         return ToModel(row);
     }
 
@@ -130,6 +168,7 @@ public sealed class SupabaseClassworkRepository(SupabaseRest db) : IClassworkRep
     {
         Id = r.Id,
         ClassId = r.ClassId,
+        ActivityId = r.ActivityId,
         Position = r.Position,
         Title = r.Title,
         Prompt = r.Prompt,

@@ -17,7 +17,7 @@ Built with Blazor WebAssembly (.NET 10), Tailwind CSS v4 and Supabase (PostgreSQ
 | Landing | `/` | Introduction, a live DFA preview, links into every area |
 | Auth | `/login`, `/register`, `/forgot-password`, `/reset-password` | Supabase email/password auth with Student and Instructor roles, password confirmation on sign-up, and a forgot-password flow: Supabase emails a one-time link that opens `/reset-password`, where the user chooses a new password. In demo mode, with no email, the password is reset on the forgot-password page |
 | Playground | `/playground` (also `/sandbox`) | Empty-by-default graphical and tabular builders with the checker and formal definition beside the diagram and the runtime tests below it, a Play button in the builder's header that asks for a string and then plays it like the tutorial animation, with restart, previous, pause, next, skip to the end, speed and stop controls (a token runs along each arrow taken, the input is crossed off under the diagram, and the result shows as a pill), DFA/NFA/PDA/TM/CFG/Regex checkers, and saved machines (save, save as copy, rename, delete). Every deletion, and replacing a machine with a blank one or an example, asks first in a confirmation dialog. **Sample Problems** (`?kind=problems`) lists the problems from the review notes by topic; an item opens in a three-pane workspace (problem and item navigation, the answer with Run tests and Check answer, and test cases or the Help Bot). **Language Builder** (`?kind=builder`) turns a typed definition into every model |
-| Classes | `/classes` (also `/dashboard`), `/classes/{id}`, `/classes/{id}/questions/...` | Home after sign-in. Teachers create classes, share the join code, manage the roster, post questions worth points (from the sample problems or their own), check every answer by hand and see a class performance summary. Students join with the code, answer, and see their marks and feedback |
+| Classes | `/classes` (also `/dashboard`), `/classes/{id}`, `/classes/{id}/questions/...` | Home after sign-in. Teachers create classes, share the join code, manage the roster, create activities and then add questions worth points to each activity, check every answer by hand and see a class performance summary. Students join with the code, answer, and see their marks and feedback |
 | Tutorials | `/tutorials` (also `/study`) shows an overview of every topic; `/tutorials/{topic}` | Seven topics holding lessons L1–L14 (shown by title), each with a live demo, worked examples, a one-attempt check, and the "Ask ProfAlan" chatbot opened and closed from a chat button |
 
 Formal conventions in the engines:
@@ -58,7 +58,7 @@ In VS Code, press **F5** (configuration "ProfAlan (run and open browser)") or ru
 task **ProfAlan: run with hot reload** (Ctrl+Shift+B).
 
 Without Supabase settings the app runs in **demo mode**: accounts, saved machines, classes, questions and
-answers are kept in the browser's localStorage. Demo accounts in the same browser share classes, so you can register a teacher (Instructor), create a class and post a question, then register a student, join with the code and answer it, and sign back in as the teacher to check it.
+answers are kept in the browser's localStorage. Demo accounts in the same browser share classes, so you can register a teacher (Instructor), create a class, create an activity and add a question to it, then register a student, join with the code and answer it, and sign back in as the teacher to check it.
 
 ### Connecting Supabase
 
@@ -66,14 +66,14 @@ Settings are never committed. Each build runs `scripts/write-config.mjs`, which 
 git-ignored `wwwroot/appsettings.json` from environment variables or from a local `.env` file.
 
 1. Copy `.env.example` to `.env`, then fill in `SUPABASE_URL` and `SUPABASE_ANON_KEY`. Find both in the dashboard under **Project Settings → API Keys**. Either the legacy anon key or the newer publishable key works. On a host such as Vercel or Netlify, set the same two variables in the build environment instead.
-2. Open **SQL Editor** in the dashboard and run the migrations in order: [`20261127000000_profalan_schema.sql`](supabase/migrations/20261127000000_profalan_schema.sql), then [`20261130000000_classes.sql`](supabase/migrations/20261130000000_classes.sql), then [`20261203000000_class_questions.sql`](supabase/migrations/20261203000000_class_questions.sql). The last one replaces the old quiz tables with class questions and answers, so it drops `quizzes`, `quiz_test_cases` and `submissions`. With the Supabase CLI you can instead run `npx supabase link --project-ref <ref>` and then `npx supabase db push`.
+2. Open **SQL Editor** in the dashboard and run the migrations in order: [`20261127000000_profalan_schema.sql`](supabase/migrations/20261127000000_profalan_schema.sql), then [`20261130000000_classes.sql`](supabase/migrations/20261130000000_classes.sql), then [`20261203000000_class_questions.sql`](supabase/migrations/20261203000000_class_questions.sql), then [`20261205000000_class_activities.sql`](supabase/migrations/20261205000000_class_activities.sql). The third replaces the old quiz tables with class questions and answers, so it drops `quizzes`, `quiz_test_cases` and `submissions`. The fourth adds activities and moves any existing questions into one activity per class. With the Supabase CLI you can instead run `npx supabase link --project-ref <ref>` and then `npx supabase db push`.
 3. Under **Authentication → URL Configuration**, add your app origins (for example `http://localhost:5039/**` and your deployed URL with `/**`) to the Redirect URLs. Confirmation emails link back to `/login`, which signs the user in automatically, and password reset emails link to `/reset-password`. Supabase's built-in email service sends only a few emails per hour; for a class, set up custom SMTP under **Authentication → Emails**.
 4. Run `dotnet watch`. The build log prints which mode was configured.
 
 The anon key is public by design. Row level security protects the data:
 
 - Users only see their own machines and runs.
-- Only instructors create classes, and only a class's teacher adds, edits or deletes its questions. Students join through the `join_class` function and read only their own classes and those classes' published questions.
+- Only instructors create classes, and only a class's teacher adds, edits or deletes its activities and questions, and every question must belong to an activity of the same class. Students join through the `join_class` function and read only their own classes and those classes' published questions.
 - Answer keys live in their own table that only the class teacher can read.
 - Students read only their own answers and write them through `submit_answer`, which refuses changes once the teacher has checked them. Teachers mark answers through `check_answer`, which accepts points only from 0 to the question's value, so a student can never set their own points.
 
@@ -131,7 +131,7 @@ Features/
   Tutorials/                Tutorial pages, TutorialLibrary, LessonLibrary, lesson demos, TutorChat, GeminiClient, PromptGuard, ProblemVerifier
   Home/                     Landing, features and about pages
 Shared/                     Layouts, nav bar, icons, toasts, browser storage, Supabase REST client
-supabase/                   Migrations with row level security (schema, classes, class questions)
+supabase/                   Migrations with row level security (schema, classes, class questions, activities)
 tests/ProfAlan.Tests/       xUnit tests for the domain layer
 ```
 

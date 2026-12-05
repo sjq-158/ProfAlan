@@ -11,9 +11,31 @@ namespace ProfAlan.Features.Classes.Services;
 /// </summary>
 public sealed class DemoClassworkRepository(BrowserStorage storage, AuthSession auth, IClassroomRepository classes) : IClassworkRepository
 {
+    private const string ActivitiesKey = "profalan.demo.class-activities";
     private const string QuestionsKey = "profalan.demo.class-questions";
     private const string KeysKey = "profalan.demo.answer-keys";
     private const string AnswersKey = "profalan.demo.class-answers";
+
+    public async Task<IReadOnlyList<ClassActivity>> ActivitiesAsync(Guid classId) =>
+        (await LoadAsync<ClassActivity>(ActivitiesKey)).Where(a => a.ClassId == classId).OrderBy(a => a.Position).ThenBy(a => a.CreatedAt).ToList();
+
+    public async Task<ClassActivity> SaveActivityAsync(ClassActivity activity)
+    {
+        if (!await IsTeacherAsync(activity.ClassId)) throw new ClassworkException("Only the class teacher can add activities.");
+        var all = await LoadAsync<ClassActivity>(ActivitiesKey);
+        all.RemoveAll(a => a.Id == activity.Id);
+        all.Add(activity);
+        await storage.SetJsonAsync(ActivitiesKey, all);
+        return activity;
+    }
+
+    public async Task DeleteActivityAsync(Guid activityId)
+    {
+        var all = await LoadAsync<ClassActivity>(ActivitiesKey);
+        all.RemoveAll(a => a.Id == activityId);
+        await storage.SetJsonAsync(ActivitiesKey, all);
+        foreach (var q in (await LoadAsync<ClassQuestion>(QuestionsKey)).Where(q => q.ActivityId == activityId)) await DeleteQuestionAsync(q.Id);
+    }
 
     public async Task<IReadOnlyList<ClassQuestion>> QuestionsAsync(Guid classId)
     {
@@ -34,6 +56,7 @@ public sealed class DemoClassworkRepository(BrowserStorage storage, AuthSession 
     public async Task<ClassQuestion> SaveQuestionAsync(ClassQuestion question)
     {
         if (!await IsTeacherAsync(question.ClassId)) throw new ClassworkException("Only the class teacher can add questions.");
+        if (!(await ActivitiesAsync(question.ClassId)).Any(a => a.Id == question.ActivityId)) throw new ClassworkException("Choose an activity for the question.");
         var all = await LoadAsync<ClassQuestion>(QuestionsKey);
         all.RemoveAll(q => q.Id == question.Id);
         all.Add(question);
