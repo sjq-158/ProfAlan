@@ -10,6 +10,10 @@
                 <div>
                     <label class="label" for="@($"{id}-sigma")">Alphabet (Σ)</label>
                     <input id="@($"{id}-sigma")" class="field field-mono" maxlength="16" placeholder="Enter symbols" value="@sigmaText" @onchange="SetAlphabet" spellcheck="false" autocomplete="off" />
+                    @if (sigmaText.Trim().Length == 0 && built is not null)
+                    {
+                        <p class="mt-1 text-xs text-muted">Using Σ = {@string.Join(", ", alphabet.ToCharArray())}</p>
+                    }
                 </div>
                 <div>
                     <label class="label" for="@($"{id}-text")">L, in words or as a regular expression</label>
