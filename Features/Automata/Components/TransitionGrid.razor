@@ -59,7 +59,7 @@ else
                             }
                             <td class="pr-2 text-right">
                                 <button type="button" class="grid size-7 place-items-center rounded-md text-fail hover:bg-fail/10" aria-label="@($"Delete {s.Name}")"
-                                        @onclick="() => ChangeAsync(() => Machine.RemoveState(s))">
+                                        @onclick="() => AskDeleteState(s)">
                                     <Icon Name="trash" Class="size-3.5" />
                                 </button>
                             </td>
@@ -167,7 +167,7 @@ else
                                 }
                                 <td class="pr-1.5 text-right">
                                     <button type="button" class="grid size-7 place-items-center rounded-md text-fail hover:bg-fail/10" aria-label="Delete rule"
-                                            @onclick="() => ChangeAsync(() => Machine.Transitions.Remove(rule))">
+                                            @onclick="() => AskDeleteRule(rule)">
                                         <Icon Name="trash" Class="size-3.5" />
                                     </button>
                                 </td>
@@ -186,7 +186,17 @@ else
 </div>
 }
 
+<ConfirmDialog @bind-Request="confirm" />
+
 @code {
+    private ConfirmRequest? confirm;
+
+    private void AskDeleteState(StateNode s) => confirm = new($"Delete state {s.Name}?",
+        "The state and every rule into or out of it will be removed.", "Delete", () => ChangeAsync(() => Machine.RemoveState(s)));
+
+    private void AskDeleteRule(TransitionRule rule) => confirm = new("Delete this rule?",
+        $"The rule from {rule.From} to {rule.To} will be removed.", "Delete", () => ChangeAsync(() => Machine.Transitions.Remove(rule)));
+
     [Parameter, EditorRequired] public Automaton Machine { get; set; } = default!;
     [Parameter] public EventCallback OnChanged { get; set; }
 

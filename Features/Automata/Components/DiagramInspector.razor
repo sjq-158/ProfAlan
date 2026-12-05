@@ -45,7 +45,7 @@
                        @onchange="() => UpdateAsync(() => Machine.MakeInitial(schemaNode))" />
             </label>
 
-            <button type="button" class="btn btn-danger mt-4 w-full" @onclick="() => DeleteStateAsync(schemaNode)">
+            <button type="button" class="btn btn-danger mt-4 w-full" @onclick="() => AskDeleteState(schemaNode, NodeWord)">
                 <Icon Name="trash" /> Delete node
             </button>
         }
@@ -89,7 +89,7 @@
                 }
             </div>
 
-            <button type="button" class="btn btn-danger mt-4 w-full" @onclick="() => DeleteStateAsync(state)">
+            <button type="button" class="btn btn-danger mt-4 w-full" @onclick="() => AskDeleteState(state, StateWord)">
                 <Icon Name="trash" /> Delete state
             </button>
         }
@@ -122,7 +122,7 @@
                     {
                         <div class="mb-2 flex items-center gap-2">
                             <input class="field field-mono" value="@Symbols.Show(rule.Read)" placeholder="e" @onchange="e => UpdateAsync(() => rule.Read = Symbols.Normalize(e.Value?.ToString()))" />
-                            <button type="button" class="btn-icon shrink-0 text-fail" aria-label="Remove rule" @onclick="() => RemoveRuleAsync(rule)"><Icon Name="x" /></button>
+                            <button type="button" class="btn-icon shrink-0 text-fail" aria-label="Remove rule" @onclick="() => AskRemoveRule(rule)"><Icon Name="x" /></button>
                         </div>
                     }
                     break;
@@ -137,7 +137,7 @@
                             <input class="field field-mono px-2" value="@Symbols.Show(rule.Read)" @onchange="e => UpdateAsync(() => rule.Read = Symbols.Normalize(e.Value?.ToString()))" />
                             <input class="field field-mono px-2" value="@Symbols.Show(rule.Pop)" @onchange="e => UpdateAsync(() => rule.Pop = Symbols.Normalize(e.Value?.ToString()))" />
                             <input class="field field-mono px-2" value="@Symbols.Show(rule.Push)" @onchange="e => UpdateAsync(() => rule.Push = Symbols.Normalize(e.Value?.ToString()))" />
-                            <button type="button" class="btn-icon text-fail" aria-label="Remove rule" @onclick="() => RemoveRuleAsync(rule)"><Icon Name="x" /></button>
+                            <button type="button" class="btn-icon text-fail" aria-label="Remove rule" @onclick="() => AskRemoveRule(rule)"><Icon Name="x" /></button>
                         </div>
                     }
                     <p class="text-xs text-muted">Each row is ((@edge.From, a, β), (@edge.To, γ)). The stack top is written first.</p>
@@ -162,7 +162,7 @@
                         <div class="mb-2 grid grid-cols-[1fr_1fr_2.25rem] items-center gap-2">
                             <input class="field field-mono px-2" maxlength="1" value="@rule.Read" @onchange="e => UpdateAsync(() => rule.Read = NormalizeTapeSymbol(e.Value?.ToString()))" />
                             <input class="field field-mono px-2" value="@rule.Action" @onchange="e => UpdateAsync(() => rule.Action = Symbols.NormalizeAction(e.Value?.ToString()))" />
-                            <button type="button" class="btn-icon text-fail" aria-label="Remove rule" @onclick="() => RemoveRuleAsync(rule)"><Icon Name="x" /></button>
+                            <button type="button" class="btn-icon text-fail" aria-label="Remove rule" @onclick="() => AskRemoveRule(rule)"><Icon Name="x" /></button>
                         </div>
                     }
                     <div class="flex flex-wrap items-center gap-1.5 text-xs text-muted">
@@ -176,13 +176,20 @@
                 {
                     <button type="button" class="btn flex-1" @onclick="() => AddRuleAsync(edge.From, edge.To)"><Icon Name="plus" /> Add rule</button>
                 }
-                <button type="button" class="btn btn-danger flex-1" @onclick="() => DeleteEdgeAsync(edge.From, edge.To)"><Icon Name="trash" /> Delete arrow</button>
+                <button type="button" class="btn btn-danger flex-1" @onclick="() => AskDeleteEdge(edge.From, edge.To)"><Icon Name="trash" /> Delete arrow</button>
             </div>
         }
     </div>
 </div>
 
+<ConfirmDialog @bind-Request="confirm" />
+
 @code {
+    private ConfirmRequest? confirm;
+
+    private const string NodeWord = "node";
+    private const string StateWord = "state";
+
     [Parameter, EditorRequired] public Automaton Machine { get; set; } = default!;
     [Parameter] public string? StateName { get; set; }
     [Parameter] public (string From, string To)? Edge { get; set; }
@@ -225,6 +232,15 @@
         await OnRenamed.InvokeAsync(state.Name);
         await OnChanged.InvokeAsync();
     }
+
+    private void AskDeleteState(StateNode state, string what) => confirm = new($"Delete {what} {state.Name}?",
+        $"The {what} and every arrow into or out of it will be removed.", "Delete", () => DeleteStateAsync(state));
+
+    private void AskRemoveRule(TransitionRule rule) => confirm = new("Remove this rule?",
+        $"The rule on the arrow {rule.From} → {rule.To} will be removed.", "Remove", () => RemoveRuleAsync(rule));
+
+    private void AskDeleteEdge(string from, string to) => confirm = new($"Delete the arrow {from} → {to}?",
+        "Every rule on this arrow will be removed.", "Delete", () => DeleteEdgeAsync(from, to));
 
     private async Task DeleteStateAsync(StateNode state)
     {

@@ -31,7 +31,7 @@
                 <span class="font-mono text-xs font-semibold text-muted">G@(g + 1)</span>
                 @if (groups.Count > 1)
                 {
-                    <button type="button" class="btn-icon ml-auto text-fail" title="Remove this group" aria-label="Remove group @(g + 1)" @onclick="() => RemoveGroupAsync(groupIndex)"><Icon Name="trash" /></button>
+                    <button type="button" class="btn-icon ml-auto text-fail" title="Remove this group" aria-label="Remove group @(g + 1)" @onclick="() => AskRemoveGroup(groupIndex)"><Icon Name="trash" /></button>
                 }
             </div>
             <div class="space-y-2">
@@ -70,7 +70,7 @@
                                            @onchange="e => ChangeAsync(() => condition.Targets[targetIndex] = (e.Value?.ToString() ?? string.Empty).Trim())" />
                                     @if (condition.Targets.Count > 1)
                                     {
-                                        <button type="button" class="btn-icon size-7" aria-label="Remove this string" @onclick="() => ChangeAsync(() => condition.Targets.RemoveAt(targetIndex))"><Icon Name="x" Class="size-3.5" /></button>
+                                        <button type="button" class="btn-icon size-7" aria-label="Remove this string" @onclick="() => AskRemoveString(condition, targetIndex)"><Icon Name="x" Class="size-3.5" /></button>
                                     }
                                 </span>
                             }
@@ -78,7 +78,7 @@
                         }
                         @if (group.Count > 1)
                         {
-                            <button type="button" class="btn-icon ml-auto" aria-label="Remove this condition" @onclick="() => ChangeAsync(() => group.RemoveAt(conditionIndex))"><Icon Name="trash" /></button>
+                            <button type="button" class="btn-icon ml-auto" aria-label="Remove this condition" @onclick="() => AskRemoveCondition(group, conditionIndex)"><Icon Name="trash" /></button>
                         }
                     </div>
                 }
@@ -100,7 +100,20 @@
     </div>
 </div>
 
+<ConfirmDialog @bind-Request="confirm" />
+
 @code {
+    private ConfirmRequest? confirm;
+
+    private void AskRemoveGroup(int index) => confirm = new($"Remove group G{index + 1}?",
+        "The group and all of its conditions will be removed.", "Remove", () => RemoveGroupAsync(index));
+
+    private void AskRemoveString(Draft condition, int index) => confirm = new($"Remove the string {condition.Targets[index]}?",
+        "It will be removed from this condition.", "Remove", () => ChangeAsync(() => condition.Targets.RemoveAt(index)));
+
+    private void AskRemoveCondition(List<Draft> group, int index) => confirm = new("Remove this condition?",
+        "The condition will be removed from its group.", "Remove", () => ChangeAsync(() => group.RemoveAt(index)));
+
     [Parameter] public LanguageRule? Value { get; set; }
     [Parameter] public EventCallback<LanguageRule> ValueChanged { get; set; }
 

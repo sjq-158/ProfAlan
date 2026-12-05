@@ -57,7 +57,7 @@
                                         <span class="truncate">@item.Name</span>
                                     </a>
                                     <button type="button" class="btn-icon size-7 shrink-0 text-fail opacity-60 transition group-hover:opacity-100" title="Delete from my machines"
-                                            aria-label="@($"Delete {item.Name}")" @onclick="() => pendingDelete = item"><Icon Name="trash" Class="size-3.5" /></button>
+                                            aria-label="@($"Delete {item.Name}")" @onclick="() => AskDelete(item)"><Icon Name="trash" Class="size-3.5" /></button>
                                 </li>
                             }
                         </ul>
@@ -181,25 +181,7 @@
                 </div>
             </div>
 
-            @if (pendingDelete is { } doomed)
-            {
-                <div class="card flex flex-wrap items-center gap-3 border-fail/40 px-4 py-3 text-sm" role="alertdialog" aria-label="Delete a saved machine">
-                    <Icon Name="trash" Class="size-4 text-fail" />
-                    <span class="flex-1">Delete "@doomed.Name" from your machines? This cannot be undone.@(doomed.Id == SavedId ? " The draft on the canvas stays." : "")</span>
-                    <button type="button" class="btn" @onclick="() => pendingDelete = null">Cancel</button>
-                    <button type="button" class="btn btn-primary bg-fail" @onclick="DeleteSavedAsync">Delete</button>
-                </div>
-            }
-
-            @if (pendingReplace is not null)
-            {
-                <div class="card flex flex-wrap items-center gap-3 border-warn/40 px-4 py-3 text-sm">
-                    <Icon Name="alert" Class="size-4 text-warn" />
-                    <span class="flex-1">Replace this @machine.Kind.ShortName() with @(pendingReplaceTitle ?? "a blank one")? Unsaved changes to it will be lost.</span>
-                    <button type="button" class="btn" @onclick="() => pendingReplace = null">Cancel</button>
-                    <button type="button" class="btn btn-primary" @onclick="ConfirmReplaceAsync">Replace</button>
-                </div>
-            }
+            <ConfirmDialog @bind-Request="confirm" />
 
             @* The diagram with the checker and formal definition beside it, and the runtime tests below. *@
             <div class="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_24rem]">
@@ -247,9 +229,7 @@
     private Automaton? machine;
     private int revision;
     private bool saving;
-    private Func<Automaton>? pendingReplace;
-    private SavedAutomaton? pendingDelete;
-    private string? pendingReplaceTitle;
+    private ConfirmRequest? confirm;
     private bool examplesOpen;
 
     private const string TourSeenKey = "profalan.playground.tour";
@@ -338,7 +318,6 @@
         examplesOpen = false;
         mode = slug;
         machine = MachineKindNames.FromSlug(slug) is { } kind ? snapshot!.Machines[kind] : null;
-        pendingReplace = null;
         revision++;
         if (autoTour && machine is not null)
         {
@@ -383,11 +362,14 @@
         await Drafts.SaveAsync();
     }
 
-    private void AskReplace(Func<Automaton> build, string? title = null)
-    {
-        pendingReplace = build;
-        pendingReplaceTitle = title;
-    }
+    private void AskReplace(Func<Automaton> build, string? title = null) => confirm = new(
+        $"Replace this {machine!.Kind.ShortName()}?",
+        $"It will be replaced with {title ?? "a blank one"}. Unsaved changes to it will be lost.", "Replace",
+        () => ReplaceAsync(build), Danger: false);
+
+    private void AskDelete(SavedAutomaton item) => confirm = new($"Delete \"{item.Name}\"?",
+        $"It will be deleted from your machines. This cannot be undone.{(item.Id == SavedId ? " The draft on the canvas stays." : "")}", "Delete",
+        () => DeleteSavedAsync(item));
 
     private void ChooseExample(SampleMachine sample)
     {
@@ -477,10 +459,10 @@
         }
     }
 
-    private async Task ConfirmReplaceAsync()
+    private async Task ReplaceAsync(Func<Automaton> build)
     {
-        if (pendingReplace is null || machine is null) return;
-        var replacement = pendingReplace();
+        if (machine is null) return;
+        var replacement = build();
         snapshot!.Machines[replacement.Kind] = replacement;
         snapshot.SavedIds.Remove(replacement.Kind);
         await Drafts.SaveAsync();
@@ -550,10 +532,8 @@
         }
     }
 
-    private async Task DeleteSavedAsync()
+    private async Task DeleteSavedAsync(SavedAutomaton doomed)
     {
-        if (pendingDelete is not { } doomed) return;
-        pendingDelete = null;
         try
         {
             await Library.DeleteAsync(doomed.Id);

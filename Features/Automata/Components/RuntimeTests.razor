@@ -38,17 +38,26 @@
                     {
                         <VerdictBadge Verdict="result.Verdict" />
                     }
-                    <button type="button" class="grid size-6 place-items-center rounded-full text-muted hover:bg-soft hover:text-fail" aria-label="@($"Remove {Symbols.Show(input)}")" @onclick="() => Remove(input)">
+                    <button type="button" class="grid size-6 place-items-center rounded-full text-muted hover:bg-soft hover:text-fail" aria-label="@($"Remove {Symbols.Show(input)}")" @onclick="() => AskRemove(input)">
                         <Icon Name="x" Class="size-3.5" />
                     </button>
                 </li>
             }
         </ul>
-        <button type="button" class="mt-2 text-xs font-semibold text-muted underline-offset-4 hover:text-ink hover:underline" @onclick="Clear">Clear all</button>
+        <button type="button" class="mt-2 text-xs font-semibold text-muted underline-offset-4 hover:text-ink hover:underline" @onclick="AskClear">Clear all</button>
     }
 </section>
 
+<ConfirmDialog @bind-Request="confirm" />
+
 @code {
+    private ConfirmRequest? confirm;
+
+    private void AskRemove(string input) => confirm = new($"Remove the test {Symbols.Show(input)}?",
+        "The string and its result will be removed from the runtime tests.", "Remove", () => Remove(input));
+
+    private void AskClear() => confirm = new("Clear all runtime tests?", "Every test string and its result will be removed.", "Clear all", Clear);
+
     [Parameter, EditorRequired] public Automaton Machine { get; set; } = default!;
     [Parameter] public int Revision { get; set; }
 

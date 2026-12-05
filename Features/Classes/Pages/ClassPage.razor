@@ -85,26 +85,12 @@
             }
         </div>
 
-        @if (confirm is { } pending)
-        {
-            <div class="fixed inset-0 z-50 grid place-items-center bg-ink/40 p-4" role="dialog" aria-modal="true" aria-labelledby="confirm-title">
-                <div class="card pop-in w-full max-w-md p-6">
-                    <h2 id="confirm-title" class="font-display text-2xl">@pending.Title</h2>
-                    <p class="mt-2 text-sm text-muted">@pending.Message</p>
-                    <div class="mt-6 flex justify-end gap-2">
-                        <button type="button" class="btn" @onclick="() => confirm = null">Cancel</button>
-                        <button type="button" class="btn btn-primary bg-fail" @onclick="RunConfirmedAsync">@pending.Action</button>
-                    </div>
-                </div>
-            </div>
-        }
+        <ConfirmDialog @bind-Request="confirm" />
     }
 </div>
 
 @code {
     [Parameter] public Guid Id { get; set; }
-
-    private sealed record Confirmation(string Title, string Message, string Action, Func<Task> Run);
 
     private Classroom? classroom;
     private IReadOnlyList<ClassQuestion> questions = [];
@@ -114,7 +100,7 @@
     private bool teaching;
     private bool loading = true;
     private string tab = "questions";
-    private Confirmation? confirm;
+    private ConfirmRequest? confirm;
 
     private (string Key, string Label)[] Tabs => teaching
         ? [("questions", "Questions"), ("check", $"To check ({Unchecked.Count})"), ("students", $"Students ({members.Count})"), ("performance", "Performance")]
@@ -360,7 +346,7 @@
         }
     }
 
-    private void AskDeleteQuestion(ClassQuestion q) => confirm = new("Delete this question?",
+    private void AskDeleteQuestion(ClassQuestion q) => confirm = Confirm("Delete this question?",
         $"\"{q.Title}\" and every answer to it will be deleted, along with the points awarded for it.", "Delete question",
         async () =>
         {
@@ -369,7 +355,7 @@
             Notifier.Success("Question deleted.");
         });
 
-    private void AskRemove(ClassMember m) => confirm = new($"Remove {m.StudentName}?",
+    private void AskRemove(ClassMember m) => confirm = Confirm($"Remove {m.StudentName}?",
         "They leave the class and stop seeing its questions. Their answers stay until the class is deleted.", "Remove student",
         async () =>
         {
@@ -378,7 +364,7 @@
             Notifier.Success($"Removed {m.StudentName}.");
         });
 
-    private void AskDeleteClass() => confirm = new("Delete this class?",
+    private void AskDeleteClass() => confirm = Confirm("Delete this class?",
         "Every question, answer and point in it is deleted for you and your students. This cannot be undone.", "Delete class",
         async () =>
         {
@@ -387,7 +373,7 @@
             Navigation.NavigateTo("classes");
         });
 
-    private void AskLeave() => confirm = new("Leave this class?",
+    private void AskLeave() => confirm = Confirm("Leave this class?",
         "You stop seeing its questions. You can join again with the code.", "Leave class",
         async () =>
         {
@@ -396,18 +382,16 @@
             Navigation.NavigateTo("classes");
         });
 
-    private async Task RunConfirmedAsync()
+    /// <summary>A confirmation whose failure shows as an error toast.</summary>
+    private ConfirmRequest Confirm(string title, string message, string action, Func<Task> run) => new(title, message, action, async () =>
     {
-        var pending = confirm;
-        confirm = null;
-        if (pending is null) return;
         try
         {
-            await pending.Run();
+            await run();
         }
         catch (Exception ex)
         {
             Notifier.Error(ex.Message);
         }
-    }
+    });
 }

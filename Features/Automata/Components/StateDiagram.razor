@@ -18,7 +18,7 @@
                 <button type="button" class="btn-icon" title="Undo (Ctrl+Z)" aria-label="Undo" disabled="@(!CanUndo)" @onclick="UndoAsync"><Icon Name="undo" /></button>
                 <button type="button" class="btn-icon" title="Redo (Ctrl+Y)" aria-label="Redo" disabled="@(future.Count == 0)" @onclick="RedoAsync"><Icon Name="redo" /></button>
             </div>
-            <button type="button" class="btn btn-ghost px-2.5 py-1.5 text-fail" title="Delete selection (Del)" disabled="@(!Selected.Any() && selectedEdge is null)" @onclick="DeleteSelection">
+            <button type="button" class="btn btn-ghost px-2.5 py-1.5 text-fail" title="Delete selection (Del)" disabled="@(!Selected.Any() && selectedEdge is null)" @onclick="AskDeleteSelection">
                 <Icon Name="trash" /> <span class="hidden sm:inline">Delete</span>
             </button>
             <div class="relative ml-auto">
@@ -271,6 +271,8 @@
             </div>
         }
     </div>
+
+    <ConfirmDialog @bind-Request="confirm" />
 </div>
 
 @code {
@@ -1041,6 +1043,23 @@
         await NotifyChangedAsync();
     }
 
+    private ConfirmRequest? confirm;
+
+    /// <summary>Asks before deleting the selected states (with their arrows) or the selected arrow.</summary>
+    private void AskDeleteSelection()
+    {
+        var states = Selected.Select(Machine.FindState).OfType<StateNode>().Select(n => n.Name).ToList();
+        if (states.Count > 0)
+        {
+            var what = states.Count == 1 ? $"state {states[0]}" : $"{states.Count} states";
+            confirm = new($"Delete {what}?", $"The {(states.Count == 1 ? "state" : "states")} and every arrow into or out of {(states.Count == 1 ? "it" : "them")} will be removed.", "Delete", DeleteSelection);
+        }
+        else if (selectedEdge is { } e)
+        {
+            confirm = new($"Delete the arrow {e.From} → {e.To}?", "Every rule on this arrow will be removed.", "Delete", DeleteSelection);
+        }
+    }
+
     private async Task DeleteSelection()
     {
         var doomed = Selected.Select(Machine.FindState).OfType<StateNode>().ToList();
@@ -1094,7 +1113,7 @@
                 await NudgeAsync(e.Key, e.ShiftKey ? 1 : 10);
                 break;
             case "Delete" or "Backspace":
-                await DeleteSelection();
+                AskDeleteSelection();
                 break;
             case "Escape":
                 ClearSelection();

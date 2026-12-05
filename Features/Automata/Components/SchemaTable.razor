@@ -30,7 +30,7 @@
                             <td class="px-3 font-mono text-xs text-muted">@node.Name</td>
                             <td class="pr-2 text-right">
                                 <button type="button" class="grid size-7 place-items-center rounded-md text-fail hover:bg-fail/10" aria-label="Delete machine"
-                                        @onclick="() => ChangeAsync(() => Machine.RemoveState(node))">
+                                        @onclick="() => AskDeleteNode(node)">
                                     <Icon Name="trash" Class="size-3.5" />
                                 </button>
                             </td>
@@ -69,7 +69,7 @@
                             <td class="px-2 py-1">@NodeSelect(rule.To, v => rule.To = v)</td>
                             <td class="pr-1.5 text-right">
                                 <button type="button" class="grid size-7 place-items-center rounded-md text-fail hover:bg-fail/10" aria-label="Delete arrow"
-                                        @onclick="() => ChangeAsync(() => Machine.Transitions.Remove(rule))">
+                                        @onclick="() => AskDeleteArrow(rule)">
                                     <Icon Name="trash" Class="size-3.5" />
                                 </button>
                             </td>
@@ -86,7 +86,17 @@
     </section>
 </div>
 
+<ConfirmDialog @bind-Request="confirm" />
+
 @code {
+    private ConfirmRequest? confirm;
+
+    private void AskDeleteNode(StateNode node) => confirm = new($"Delete node {node.Name}?",
+        "The node and every arrow into or out of it will be removed.", "Delete", () => ChangeAsync(() => Machine.RemoveState(node)));
+
+    private void AskDeleteArrow(TransitionRule rule) => confirm = new("Delete this arrow?",
+        $"The arrow from {rule.From} to {rule.To} will be removed.", "Delete", () => ChangeAsync(() => Machine.Transitions.Remove(rule)));
+
     [Parameter, EditorRequired] public Automaton Machine { get; set; } = default!;
     [Parameter] public EventCallback OnChanged { get; set; }
 

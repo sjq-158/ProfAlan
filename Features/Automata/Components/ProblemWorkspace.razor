@@ -95,7 +95,7 @@
         }
         <div class="flex flex-wrap items-center gap-3 border-t border-line bg-soft/40 px-4 py-3">
             <button type="button" class="btn btn-ghost px-2.5 py-1.5 text-sm" @onclick="() => showModel = !showModel"><Icon Name="@(showModel ? "eye-off" : "eye")" /> Model answer</button>
-            <button type="button" class="btn btn-ghost px-2.5 py-1.5 text-sm text-fail" @onclick="ClearAsync"><Icon Name="reset" /> Start over</button>
+            <button type="button" class="btn btn-ghost px-2.5 py-1.5 text-sm text-fail" @onclick="AskStartOver"><Icon Name="reset" /> Start over</button>
             <div class="ml-auto flex flex-1 gap-3 sm:flex-none">
                 @if (Problem.Answer.IsTestable())
                 {
@@ -160,7 +160,13 @@
     </aside>
 </div>
 
+<ConfirmDialog @bind-Request="confirm" />
+
 @code {
+    private ConfirmRequest? confirm;
+
+    private void AskStartOver() => confirm = new("Start over?", "Your answer and its results will be cleared.", "Start over", ClearAsync);
+
     [Parameter, EditorRequired] public SampleProblem Problem { get; set; } = default!;
     [Parameter] public string Answer { get; set; } = "";
     [Parameter] public EventCallback<string> AnswerChanged { get; set; }
