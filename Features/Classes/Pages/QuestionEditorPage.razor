@@ -3,7 +3,6 @@
 @attribute [Authorize]
 @inject IClassroomRepository Classes
 @inject IClassworkRepository Classwork
-@inject PendingQuestionDraft Pending
 @inject AuthSession Auth
 @inject Notifier Notifier
 @inject NavigationManager Navigation
@@ -50,7 +49,11 @@
                 </div>
                 <div>
                     <label class="label" for="q-topic">Topic</label>
-                    <select id="q-topic" class="field" value="@question.Topic" @onchange="ChooseTopic">
+                    <select id="q-topic" class="field" @bind="question.Topic">
+                        @if (string.IsNullOrEmpty(question.Topic))
+                        {
+                            <option value="">Choose a topic</option>
+                        }
                         @foreach (var lesson in SampleProblemLibrary.Lessons)
                         {
                             <option value="@lesson.Code">@lesson.Title</option>
@@ -58,19 +61,6 @@
                     </select>
                 </div>
                 </div>
-                @if (Id is null)
-                {
-                    <div>
-                        <label class="label" for="q-sample">Start from a sample problem <span class="font-normal text-muted">(optional)</span></label>
-                        <select id="q-sample" class="field" value="@sampleId" @onchange="UseSample">
-                            <option value="">Write my own question</option>
-                            @foreach (var sample in SampleProblemLibrary.All.Where(p => p.Lesson == question.Topic))
-                            {
-                                <option value="@sample.Id">@sample.Title</option>
-                            }
-                        </select>
-                    </div>
-                }
                 <div>
                     <label class="label" for="q-title">Title</label>
                     <input id="q-title" class="field" maxlength="160" @bind="question.Title" placeholder="Enter title" />
@@ -82,17 +72,25 @@
                 <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
                     <div>
                         <label class="label" for="q-type">Answer type</label>
-                        <select id="q-type" class="field" value="@(question.AnswerKind.IsDiagram() ? "diagram" : "text")" @onchange="SetType">
+                        <select id="q-type" class="field" @bind="answerType">
+                            @if (answerType.Length == 0)
+                            {
+                                <option value="">Choose a type</option>
+                            }
                             <option value="diagram">Diagram</option>
                             <option value="text">Text box</option>
                         </select>
                     </div>
-                    @if (question.AnswerKind.IsDiagram())
+                    @if (answerType == "diagram")
                     {
                         <div>
                             <label class="label" for="q-kind">Diagram</label>
-                            <select id="q-kind" class="field" value="@question.AnswerKind"
-                                    @onchange="e => question.AnswerKind = Enum.Parse<AnswerKind>(e.Value!.ToString()!)">
+                            <select id="q-kind" class="field" value="@(diagram?.ToString() ?? "")"
+                                    @onchange="e => diagram = Enum.TryParse<AnswerKind>(e.Value?.ToString(), out var k) ? k : null">
+                                @if (diagram is null)
+                                {
+                                    <option value="">Choose a diagram</option>
+                                }
                                 @foreach (var kind in new[] { AnswerKind.Dfa, AnswerKind.Nfa, AnswerKind.Pda, AnswerKind.Turing })
                                 {
                                     <option value="@kind">@kind.Label()</option>
@@ -107,7 +105,7 @@
                     }
                     <div>
                         <label class="label" for="q-points">Points</label>
-                        <input id="q-points" type="number" min="1" max="100" class="field field-mono" @bind="question.Points" />
+                        <input id="q-points" type="number" min="1" max="100" class="field field-mono" @bind="points" placeholder="Enter points" />
                     </div>
                 </div>
                 <label class="flex items-center gap-2 text-sm">
@@ -117,7 +115,6 @@
             </section>
 
             <div class="flex flex-wrap items-center gap-3">
-                <a href="@($"tutorials/practice?class={ClassId}")" class="btn"><Icon Name="wand" /> Draft with AI</a>
                 <a href="@BackHref" class="btn ml-auto">Cancel</a>
                 <button type="submit" class="btn btn-primary" disabled="@(saving || Problem is not null)">
                     @if (saving)
@@ -151,15 +148,21 @@
     private bool saving;
     private IReadOnlyList<ClassActivity> activities = [];
     private string sigmaText = "";
-    private string sampleId = "";
+    private string answerType = "";
+    private AnswerKind? diagram;
+    private int? points;
 
     private string BackHref => question.ActivityId is { } activityId ? $"classes/{ClassId}/activities/{activityId}" : $"classes/{ClassId}";
 
     private string? Problem =>
         activities.All(a => a.Id != question.ActivityId) ? "Choose the activity this question belongs to."
+        : string.IsNullOrEmpty(question.Topic) ? "Choose a topic."
         : string.IsNullOrWhiteSpace(question.Title) ? "Give the question a title."
         : string.IsNullOrWhiteSpace(question.Prompt) ? "Write the question."
-        : question.Points is < 1 or > 100 ? "Points must be from 1 to 100."
+        : answerType.Length == 0 ? "Choose how students answer."
+        : answerType == "diagram" && diagram is null ? "Choose the diagram students draw."
+        : answerType == "diagram" && question.Alphabet.Length == 0 ? "Enter the alphabet."
+        : points is not (>= 1 and <= 100) ? "Enter points from 1 to 100."
         : null;
 
     protected override async Task OnParametersSetAsync()
@@ -176,21 +179,16 @@
             {
                 question = existing.Copy();
                 sigmaText = string.Join(", ", question.Alphabet.ToCharArray());
+                answerType = question.AnswerKind.IsDiagram() ? "diagram" : "text";
+                diagram = question.AnswerKind.IsDiagram() ? question.AnswerKind : null;
+                points = question.Points;
             }
             else
             {
-                // A new question goes into the activity it was added from, or the latest one.
-                var activityId = activities.Any(a => a.Id == ActivityQuery) ? ActivityQuery : activities.LastOrDefault()?.Id;
-                question = new ClassQuestion { ClassId = ClassId, ActivityId = activityId };
+                // A new question starts blank; only the activity it was added from is filled in.
+                var activityId = activities.Any(a => a.Id == ActivityQuery) ? ActivityQuery : null;
+                question = new ClassQuestion { ClassId = ClassId, ActivityId = activityId, Topic = "", Alphabet = "" };
                 await PlaceAtEndAsync();
-                if (Pending.Take() is { } draft)
-                {
-                    question.Title = draft.Title;
-                    question.Prompt = draft.Prompt;
-                    question.AnswerKind = draft.AnswerKind.IsDiagram() ? draft.AnswerKind : AnswerKind.Text;
-                    question.Alphabet = draft.Alphabet;
-                    sigmaText = string.Join(", ", draft.Alphabet.ToCharArray());
-                }
             }
         }
         catch (Exception ex)
@@ -212,30 +210,6 @@
     private async Task PlaceAtEndAsync() =>
         question.Position = (await Classwork.QuestionsAsync(ClassId)).Count(q => q.ActivityId == question.ActivityId);
 
-    private void SetType(ChangeEventArgs e)
-    {
-        var diagram = e.Value?.ToString() == "diagram";
-        if (diagram != question.AnswerKind.IsDiagram()) question.AnswerKind = diagram ? AnswerKind.Dfa : AnswerKind.Text;
-    }
-
-    private void ChooseTopic(ChangeEventArgs e)
-    {
-        question.Topic = e.Value?.ToString() ?? question.Topic;
-        sampleId = "";
-    }
-
-    // Fills the form from a sample problem; the teacher can still edit every field before saving.
-    private void UseSample(ChangeEventArgs e)
-    {
-        sampleId = e.Value?.ToString() ?? "";
-        if (SampleProblemLibrary.Find(sampleId) is not { } sample) return;
-        question.Title = sample.Title;
-        question.Prompt = sample.Statement;
-        question.AnswerKind = sample.Answer.IsDiagram() ? sample.Answer : AnswerKind.Text;
-        question.Alphabet = sample.Alphabet;
-        sigmaText = string.Join(", ", sample.Alphabet.ToCharArray());
-    }
-
     private void SetAlphabet(ChangeEventArgs e)
     {
         sigmaText = e.Value?.ToString() ?? "";
@@ -245,12 +219,14 @@
     private static string Sigma(string? text)
     {
         var symbols = new string((text ?? "").Where(c => !char.IsWhiteSpace(c) && c != ',' && !Symbols.IsReserved(c)).Distinct().ToArray());
-        return symbols.Length == 0 ? "ab" : symbols;
+        return symbols;
     }
 
     private async Task SaveAsync()
     {
         if (Problem is not null) return;
+        question.AnswerKind = answerType == "diagram" ? diagram!.Value : AnswerKind.Text;
+        question.Points = points!.Value;
         saving = true;
         try
         {

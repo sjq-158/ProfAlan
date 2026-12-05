@@ -28,7 +28,6 @@ builder.Services.AddScoped<AuthenticationStateProvider>(sp => sp.GetRequiredServ
 builder.Services.AddScoped<IAccessTokenSource>(sp => sp.GetRequiredService<AuthSession>());
 builder.Services.AddScoped<SandboxDrafts>();
 builder.Services.AddScoped<CheckerMode>();
-builder.Services.AddScoped<PendingQuestionDraft>();
 builder.Services.AddScoped<GeminiClient>();
 builder.Services.AddScoped<TutorialProgress>();
 

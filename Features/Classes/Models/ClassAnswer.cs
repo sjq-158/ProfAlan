@@ -18,5 +18,3 @@ public sealed class ClassAnswer
 }
 
 public sealed record AnswerCheck(bool IsCorrect, int Points, string Feedback);
-
-public sealed record QuestionDraft(string Title, string Prompt, ProfAlan.Domain.Problems.AnswerKind AnswerKind, string Alphabet, string AnswerKey);
