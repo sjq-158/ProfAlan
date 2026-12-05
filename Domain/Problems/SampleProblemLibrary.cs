@@ -392,7 +392,8 @@ public static class SampleProblemLibrary
     private static Automaton MatchedPairs()
     {
         var m = Schema("Model Turing machine for aⁿbⁿ", "ab",
-            ("start", "L# R", 120, 200), ("front", "# R# L", 330, 120), ("back", "# L# R", 330, 300), ("yes", "E Y R", 560, 200), ("no", "E N R", 120, 380));
+            ("start", "L# R", 120, 200), ("front", "# R# L", 330, 120), ("back", "# L# R", 330, 300), ("yes", "E Y R", 560, 200),
+            ("no", "R# E N R", 120, 380), ("none", "E N R", 560, 380));
         foreach (var node in new[] { "start", "back" })
         {
             Arrow(m, node, "a", "front");
@@ -400,7 +401,8 @@ public static class SampleProblemLibrary
             Arrow(m, node, "#", "yes");
         }
         Arrow(m, "front", "b", "back");
-        Arrow(m, "front", "a,#", "no");
+        Arrow(m, "front", "a", "no");
+        Arrow(m, "front", "#", "none");
         return m;
     }
 

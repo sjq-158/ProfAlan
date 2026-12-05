@@ -110,7 +110,7 @@ public static class LessonLibrary
         [
             "Any language with a DFA has a decider drawn with basic machines: > L# moves to the start of #w#, then one R per DFA state reads the next symbol, and on # the machine erases the tape and writes Y (accept) or N (reject).",
             "The same plan reads ends with right to left with L, and uses powers such as R²# when a machine moves past two blanks, as in Copy."
-        ], new("Any DFA as a decider", ["> L# --> R (state q0)", "R --a--> R for δ(q, a), on every symbol", "R --#--> R# E Y R if q ∈ F, else E N R"]), "L14",
+        ], new("Any DFA as a decider", ["> L# --> R (state q0)", "R --a--> R for δ(q, a), on every symbol", "R --#--> E Y R if q ∈ F, else E N R (the head is already on the last #)"]), "L14",
         [new("In the class notation, what does R²# mean?", ["Move right twice", "Run R# twice", "Write # twice"], 1, "The power repeats the machine R#.")])
     ];
 }

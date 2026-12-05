@@ -41,8 +41,11 @@ public class MachineSchemaTests
         {
             var expected = language.Contains(w);
             Assert.True(expected == new DfaEngine(dfa).Run(w).Accepted, $"DFA for '{language.Describe()}' on '{w}'");
-            var verdict = MachineEngines.For(tm).Run(w).Verdict;
-            Assert.True((expected ? Verdict.Accepted : Verdict.Rejected) == verdict, $"TM for '{language.Describe()}' on '{w}' gave {verdict}");
+            var run = MachineEngines.For(tm).Run(w);
+            Assert.True((expected ? Verdict.Accepted : Verdict.Rejected) == run.Verdict, $"TM for '{language.Describe()}' on '{w}' gave {run.Verdict}");
+            Assert.True((expected ? "Y" : "N") == run.Path[^1].Tape.Trim('#'), $"TM for '{language.Describe()}' on '{w}' left {run.Path[^1].Tape}");
+            var fromDfa = MachineEngines.For(DfaConversions.ToTuringMachine(ProfAlan.Domain.Regular.Dfa.FromAutomaton(dfa))).Run(w);
+            Assert.True((expected ? "Y" : "N") == fromDfa.Path[^1].Tape.Trim('#'), $"DFA-built TM for '{language.Describe()}' on '{w}' left {fromDfa.Path[^1].Tape}");
         }
     }
 

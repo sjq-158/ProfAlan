@@ -176,9 +176,9 @@ public static class TutorialLibrary
                 ], new("Basic machines", ["R, L      move right or left one cell", "R#, L#    move until the head is on #", "R²#, L²#  do R# or L# twice", "E         erase the tape", "a, Y, N   write that symbol", "σ         write the symbol remembered from a σ arrow", "SL, SR, C shift left, shift right, copy"])),
                 new("Deciding a language with Y and N",
                 [
-                    "The tape starts as #w# with the head on the last #. A decider ends by erasing the tape and writing Y to accept or N to reject, as in R# E Y R and E N R.",
-                    "Starts with aaa: L# R moves to the first symbol, then each R checks one more a. Any b or # goes to E N R."
-                ], new("Starts with aaa", ["> L# R --a--> R --a--> R --a--> R# E Y R", "   each node --b, #--> E N R"])),
+                    "The tape starts as #w# with the head on the last #. A decider ends by erasing the tape and writing Y to accept or N to reject. E erases leftward from the head, so a machine still inside w runs R# first (R# E Y R, R# E N R); one already on the last # just runs E (E Y R, E N R).",
+                    "Starts with aaa: L# R moves to the first symbol, then each R checks one more a. Any b goes to R# E N R, and # goes to E N R."
+                ], new("Starts with aaa", ["> L# R --a--> R --a--> R --a--> R# E Y R", "   each node --b--> R# E N R, and --#--> E N R"])),
                 new("Ends with, contains, and the negation",
                 [
                     "Ends with aaa reads backwards: from the last #, each L checks one symbol from the right. Contains aaa moves right with R and, on a b, falls back to the first R to start again.",

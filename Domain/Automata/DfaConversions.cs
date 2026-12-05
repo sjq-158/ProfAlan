@@ -24,7 +24,7 @@ public static class DfaConversions
         }
         var anyFinal = reachable.Any(dfa.Accepting.Contains);
         var anyReject = reachable.Any(q => !dfa.Accepting.Contains(q));
-        if (anyFinal) m.States.Add(new StateNode { Name = "yes", Machine = "R# E Y R", X = 195 + reachable.Count * gap, Y = 220 });
+        if (anyFinal) m.States.Add(new StateNode { Name = "yes", Machine = "E Y R", X = 195 + reachable.Count * gap, Y = 220 });
         if (anyReject) m.States.Add(new StateNode { Name = "no", Machine = "E N R", X = 195 + (reachable.Count - 1) * gap / 2, Y = 400 });
 
         m.Transitions.Add(new TransitionRule { From = "start", To = $"m{dfa.Start}", Read = "" });

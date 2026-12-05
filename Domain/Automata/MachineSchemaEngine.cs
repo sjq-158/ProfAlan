@@ -178,10 +178,20 @@ public sealed class MachineSchemaEngine(Automaton machine) : IMachineEngine
                     } while (Scanned != MachineSchema.Blank && !stop());
                     break;
                 case "E":
-                    var first = cells.FindIndex(c => c != MachineSchema.Blank);
-                    for (var i = 0; i < cells.Count; i++) cells[i] = MachineSchema.Blank;
-                    if (first >= 0) Head = first;
-                    step();
+                    // Erases leftward from the head only: L, write # over each symbol, and on # step right.
+                    while (!stop())
+                    {
+                        Left();
+                        step();
+                        if (Scanned == MachineSchema.Blank)
+                        {
+                            Right();
+                            step();
+                            break;
+                        }
+                        cells[Head] = MachineSchema.Blank;
+                        step();
+                    }
                     break;
                 case "SL":
                 {

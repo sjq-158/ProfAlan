@@ -149,4 +149,19 @@ public class ClassNotesTests
             Assert.True(problem.Check(model.ToJson()).Correct, problem.Id);
         }
     }
+
+    [Fact]
+    public void Turing_model_answers_leave_only_y_or_n_on_the_tape()
+    {
+        foreach (var problem in SampleProblemLibrary.All.Where(p => p.Answer is AnswerKind.Turing && p.Output is null))
+        {
+            if (problem.ModelDiagram() is not { IsMachineSchema: true } model) continue;
+            foreach (var w in new[] { "", "a", "b", "ab", "ba", "aab", "abb", "aabb", "abab", "bbaa" })
+            {
+                var run = MachineEngines.For(model).Run(w);
+                if (run.Verdict is Verdict.DidNotHalt) continue;
+                Assert.True((problem.Contains(w) ? "Y" : "N") == run.Path[^1].Tape.Trim('#'), $"{problem.Id} on '{w}' left {run.Path[^1].Tape}");
+            }
+        }
+    }
 }

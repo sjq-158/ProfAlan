@@ -120,28 +120,32 @@ public static class PatternMachines
             return node;
         }
 
+        // E erases leftward from the head, so a machine still inside w first runs R# to the last #.
         var reject = $"E {no} R";
+        var rejectInside = $"R# E {no} R";
         switch (language.Relation)
         {
             case PatternRelation.StartsWith:
             {
-                // > L# R --p0--> R --p1--> ... --p(k-1)--> R# E Y R, any mismatch or # to E N R.
+                // > L# R --p0--> R --p1--> ... --p(k-1)--> R# E Y R; a mismatch inside w goes to R# E N R, # to E N R.
                 for (var i = 0; i < k; i++) Node($"m{i}", i == 0 ? "L# R" : "R", 110 + i * Gap, Row, i == 0);
                 Node("acc", $"R# E {yes} R", 110 + k * Gap, Row);
-                Node("rej", reject, 110 + (k - 1) * Gap / 2, Row + 170);
+                Node("rej", rejectInside, 110 + (k - 1) * Gap / 2, Row + 170);
+                Node("end", reject, 110 + (k - 1) * Gap / 2, Row - 170);
                 for (var i = 0; i < k; i++)
                 {
                     Arrow(m, $"m{i}", p[i].ToString(), i == k - 1 ? "acc" : $"m{i + 1}");
-                    Arrow(m, $"m{i}", Others(sigma, p[i]) + "#", "rej");
+                    if (Others(sigma, p[i]) is { Length: > 0 } other) Arrow(m, $"m{i}", other, "rej");
+                    Arrow(m, $"m{i}", "#", "end");
                 }
                 break;
             }
             case PatternRelation.EndsWith:
             {
-                // > L --p(k-1)--> L --p(k-2)--> ... --p0--> R# E Y R, read from the right end.
+                // > L --p(k-1)--> L --p(k-2)--> ... --p0--> R# E Y R, read from the right end; every reject is inside w or at the left #.
                 for (var i = 0; i < k; i++) Node($"m{i}", "L", 110 + i * Gap, Row, i == 0);
                 Node("acc", $"R# E {yes} R", 110 + k * Gap, Row);
-                Node("rej", reject, 110 + (k - 1) * Gap / 2, Row + 170);
+                Node("rej", rejectInside, 110 + (k - 1) * Gap / 2, Row + 170);
                 for (var i = 0; i < k; i++)
                 {
                     var symbol = p[k - 1 - i];

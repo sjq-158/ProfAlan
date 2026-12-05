@@ -207,8 +207,8 @@
                 ("cfg", PatternRelation.EndsWith) => $"S produces any symbols, then finishes with {p}.",
                 ("cfg", _) => $"S produces any prefix, then {p}, then T produces any suffix.",
                 ("pda", _) => "Every regular language is context-free: this PDA is the DFA with a stack it never uses, so the stack stays empty and acceptance only depends on the final state.",
-                (_, PatternRelation.StartsWith) => "> L# R moves to the first symbol, then each R checks the next one. R# E Y R erases the tape and leaves the answer; any other symbol or # goes to E N R." + (not ? " For the negation, Y and N are swapped." : ""),
-                (_, PatternRelation.EndsWith) => $"The head starts on the last #, so each L reads the input backwards. Matching all of {p} leads to R# E Y R; anything else goes to E N R." + (not ? " For the negation, Y and N are swapped." : ""),
+                (_, PatternRelation.StartsWith) => "> L# R moves to the first symbol, then each R checks the next one. R# E Y R erases the tape and leaves the answer; any other symbol goes to R# E N R, and # (the input ran out) goes to E N R." + (not ? " For the negation, Y and N are swapped." : ""),
+                (_, PatternRelation.EndsWith) => $"The head starts on the last #, so each L reads the input backwards. Matching all of {p} leads to R# E Y R; anything else goes to R# E N R." + (not ? " For the negation, Y and N are swapped." : ""),
                 _ => $"> L# goes to the start, then R moves one symbol at a time. A mismatch falls back to the longest part of {p} still matched; reaching # first goes to E N R." + (not ? " For the negation, Y and N are swapped." : "")
             };
         }
