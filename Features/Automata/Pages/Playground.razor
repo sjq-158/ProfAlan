@@ -11,7 +11,7 @@
 
 <PageTitle>Playground · ProfAlan</PageTitle>
 
-<div class="@($"grid lg:h-[calc(100vh-4rem)] {(SidebarShown ? "lg:grid-cols-[16.5rem_minmax(0,1fr)] xl:grid-cols-[16.5rem_minmax(0,1fr)_23rem]" : "lg:grid-cols-[minmax(0,1fr)] xl:grid-cols-[minmax(0,1fr)_23rem]")}")">
+<div class="@($"grid lg:h-[calc(100vh-4rem)] {(SidebarShown ? "lg:grid-cols-[16.5rem_minmax(0,1fr)]" : "lg:grid-cols-[minmax(0,1fr)]")}")">
     <HoverSidebar Label="Playground" StorageKey="profalan.playground.sidebar" Pinned="SidebarShown" PinnedChanged="v => sidebarPinned = v"
                   PinnedClass="hidden min-w-0 border-r border-line bg-soft/50 px-5 py-6 lg:block lg:overflow-y-auto">
             <p class="eyebrow">Machine model</p>
@@ -69,11 +69,11 @@
 
     @if (snapshot is null)
     {
-        <div class="grid min-h-[50vh] place-items-center text-muted xl:col-span-2"><Spinner Class="size-6" /></div>
+        <div class="grid min-h-[50vh] place-items-center text-muted"><Spinner Class="size-6" /></div>
     }
     else if (mode == "problems")
     {
-        <main class="@($"min-w-0 px-4 sm:px-6 lg:overflow-y-auto xl:col-span-2 {(problem is null ? "py-6" : "py-4")}")">
+        <main class="@($"min-w-0 px-4 sm:px-6 lg:overflow-y-auto {(problem is null ? "py-6" : "py-4")}")">
             @if (problem is null)
             {
                 <div class="mx-auto max-w-5xl">
@@ -101,7 +101,7 @@
     }
     else if (mode == "builder")
     {
-        <main class="min-w-0 px-4 py-6 sm:px-6 lg:overflow-y-auto xl:col-span-2">
+        <main class="min-w-0 px-4 py-6 sm:px-6 lg:overflow-y-auto">
             <div class="flex items-start gap-3">
                 <Intro Title="Language builder" Text="Define a language with conditions and see the regular expression, DFA, NFA, regular grammar, PDA and Turing machine for it." />
             </div>
@@ -110,7 +110,7 @@
     }
     else if (mode is "cfg" or "regex")
     {
-        <main class="min-w-0 px-4 py-6 sm:px-6 lg:overflow-y-auto xl:col-span-2">
+        <main class="min-w-0 px-4 py-6 sm:px-6 lg:overflow-y-auto">
             <div class="flex items-start gap-3">
                 <Intro Title="@(mode == "cfg" ? "Context-free grammar" : "Regular expression")" />
             </div>
@@ -201,20 +201,16 @@
                 </div>
             }
 
-            <MachineWorkbench Machine="machine" ActiveState="@active?.State" ActiveRuleId="@active?.RuleId" Outcome="outcome" Step="step" Reading="active" OnChanged="OnMachineChangedAsync" />
-            <div class="grid gap-5 2xl:grid-cols-2">
-                <div data-tour="checker"><DefinitionIssues Machine="machine" OnChanged="OnMachineChangedAsync" /></div>
-                <FormalDefinition Machine="machine" OnChanged="OnMachineChangedAsync" />
+            @* The diagram with the checker and formal definition beside it, and the runtime tests below. *@
+            <div class="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_24rem]">
+                <MachineWorkbench @key="machine" Machine="machine" Revision="revision" OnChanged="OnMachineChangedAsync" OnRunCompleted="CountRun" />
+                <div class="min-w-0 space-y-5">
+                    <div data-tour="checker"><DefinitionIssues Machine="machine" OnChanged="OnMachineChangedAsync" /></div>
+                    <FormalDefinition Machine="machine" OnChanged="OnMachineChangedAsync" />
+                </div>
             </div>
-        </main>
-
-        <aside class="@($"min-w-0 space-y-6 border-t border-line px-4 py-6 sm:px-6 lg:overflow-y-auto xl:col-span-1 xl:border-l xl:border-t-0 {(SidebarShown ? "lg:col-span-2" : "")}")">
             <RuntimeTests @key="machine" Machine="machine" Revision="revision" />
-            <div data-tour="run">
-                <ExecutionPanel Machine="machine" Revision="revision"
-                                OnConfigurationChanged="c => active = c" OnOutcomeChanged="v => outcome = v" OnStepChanged="n => step = n" OnRunCompleted="CountRun" />
-            </div>
-        </aside>
+        </main>
     }
 </div>
 
@@ -249,9 +245,6 @@
     private ProfAlan.Domain.Problems.SampleProblem? problem;
     private string mode = "dfa";
     private Automaton? machine;
-    private Configuration? active;
-    private Verdict? outcome;
-    private StepNote? step;
     private int revision;
     private bool saving;
     private Func<Automaton>? pendingReplace;
@@ -345,9 +338,6 @@
         examplesOpen = false;
         mode = slug;
         machine = MachineKindNames.FromSlug(slug) is { } kind ? snapshot!.Machines[kind] : null;
-        active = null;
-        outcome = null;
-        step = null;
         pendingReplace = null;
         revision++;
         if (autoTour && machine is not null)
@@ -463,8 +453,8 @@
                     () => machine.States.Count > tourStates),
                 new("[data-tour=canvas]", "Connect them with arrows",
                     schema
-                        ? "Click a node, then drag its + handle onto another node (or onto itself). Label the arrow with the symbol under the head, like a or b, #. An arrow with no label is taken on any symbol."
-                        : "Click a state, then drag its + handle onto another state (or onto itself) to add a transition. Click an arrow to change its label.",
+                        ? "Point at a node and drag one of its blue arrows onto another node (or click it to add a connected node). Label the arrow with the symbol under the head, like a or b, #. An arrow with no label is taken on any symbol."
+                        : "Point at a state and drag one of its blue arrows onto another state, or click it to add a connected state. Click an arrow to change its label.",
                     "draw an arrow between two nodes.",
                     () => machine.Transitions.Count > tourArrows),
                 new("[data-tour=tools]", "Move around the canvas",
@@ -477,8 +467,8 @@
                         : "The checker compares your machine with its formal definition and explains exactly what is missing, often with a one-click fix."),
                 new("[data-tour=run]", "Run it step by step",
                     schema
-                        ? "Type a string and press Run. Play, pause or step through the computation: the tape shows every move of the head, and the callout on the diagram explains each step."
-                        : "Type a string and press Run. Play, pause or step through each configuration while the diagram highlights the active state.",
+                        ? "Press Play and type a string. Pause, step back or forward, or speed it up: the tape under the diagram shows every move of the head, with each step explained."
+                        : "Press Play and type a string. Pause, step back or forward, or speed it up while a token runs along each arrow and the input is crossed off.",
                     "run any string.",
                     () => runsThisSession > tourRuns),
                 new("[data-tour=save]", "Save your work",

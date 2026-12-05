@@ -5,23 +5,33 @@
 
 @if (Kind.IsDiagram() && machine is not null)
 {
-    <div class="space-y-5">
-        @if (ReadOnly)
-        {
+    @if (ReadOnly)
+    {
+        <div class="space-y-5">
             <section class="card overflow-hidden">
                 <div class="card-header"><p class="eyebrow">@Kind.Label()</p></div>
                 <MachineView Machine="machine" ActiveState="@active?.State" ActiveRuleId="@active?.RuleId" Outcome="outcome" Reading="active" DiagramClass="h-80" />
             </section>
-        }
-        else
-        {
-            <MachineWorkbench Machine="machine" ActiveState="@active?.State" ActiveRuleId="@active?.RuleId" Outcome="outcome" Step="step" Reading="active" OnChanged="OnMachineChangedAsync" />
-        }
-        <div class="grid gap-5 xl:grid-cols-2">
-            <DefinitionIssues Machine="machine" ReadOnly="ReadOnly" OnChanged="OnMachineChangedAsync" />
-            <ExecutionPanel Machine="machine" Revision="revision" OnConfigurationChanged="c => active = c" OnOutcomeChanged="v => outcome = v" OnStepChanged="n => step = n" />
+            <div class="grid gap-5 xl:grid-cols-2">
+                <DefinitionIssues Machine="machine" ReadOnly="true" OnChanged="OnMachineChangedAsync" />
+                <ExecutionPanel Machine="machine" Revision="revision" OnConfigurationChanged="c => active = c" OnOutcomeChanged="v => outcome = v" OnStepChanged="n => step = n" />
+            </div>
         </div>
-    </div>
+    }
+    else
+    {
+        @* The diagram with the checker and formal definition beside it (when there is room), and the runtime tests below. *@
+        <div class="@("@container space-y-5")">
+            <div class="@("grid items-start gap-5 @5xl:grid-cols-[minmax(0,1fr)_22rem]")">
+                <MachineWorkbench Machine="machine" Revision="revision" OnChanged="OnMachineChangedAsync" />
+                <div class="min-w-0 space-y-5">
+                    <DefinitionIssues Machine="machine" OnChanged="OnMachineChangedAsync" />
+                    <FormalDefinition Machine="machine" OnChanged="OnMachineChangedAsync" />
+                </div>
+            </div>
+            <RuntimeTests @key="machine" Machine="machine" Revision="revision" />
+        </div>
+    }
 }
 else
 {
