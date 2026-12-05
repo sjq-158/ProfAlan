@@ -28,6 +28,7 @@
             <div class="min-w-0 flex-1">
                 <p class="eyebrow">@classroom.Name</p>
                 <h1 class="mt-1 font-display text-4xl">@activity.Title</h1>
+                <DueBadge Activity="activity" />
                 @if (activity.Instructions.Length > 0)
                 {
                     <p class="mt-2 max-w-3xl whitespace-pre-line text-muted">@activity.Instructions</p>

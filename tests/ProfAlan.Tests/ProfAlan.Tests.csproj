@@ -19,6 +19,7 @@
     <Compile Include="..\..\Domain\**\*.cs" Link="Domain\%(RecursiveDir)%(Filename)%(Extension)" />
     <Compile Include="..\..\Features\Classes\Models\Classroom.cs" Link="Classes\Classroom.cs" />
     <Compile Include="..\..\Features\Classes\Models\ClassQuestion.cs" Link="Classes\ClassQuestion.cs" />
+    <Compile Include="..\..\Features\Classes\Models\ClassActivity.cs" Link="Classes\ClassActivity.cs" />
     <Compile Include="..\..\Features\Classes\Models\ClassAnswer.cs" Link="Classes\ClassAnswer.cs" />
     <Compile Include="..\..\Features\Classes\Models\ClassStanding.cs" Link="Classes\ClassStanding.cs" />
     <Compile Include="..\..\Features\Classes\Services\ClassStandings.cs" Link="Classes\ClassStandings.cs" />

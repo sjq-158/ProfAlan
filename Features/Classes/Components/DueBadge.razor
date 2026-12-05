@@ -1,0 +1,11 @@
+@if (Activity.DueAt is { } due)
+{
+    <span class="@($"inline-flex items-center gap-1.5 text-sm {(Activity.IsClosed ? "text-fail" : "text-muted")}")">
+        <Icon Name="clock" Class="size-4 shrink-0" />
+        @(Activity.IsClosed ? "Closed" : "Due") @due.ToLocalTime().ToString("MMM d, h:mm tt")
+    </span>
+}
+
+@code {
+    [Parameter, EditorRequired] public ClassActivity Activity { get; set; } = default!;
+}

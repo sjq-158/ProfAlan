@@ -66,4 +66,12 @@ public class ClassStandingsTests
         Assert.Equal("ABCDEF", JoinCodes.Normalize(" abc-def "));
         Assert.False(JoinCodes.IsWellFormed("ABC10O"));
     }
+
+    [Fact]
+    public void An_activity_closes_once_its_deadline_passes()
+    {
+        Assert.False(new ClassActivity().IsClosed);
+        Assert.False(new ClassActivity { DueAt = DateTimeOffset.UtcNow.AddHours(1) }.IsClosed);
+        Assert.True(new ClassActivity { DueAt = DateTimeOffset.UtcNow.AddMinutes(-1) }.IsClosed);
+    }
 }

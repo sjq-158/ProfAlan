@@ -9,7 +9,7 @@ public sealed class SupabaseClassworkRepository(SupabaseRest db) : IClassworkRep
 {
     private const string QuestionColumns = "id,class_id,activity_id,position,title,prompt,answer_kind,alphabet,points,topic,is_published,created_at";
 
-    private const string ActivityColumns = "id,class_id,position,title,instructions,created_at";
+    private const string ActivityColumns = "id,class_id,position,title,instructions,due_at,created_at";
 
     private sealed record ActivityRow(
         [property: JsonPropertyName("id")] Guid Id,
@@ -17,6 +17,7 @@ public sealed class SupabaseClassworkRepository(SupabaseRest db) : IClassworkRep
         [property: JsonPropertyName("position")] int Position,
         [property: JsonPropertyName("title")] string Title,
         [property: JsonPropertyName("instructions")] string Instructions,
+        [property: JsonPropertyName("due_at")] DateTimeOffset? DueAt,
         [property: JsonPropertyName("created_at")] DateTimeOffset CreatedAt);
 
     private sealed record ActivityWrite(
@@ -25,6 +26,7 @@ public sealed class SupabaseClassworkRepository(SupabaseRest db) : IClassworkRep
         [property: JsonPropertyName("position")] int Position,
         [property: JsonPropertyName("title")] string Title,
         [property: JsonPropertyName("instructions")] string Instructions,
+        [property: JsonPropertyName("due_at")] DateTimeOffset? DueAt,
         [property: JsonPropertyName("updated_at")] DateTimeOffset UpdatedAt);
 
     private sealed record QuestionRow(
@@ -73,15 +75,15 @@ public sealed class SupabaseClassworkRepository(SupabaseRest db) : IClassworkRep
         var rows = await db.SelectAsync<ActivityRow>($"class_activities?select={ActivityColumns}&class_id=eq.{classId}&order=position,created_at");
         return rows.Select(r => new ClassActivity
         {
-            Id = r.Id, ClassId = r.ClassId, Position = r.Position, Title = r.Title, Instructions = r.Instructions, CreatedAt = r.CreatedAt
+            Id = r.Id, ClassId = r.ClassId, Position = r.Position, Title = r.Title, Instructions = r.Instructions, DueAt = r.DueAt, CreatedAt = r.CreatedAt
         }).ToList();
     }
 
     public async Task<ClassActivity> SaveActivityAsync(ClassActivity a)
     {
         var r = await db.UpsertAsync<ActivityRow>($"class_activities?select={ActivityColumns}",
-            new ActivityWrite(a.Id, a.ClassId, a.Position, a.Title.Trim(), a.Instructions.Trim(), DateTimeOffset.UtcNow));
-        return new ClassActivity { Id = r.Id, ClassId = r.ClassId, Position = r.Position, Title = r.Title, Instructions = r.Instructions, CreatedAt = r.CreatedAt };
+            new ActivityWrite(a.Id, a.ClassId, a.Position, a.Title.Trim(), a.Instructions.Trim(), a.DueAt?.ToUniversalTime(), DateTimeOffset.UtcNow));
+        return new ClassActivity { Id = r.Id, ClassId = r.ClassId, Position = r.Position, Title = r.Title, Instructions = r.Instructions, DueAt = r.DueAt, CreatedAt = r.CreatedAt };
     }
 
     public Task DeleteActivityAsync(Guid activityId) => db.DeleteAsync($"class_activities?id=eq.{activityId}");

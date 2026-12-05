@@ -98,6 +98,9 @@
                     <input @ref="activityField" id="activity-name" class="field" maxlength="160" @bind="draft.Title" @bind:event="oninput" placeholder="Enter activity title" />
                     <label class="label mt-4" for="activity-instructions">Instructions <span class="font-normal text-muted">(optional)</span></label>
                     <textarea id="activity-instructions" rows="3" class="field leading-relaxed" maxlength="4000" @bind="draft.Instructions" placeholder="Enter instructions"></textarea>
+                    <label class="label mt-4" for="activity-due">Deadline <span class="font-normal text-muted">(optional)</span></label>
+                    <input id="activity-due" type="datetime-local" class="field" @bind="dueLocal" @bind:format="yyyy-MM-ddTHH:mm" />
+                    <p class="mt-1.5 text-xs text-muted">Students can submit and change answers until then. Leave it empty to keep the activity open.</p>
                     <div class="mt-6 flex justify-end gap-2">
                         <button type="button" class="btn" @onclick="() => editingActivity = null">Cancel</button>
                         <button type="submit" class="btn btn-primary" disabled="@(string.IsNullOrWhiteSpace(draft.Title) || savingActivity)">
@@ -122,6 +125,7 @@
     private IReadOnlyList<ClassQuestion> questions = [];
     private ClassActivity? editingActivity;
     private bool savingActivity;
+    private DateTime? dueLocal;
     private bool focusActivity;
     private ElementReference activityField;
     private IReadOnlyList<ClassAnswer> answers = [];
@@ -194,6 +198,7 @@
                             <a href="@($"classes/{Id}/activities/{activity.Id}")" class="min-w-0 flex-1">
                                 <p class="eyebrow">Activity @(a + 1)</p>
                                 <h2 class="mt-0.5 font-display text-2xl hover:underline">@activity.Title</h2>
+                                <DueBadge Activity="activity" />
                             </a>
                             <div class="flex items-center gap-0.5">
                                 <button type="button" class="btn-icon" title="Move up" aria-label="Move @activity.Title up" disabled="@(activityIndex == 0)" @onclick="() => MoveActivityAsync(activityIndex, -1)"><Icon Name="chevron-down" Class="size-4 rotate-180" /></button>
@@ -241,6 +246,7 @@
                     <li>
                         <a href="@($"classes/{Id}/activities/{activity.Id}")" class="card flex h-full flex-col p-5 transition hover:shadow-md">
                             <h2 class="font-display text-2xl">@activity.Title</h2>
+                            <DueBadge Activity="activity" />
                             @if (activity.Instructions.Length > 0)
                             {
                                 <p class="mt-2 line-clamp-2 whitespace-pre-line text-sm text-muted">@activity.Instructions</p>
@@ -356,12 +362,14 @@
     private void NewActivity()
     {
         editingActivity = new ClassActivity { ClassId = Id, Position = activities.Count };
+        dueLocal = null;
         focusActivity = true;
     }
 
     private void EditActivity(ClassActivity activity)
     {
         editingActivity = activity.Copy();
+        dueLocal = activity.DueAt?.ToLocalTime().DateTime;
         focusActivity = true;
     }
 
@@ -387,6 +395,7 @@
     {
         if (editingActivity is not { } draft || string.IsNullOrWhiteSpace(draft.Title)) return;
         var isNew = activities.All(a => a.Id != draft.Id);
+        draft.DueAt = dueLocal is { } due ? new DateTimeOffset(DateTime.SpecifyKind(due, DateTimeKind.Local)) : null;
         savingActivity = true;
         try
         {

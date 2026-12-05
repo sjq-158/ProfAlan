@@ -86,6 +86,8 @@ public sealed class DemoClassworkRepository(BrowserStorage storage, AuthSession 
         var all = await LoadAsync<ClassAnswer>(AnswersKey);
         var mine = all.FirstOrDefault(a => a.QuestionId == questionId && a.StudentId == me.UserId);
         if (mine?.IsChecked == true) throw new ClassworkException("Your teacher already checked this answer, so it can no longer be changed.");
+        var activity = (await ActivitiesAsync(question.ClassId)).FirstOrDefault(a => a.Id == question.ActivityId);
+        if (activity?.IsClosed == true) throw new ClassworkException("The deadline for this activity has passed.");
 
         mine ??= new ClassAnswer { QuestionId = questionId, ClassId = question.ClassId, StudentId = me.UserId, StudentName = me.DisplayName };
         all.Remove(mine);

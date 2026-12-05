@@ -65,6 +65,7 @@
 
     private Classroom? classroom;
     private ClassQuestion? question;
+    private ClassActivity? activity;
     private IReadOnlyList<ClassAnswer> answers = [];
     private IReadOnlyList<ClassMember> members = [];
     private bool teaching;
@@ -87,6 +88,7 @@
             question = classroom is null ? null : await Classwork.QuestionAsync(Id);
             if (question is null) return;
             teaching = classroom!.InstructorId == Auth.Current?.UserId;
+            activity = (await Classwork.ActivitiesAsync(ClassId)).FirstOrDefault(a => a.Id == question.ActivityId);
             answers = (await Classwork.AnswersAsync(ClassId)).Where(a => a.QuestionId == Id).ToList();
 
             if (teaching)
@@ -128,11 +130,29 @@
                         }
                     </div>
                 </section>
-                <AnswerEditor Kind="question!.AnswerKind" Alphabet="@question.Alphabet" Answer="@checkedAnswer.Answer" ReadOnly="true" />
+                <AnswerEditor Kind="question!.AnswerKind" Alphabet="@question.Alphabet" Answer="@checkedAnswer.Answer" ReadOnly="true" ShowChecker="false" />
+            }
+            else if (activity?.IsClosed == true)
+            {
+                <section class="card flex flex-wrap items-start gap-3 border-fail/40 p-5">
+                    <Icon Name="clock" Class="mt-0.5 size-5 shrink-0 text-fail" />
+                    <p class="min-w-0 flex-1 text-sm">
+                        <strong>The deadline passed on @activity.DueAt!.Value.ToLocalTime().ToString("MMM d, h:mm tt").</strong>
+                        @(mine is null ? " No answer was submitted." : " Your submitted answer is shown below and waits for your teacher to check it.")
+                    </p>
+                </section>
+                @if (mine is not null)
+                {
+                    <AnswerEditor Kind="question!.AnswerKind" Alphabet="@question.Alphabet" Answer="@mine.Answer" ReadOnly="true" ShowChecker="false" />
+                }
             }
             else
             {
-                <AnswerEditor Kind="question!.AnswerKind" Alphabet="@question.Alphabet" Answer="@draft" AnswerChanged="SaveDraftAsync" />
+                @if (activity?.DueAt is not null)
+                {
+                    <DueBadge Activity="activity" />
+                }
+                <AnswerEditor Kind="question!.AnswerKind" Alphabet="@question.Alphabet" Answer="@draft" AnswerChanged="SaveDraftAsync" ShowChecker="false" />
                 <section class="card sticky bottom-4 z-10 flex flex-wrap items-center gap-3 p-4 shadow-lg">
                     <p class="min-w-0 flex-1 text-sm text-muted">
                         @if (mine is null)
