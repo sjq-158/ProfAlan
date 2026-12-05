@@ -496,3 +496,5 @@ publish/
 .vercel/
 .env.local
 .env.*.local
+
+.claude/settings.local.json
