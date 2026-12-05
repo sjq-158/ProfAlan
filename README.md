@@ -30,7 +30,7 @@ It works for **DFAs, NFAs, pushdown automata and Turing machines**, as well as *
 
 ### Learn one topic at a time
 
-The Tutorials walk through each topic with a short explanation, an animated illustration, worked examples and a quick check at the end. Stuck? The **Ask ProfAlan** chat button in the corner answers questions about the lesson.
+The Tutorials walk through each topic with a short explanation, an animated illustration, worked examples and a quick check at the end. Stuck? The **Ask ProfAlan** chat button in the corner answers questions about the lesson, using your own free Gemini API key from Google AI Studio. The key is kept in your browser only.
 
 ### Practise until it clicks
 
@@ -57,14 +57,17 @@ Teachers create a class and share its code. Inside, they post **activities**, ad
 ### As a teacher
 
 1. Sign up as an Instructor and create a class in **Classes**. Share its code.
-2. Press **New activity** to make a quiz or a lab.
-3. In the activity, press **Add question**, choose its topic and points, and publish it.
+2. Press **New activity** to make a quiz or a lab, and set a deadline if it has one.
+3. In the activity, press **Add question**, write the question, choose its topic and points, and publish it.
 4. Check answers under **To check**: mark them correct or incorrect and give points.
 5. See how the whole class is doing under **Performance**.
 
 ## Run it on your computer
 
-You need the [.NET 10 SDK](https://dotnet.microsoft.com/download) and [Node.js](https://nodejs.org) (for the styles).
+You need:
+
+- the [.NET 10 SDK](https://dotnet.microsoft.com/download)
+- [Node.js](https://nodejs.org) 20 or newer, for the Tailwind CSS build
 
 ```bash
 git clone https://github.com/sjq-158/ProfAlan.git
@@ -72,9 +75,30 @@ cd ProfAlan
 dotnet watch
 ```
 
-Open **<http://localhost:5039>**. The first run installs the Node packages and builds the styles for you. `dotnet watch` reloads the page whenever you save a file.
+Open **<http://localhost:5039>**. `dotnet watch` reloads the page whenever you save a file.
 
-Everything runs in the browser, and the work you save stays on your computer.
+Every build also does the following for you:
+
+1. Runs `npm install` the first time, to get the Tailwind CSS command-line tool.
+2. Writes `wwwroot/appsettings.json` from your `.env` file.
+3. Builds the styles from `Styles/app.css` into `wwwroot/css/app.css`. That file is generated, so it is not in the repository.
+
+`dotnet watch` does not rebuild the styles when you only change a Tailwind class in a `.razor` file. To see those changes right away, run this in a second terminal:
+
+```bash
+npm run css:watch
+```
+
+### Demo mode or your own Supabase project
+
+With no `.env` file, ProfAlan runs in **demo mode**: accounts, saved machines and classes are kept in your browser's local storage.
+
+To use a Supabase database instead:
+
+1. Copy `.env.example` to `.env`.
+2. Fill in `SUPABASE_URL` and `SUPABASE_ANON_KEY` from your Supabase project's API settings.
+3. Run the SQL files in `supabase/migrations` on your project, oldest first.
+4. Run `dotnet watch` again.
 
 ### Run the tests
 
@@ -97,19 +121,19 @@ ProfAlan/
 │   ├── Automata/           The Playground and its diagram editor
 │   ├── Classes/            Classes, activities, questions and answers
 │   ├── Home/               Landing, Features and About pages
-│   └── Tutorials/          Lessons, practice and the Ask ProfAlan chat
+│   └── Tutorials/          Lessons, quick checks and the Ask ProfAlan chat
 ├── Shared/                 Layout and common components
-├── Styles/                 The Tailwind stylesheet
+├── Styles/                 The Tailwind source stylesheet (app.css)
 ├── wwwroot/                Static files served to the browser
-├── supabase/               The database and the server side of the chat
-├── scripts/                Build helpers
+├── supabase/migrations/    The database tables and access rules
+├── scripts/                Build helpers (settings file and Vercel build)
 ├── tests/ProfAlan.Tests/   Unit tests
 └── docs/images/            The animation in this README
 ```
 
 ## Built with
 
-Blazor WebAssembly on .NET 10 · Tailwind CSS · hosted on Vercel
+Blazor WebAssembly on .NET 10 · Tailwind CSS 4 · Supabase · hosted on Vercel
 
 ## Made by
 
