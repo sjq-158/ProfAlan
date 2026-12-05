@@ -87,6 +87,12 @@ public sealed record SampleProblem
     {
         if (Model is { } model) return model();
         if (Answer == AnswerKind.Nfa && Rule is not null && StringNfa(Rule) is { } nfa) return nfa;
+        if (Answer == AnswerKind.Nfa && Rule is null && GivenRegex is { } regex)
+        {
+            var fromRegex = EpsilonNfa.FromRegex(RegexParser.Parse(regex)).ToStringNfa(Alphabet);
+            fromRegex.Name = "Model NFA";
+            return fromRegex;
+        }
         var dfa = RegularDfa();
         return (Answer, dfa) switch
         {

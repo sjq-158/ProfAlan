@@ -136,6 +136,98 @@ public sealed class EpsilonNfa
         return machine;
     }
 
+    // Same language with no e-arrows: states with identical futures are merged and chains become string arrows.
+    public Automaton ToStringNfa(IEnumerable<char> alphabet)
+    {
+        var kept = new List<int> { Start };
+        foreach (var list in edges)
+        {
+            foreach (var (symbol, to) in list)
+            {
+                if (symbol is not null && !kept.Contains(to)) kept.Add(to);
+            }
+        }
+        var index = kept.Select((q, i) => (q, i)).ToDictionary(p => p.q, p => p.i);
+        var final = new HashSet<int>();
+        var arrows = new HashSet<(int From, string Read, int To)>();
+        foreach (var p in kept)
+        {
+            foreach (var q in Closure([p]))
+            {
+                if (accepting.Contains(q)) final.Add(index[p]);
+                foreach (var (symbol, to) in edges[q])
+                {
+                    if (symbol is { } a) arrows.Add((index[p], a.ToString(), index[to]));
+                }
+            }
+        }
+
+        var live = new HashSet<int>(final) { 0 };
+        for (var grew = true; grew;)
+        {
+            grew = false;
+            foreach (var e in arrows) grew |= live.Contains(e.To) && live.Add(e.From);
+        }
+        arrows.RemoveWhere(e => !live.Contains(e.From) || !live.Contains(e.To));
+
+        var block = Enumerable.Range(0, kept.Count).ToDictionary(q => q, q => final.Contains(q) ? 1 : 0);
+        for (var count = block.Values.Distinct().Count(); ;)
+        {
+            var signature = block.Keys.ToDictionary(q => q, q => block[q] + "|" + string.Join(",", arrows.Where(e => e.From == q).Select(e => $"{e.Read}{block[e.To]}").Distinct().Order()));
+            var ids = signature.Values.Distinct().Select((s, i) => (s, i)).ToDictionary(p => p.s, p => p.i);
+            block = signature.ToDictionary(p => p.Key, p => ids[p.Value]);
+            if (ids.Count == count) break;
+            count = ids.Count;
+        }
+
+        var start = block[0];
+        var finals = final.Select(q => block[q]).ToHashSet();
+        var merged = arrows.Select(e => (block[e.From], e.Read, block[e.To])).Distinct().ToList();
+        for (var changed = true; changed;)
+        {
+            changed = false;
+            foreach (var q in merged.Select(e => e.Item1).Concat(merged.Select(e => e.Item3)).Distinct().ToList())
+            {
+                if (q == start || finals.Contains(q)) continue;
+                var into = merged.Where(e => e.Item3 == q).ToList();
+                var outOf = merged.Where(e => e.Item1 == q).ToList();
+                if (into.Count == 0 || outOf.Count != 1 || into.Any(e => e.Item1 == q) || outOf[0].Item3 == q) continue;
+                merged.Remove(outOf[0]);
+                foreach (var e in into)
+                {
+                    merged.Remove(e);
+                    merged.Add((e.Item1, e.Read + outOf[0].Read, outOf[0].Item3));
+                }
+                merged = merged.Distinct().ToList();
+                changed = true;
+                break;
+            }
+        }
+
+        var order = new List<int> { start };
+        for (var i = 0; i < order.Count; i++)
+        {
+            foreach (var e in merged.Where(e => e.Item1 == order[i]).OrderBy(e => e.Read))
+            {
+                if (!order.Contains(e.Item3)) order.Add(e.Item3);
+            }
+        }
+        var names = order.Select((q, i) => (q, i)).ToDictionary(p => p.q, p => $"q{p.i}");
+        var machine = new Automaton
+        {
+            Kind = MachineKind.Nfa,
+            Name = "NFA from regular expression",
+            Alphabet = alphabet.Distinct().OrderBy(c => c).ToList(),
+            States = order.Select(q => new StateNode { Name = names[q], IsInitial = q == start, IsFinal = finals.Contains(q) }).ToList()
+        };
+        foreach (var (from, read, to) in merged.Where(e => names.ContainsKey(e.Item1)))
+        {
+            machine.Transitions.Add(new TransitionRule { From = names[from], To = names[to], Read = read });
+        }
+        machine.ArrangeLeftToRight();
+        return machine;
+    }
+
     public SortedSet<int> Closure(IEnumerable<int> states)
     {
         var closure = new SortedSet<int>(states);

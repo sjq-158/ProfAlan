@@ -62,6 +62,35 @@ public class ClassNotesTests
         Assert.Single(nfa.Transitions, t => t.Read == label);
     }
 
+    [Theory]
+    [InlineData("(a + b)*a", 2, "a")]
+    [InlineData("aa(a + b)*bb", 3, "aa,bb")]
+    [InlineData("(a + b)*(aa + bb)(a + b)*", 2, "aa,bb")]
+    [InlineData("bbb(aba + bab)*aaa", 3, "bbb,aba,bab,aaa")]
+    public void Regex_to_NFA_reads_strings_without_e_arrows(string regex, int states, string labels)
+    {
+        var nfa = EpsilonNfa.FromRegex(RegexParser.Parse(regex)).ToStringNfa("ab");
+        Assert.Equal(states, nfa.States.Count);
+        Assert.DoesNotContain(nfa.Transitions, t => t.Read.Length == 0);
+        foreach (var label in labels.Split(',')) Assert.Contains(nfa.Transitions, t => t.Read == label);
+        var engine = MachineEngines.For(nfa);
+        SameLanguage(Dfa.FromRegex(regex, "ab").Accepts, w => engine.Run(w).Verdict == Verdict.Accepted, regex);
+    }
+
+    [Theory]
+    [InlineData("(a + b)*ab(a + b)* + b*")]
+    [InlineData("(ab*)*")]
+    [InlineData("a*b*a*")]
+    [InlineData("(∅* + a + b)(∅* + a + b)")]
+    [InlineData("(aa + b)*(a + bb)")]
+    public void Regex_to_string_NFA_keeps_the_language(string regex)
+    {
+        var nfa = EpsilonNfa.FromRegex(RegexParser.Parse(regex)).ToStringNfa("ab");
+        Assert.DoesNotContain(nfa.Transitions, t => t.Read.Length == 0);
+        var engine = MachineEngines.For(nfa);
+        SameLanguage(Dfa.FromRegex(regex, "ab").Accepts, w => engine.Run(w).Verdict == Verdict.Accepted, regex);
+    }
+
     [Fact]
     public void Starts_with_bab_or_ends_with_aba_branches_on_e_arrows()
     {

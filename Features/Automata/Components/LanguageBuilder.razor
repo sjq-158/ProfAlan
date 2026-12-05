@@ -6,15 +6,15 @@
     <section class="card">
         <div class="card-header"><p class="eyebrow">Define the language</p></div>
         <form class="space-y-3 p-5" @onsubmit="Build" @onsubmit:preventDefault="true">
-            <div class="grid gap-3 sm:grid-cols-[7rem_minmax(0,1fr)]">
+            <div class="grid gap-3 sm:grid-cols-[9.5rem_minmax(0,1fr)]">
                 <div>
                     <label class="label" for="@($"{id}-sigma")">Alphabet (Σ)</label>
-                    <input id="@($"{id}-sigma")" class="field field-mono" maxlength="16" placeholder="a, b" value="@string.Join(", ", alphabet.ToCharArray())" @onchange="SetAlphabet" spellcheck="false" autocomplete="off" />
+                    <input id="@($"{id}-sigma")" class="field field-mono" maxlength="16" placeholder="Enter symbols" value="@sigmaText" @onchange="SetAlphabet" spellcheck="false" autocomplete="off" />
                 </div>
                 <div>
                     <label class="label" for="@($"{id}-text")">L, in words or as a regular expression</label>
                     <input id="@($"{id}-text")" class="field field-mono" @bind="text" @bind:event="oninput" spellcheck="false" autocomplete="off"
-                           placeholder="starts with aa and ends with bb" />
+                           placeholder="Enter a language" />
                 </div>
             </div>
             <div class="flex flex-wrap items-center gap-3">
@@ -82,7 +82,7 @@
 </div>
 
 @code {
-    [Parameter] public string Definition { get; set; } = "starts with aa and ends with bb";
+    [Parameter] public string Definition { get; set; } = "";
     [Parameter] public string Alphabet { get; set; } = "ab";
     [Parameter] public EventCallback<Automaton> OnOpenMachine { get; set; }
 
@@ -96,6 +96,7 @@
     private readonly string id = $"builder-{Guid.NewGuid():N}"[..16];
     private string text = "";
     private string alphabet = "ab";
+    private string sigmaText = "";
     private string? loadedDefinition;
     private ParsedLanguage? parsed;
     private ParsedLanguage? built;
@@ -121,7 +122,7 @@
             : "Found by eliminating the states of the minimal DFA one at a time, then simplified.",
         "dfa" => "The minimal DFA. Conditions in a group are combined with the product construction, parts with union or concatenation. d is the dead state.",
         "nfa" => built?.Regex is not null
-            ? "Thompson's construction: each symbol, union, concatenation and star becomes a small piece joined by e-arrows."
+            ? "Arrows read whole strings and a starred part becomes a loop, so no e-arrows are needed."
             : "Each condition is drawn as it reads: an arrow can read a whole string, Σ-loops skip what the condition does not care about, and conditions joined by and run side by side. + and concatenation join the parts with e-arrows.",
         "rg" => "One variable per live state: A → aB for each arrow and A → e for each final state. A right-linear grammar is also a context-free grammar.",
         "pda" => "Regular languages are context-free. This PDA follows the DFA and never uses its stack, so every transition pops and pushes e.",
@@ -134,16 +135,21 @@
         if (Definition == loadedDefinition) return;
         loadedDefinition = Definition;
         text = Definition;
-        alphabet = Alphabet;
         Build();
     }
 
-    private void SetAlphabet(ChangeEventArgs e) => alphabet = e.Value?.ToString() ?? "";
+    private void SetAlphabet(ChangeEventArgs e) => sigmaText = e.Value?.ToString() ?? "";
 
     private void Build()
     {
-        var sigma = new string(alphabet.Where(c => !char.IsWhiteSpace(c) && c != ',' && !Symbols.IsReserved(c)).Distinct().ToArray());
-        alphabet = sigma.Length == 0 ? "ab" : sigma;
+        var sigma = new string(sigmaText.Where(c => !char.IsWhiteSpace(c) && c != ',' && !Symbols.IsReserved(c)).Distinct().ToArray());
+        alphabet = sigma.Length == 0 ? Alphabet : sigma;
+        if (string.IsNullOrWhiteSpace(text))
+        {
+            parsed = built = null;
+            dfa = null;
+            return;
+        }
         parsed = LanguageParser.Parse(text, alphabet);
         if (!parsed.IsValid) return;
 
@@ -173,7 +179,7 @@
         Automaton nfa;
         if (built!.Regex is { } typed)
         {
-            nfa = EpsilonNfa.FromRegex(RegexParser.Parse(typed)).ToAutomaton(alphabet);
+            nfa = EpsilonNfa.FromRegex(RegexParser.Parse(typed)).ToStringNfa(alphabet);
         }
         else
         {
