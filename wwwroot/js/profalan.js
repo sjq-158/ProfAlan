@@ -592,10 +592,10 @@ window.profAlan = {
                 var stateText = card.querySelector("[data-tm-state]");
                 var rule = card.querySelector("[data-rule]");
                 var delta = {
-                    s: { "#": ["c", "←"] },
+                    s: { "#": ["c", "L"] },
                     c: { "1": ["z", "0"], "0": ["r", "1"], "#": ["r", "1"] },
-                    z: { "0": ["c", "←"] },
-                    r: { "0": ["r", "→"], "1": ["r", "→"], "#": ["h", "#"] }
+                    z: { "0": ["c", "L"] },
+                    r: { "0": ["r", "R"], "1": ["r", "R"], "#": ["h", "#"] }
                 };
                 var moveHead = function (i) {
                     head.style.transform = "translateX(" + tape.children[i].offsetLeft + "px)";
@@ -615,8 +615,8 @@ window.profAlan = {
                     rule.textContent = "δ(" + q + ", " + cell.textContent + ") = (" + act[0] + ", " + act[1] + ")";
                     q = act[0];
                     stateText.textContent = q;
-                    if (act[1] === "←" || act[1] === "→") {
-                        pos += act[1] === "←" ? -1 : 1;
+                    if (act[1] === "L" || act[1] === "R") {
+                        pos += act[1] === "L" ? -1 : 1;
                         moveHead(pos);
                     } else if (act[1] !== cell.textContent) {
                         cell.textContent = act[1];
