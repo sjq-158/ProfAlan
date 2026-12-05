@@ -13,7 +13,7 @@
 <PageTitle>@(Id is null ? "Add question" : "Edit question") · ProfAlan</PageTitle>
 
 <div class="mx-auto max-w-5xl px-4 py-8 sm:px-6">
-    <PageHeader BackHref="@($"classes/{ClassId}")" BackLabel="Back to the class" Eyebrow="@(classroom?.Name ?? "Class")" Title="@(Id is null ? "Add a question" : "Edit question")"
+    <PageHeader BackHref="@BackHref" BackLabel="@(question.ActivityId is null ? "Back to the class" : "Back to the activity")" Eyebrow="@(classroom?.Name ?? "Class")" Title="@(Id is null ? "Add a question" : "Edit question")"
                 Subtitle="Most questions ask for a diagram. Write the question, choose its activity, and set how many points it is worth." />
 
     @if (loading)
@@ -117,7 +117,7 @@
 
             <div class="flex flex-wrap items-center gap-3">
                 <a href="@($"tutorials/practice?class={ClassId}")" class="btn"><Icon Name="wand" /> Draft with AI</a>
-                <a href="@($"classes/{ClassId}")" class="btn ml-auto">Cancel</a>
+                <a href="@BackHref" class="btn ml-auto">Cancel</a>
                 <button type="submit" class="btn btn-primary" disabled="@(saving || Problem is not null)">
                     @if (saving)
                     {
@@ -149,6 +149,8 @@
     private bool loading = true;
     private bool saving;
     private IReadOnlyList<ClassActivity> activities = [];
+
+    private string BackHref => question.ActivityId is { } activityId ? $"classes/{ClassId}/activities/{activityId}" : $"classes/{ClassId}";
     private string answerKey = "";
     private LanguageRule? rule;
 
@@ -238,7 +240,7 @@
             var saved = await Classwork.SaveQuestionAsync(question);
             await Classwork.SaveAnswerKeyAsync(saved.Id, answerKey);
             Notifier.Success(question.IsPublished ? "Question saved and published." : "Question saved as a draft.");
-            Navigation.NavigateTo($"classes/{ClassId}");
+            Navigation.NavigateTo(BackHref);
         }
         catch (Exception ex)
         {
