@@ -11,7 +11,7 @@ namespace ProfAlan.Features.Classes.Services;
 /// </summary>
 public sealed class SupabaseClassroomRepository(SupabaseRest db, AuthSession auth) : IClassroomRepository
 {
-    private const string Columns = "id,name,join_code,instructor_id,instructor_name,created_at";
+    private const string Columns = "id,name,join_code,teacher_id,teacher_name,created_at";
 
     private sealed record CountRow([property: JsonPropertyName("count")] int Count);
 
@@ -19,8 +19,8 @@ public sealed class SupabaseClassroomRepository(SupabaseRest db, AuthSession aut
         [property: JsonPropertyName("id")] Guid Id,
         [property: JsonPropertyName("name")] string Name,
         [property: JsonPropertyName("join_code")] string JoinCode,
-        [property: JsonPropertyName("instructor_id")] string? InstructorId,
-        [property: JsonPropertyName("instructor_name")] string InstructorName,
+        [property: JsonPropertyName("teacher_id")] string? InstructorId,
+        [property: JsonPropertyName("teacher_name")] string InstructorName,
         [property: JsonPropertyName("created_at")] DateTimeOffset CreatedAt,
         [property: JsonPropertyName("class_members")] List<CountRow>? Members);
 
@@ -28,7 +28,7 @@ public sealed class SupabaseClassroomRepository(SupabaseRest db, AuthSession aut
         [property: JsonPropertyName("id")] Guid Id,
         [property: JsonPropertyName("name")] string Name,
         [property: JsonPropertyName("join_code")] string JoinCode,
-        [property: JsonPropertyName("instructor_name")] string InstructorName);
+        [property: JsonPropertyName("teacher_name")] string InstructorName);
 
     private sealed record MemberRow(
         [property: JsonPropertyName("student_id")] string StudentId,
@@ -69,7 +69,7 @@ public sealed class SupabaseClassroomRepository(SupabaseRest db, AuthSession aut
         }
         catch (SupabaseException ex) when (ex.Message.Contains("No class", StringComparison.OrdinalIgnoreCase))
         {
-            throw new ClassroomException("No class uses that code. Check it with your instructor.");
+            throw new ClassroomException("No class uses that code. Check it with your teacher.");
         }
     }
 

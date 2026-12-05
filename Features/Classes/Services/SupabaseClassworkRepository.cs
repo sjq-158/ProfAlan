@@ -11,7 +11,7 @@ namespace ProfAlan.Features.Classes.Services;
 /// </summary>
 public sealed class SupabaseClassworkRepository(SupabaseRest db) : IClassworkRepository
 {
-    private const string QuestionColumns = "id,class_id,activity_id,position,title,prompt,answer_kind,alphabet,points,sample_id,is_published,created_at";
+    private const string QuestionColumns = "id,class_id,activity_id,position,title,prompt,answer_kind,alphabet,points,topic,is_published,created_at";
 
     private const string ActivityColumns = "id,class_id,position,title,instructions,created_at";
 
@@ -41,7 +41,7 @@ public sealed class SupabaseClassworkRepository(SupabaseRest db) : IClassworkRep
         [property: JsonPropertyName("answer_kind")] string AnswerKind,
         [property: JsonPropertyName("alphabet")] string Alphabet,
         [property: JsonPropertyName("points")] int Points,
-        [property: JsonPropertyName("sample_id")] string? SampleId,
+        [property: JsonPropertyName("topic")] string Topic,
         [property: JsonPropertyName("is_published")] bool IsPublished,
         [property: JsonPropertyName("created_at")] DateTimeOffset CreatedAt);
 
@@ -55,7 +55,7 @@ public sealed class SupabaseClassworkRepository(SupabaseRest db) : IClassworkRep
         [property: JsonPropertyName("answer_kind")] string AnswerKind,
         [property: JsonPropertyName("alphabet")] string Alphabet,
         [property: JsonPropertyName("points")] int Points,
-        [property: JsonPropertyName("sample_id")] string? SampleId,
+        [property: JsonPropertyName("topic")] string Topic,
         [property: JsonPropertyName("is_published")] bool IsPublished,
         [property: JsonPropertyName("updated_at")] DateTimeOffset UpdatedAt);
 
@@ -109,7 +109,7 @@ public sealed class SupabaseClassworkRepository(SupabaseRest db) : IClassworkRep
     public async Task<ClassQuestion> SaveQuestionAsync(ClassQuestion q)
     {
         var row = await db.UpsertAsync<QuestionRow>($"class_questions?select={QuestionColumns}", new QuestionWrite(
-            q.Id, q.ClassId, q.ActivityId, q.Position, q.Title.Trim(), q.Prompt.Trim(), KindName(q.AnswerKind), q.Alphabet, q.Points, q.SampleId, q.IsPublished, DateTimeOffset.UtcNow));
+            q.Id, q.ClassId, q.ActivityId, q.Position, q.Title.Trim(), q.Prompt.Trim(), KindName(q.AnswerKind), q.Alphabet, q.Points, q.Topic, q.IsPublished, DateTimeOffset.UtcNow));
         return ToModel(row);
     }
 
@@ -175,7 +175,7 @@ public sealed class SupabaseClassworkRepository(SupabaseRest db) : IClassworkRep
         AnswerKind = ParseKind(r.AnswerKind),
         Alphabet = r.Alphabet,
         Points = r.Points,
-        SampleId = r.SampleId,
+        Topic = r.Topic,
         IsPublished = r.IsPublished,
         CreatedAt = r.CreatedAt
     };

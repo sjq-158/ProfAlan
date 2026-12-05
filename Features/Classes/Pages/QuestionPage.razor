@@ -29,6 +29,7 @@
         <section class="card mt-4">
             <div class="space-y-3 p-5">
                 <div class="flex flex-wrap items-center gap-2">
+                    <span class="chip">@question.TopicLesson.Title</span>
                     <span class="chip">@question.AnswerKind.Label()</span>
                     <span class="chip">Σ = {@string.Join(", ", question.Alphabet.ToCharArray())}</span>
                     <span class="chip font-semibold">@question.Points pts</span>
@@ -43,15 +44,7 @@
                 </div>
                 <h1 class="font-display text-3xl">@question.Title</h1>
                 <p class="whitespace-pre-line text-lg leading-relaxed"><MachineText Text="@question.Prompt" /></p>
-                @if (question.Sample?.GivenRegex is { } givenRegex)
-                {
-                    <p class="rounded-xl bg-soft px-4 py-3 font-mono text-lg">R = @givenRegex</p>
-                }
             </div>
-            @if (given is not null)
-            {
-                <div class="h-64 border-t border-line bg-surface/40"><StateDiagram Machine="given" ReadOnly="true" /></div>
-            }
         </section>
 
         @if (teaching)
@@ -72,7 +65,6 @@
 
     private Classroom? classroom;
     private ClassQuestion? question;
-    private Automaton? given;
     private IReadOnlyList<ClassAnswer> answers = [];
     private IReadOnlyList<ClassMember> members = [];
     private bool teaching;
@@ -97,7 +89,6 @@
             question = classroom is null ? null : await Classwork.QuestionAsync(Id);
             if (question is null) return;
             teaching = classroom!.InstructorId == Auth.Current?.UserId;
-            given = question.Sample?.Given?.Invoke();
             answers = (await Classwork.AnswersAsync(ClassId)).Where(a => a.QuestionId == Id).ToList();
 
             if (teaching)
@@ -253,9 +244,9 @@
         </div>
     };
 
-    private bool HasKey => question?.Sample is not null || ReferenceAnswer.Oracle(answerKey, out _) is not null;
+    private bool HasKey => ReferenceAnswer.Oracle(answerKey, out _) is not null;
 
-    private string? KeyText => question?.Sample is { } sample ? sample.ModelAnswer ?? "The sample problem's language (compare to check an answer)." : answerKey.Length > 0 ? answerKey : null;
+    private string? KeyText => answerKey.Length > 0 ? answerKey : null;
 
     private void Select(ClassAnswer? answer)
     {
@@ -267,11 +258,6 @@
     private void Compare()
     {
         if (selected is null || question is null) return;
-        if (question.Sample is { } sample)
-        {
-            comparison = sample.Check(selected.Answer);
-            return;
-        }
         var oracle = ReferenceAnswer.Oracle(answerKey, out var error);
         comparison = oracle is null
             ? new CheckResult(false, $"The answer key could not be read: {error}")

@@ -36,6 +36,7 @@
     {
         <form class="mt-8 space-y-6" @onsubmit="SaveAsync" @onsubmit:preventDefault="true">
             <section class="card space-y-4 p-5">
+                <div class="grid gap-4 sm:grid-cols-2">
                 <div>
                     <label class="label" for="q-activity">Activity</label>
                     <select id="q-activity" class="field" value="@question.ActivityId" @onchange="ChooseActivity">
@@ -48,6 +49,16 @@
                             <option value="@a.Id">@a.Title</option>
                         }
                     </select>
+                </div>
+                <div>
+                    <label class="label" for="q-topic">Topic</label>
+                    <select id="q-topic" class="field" @bind="question.Topic">
+                        @foreach (var lesson in SampleProblemLibrary.Lessons)
+                        {
+                            <option value="@lesson.Code">@lesson.Title</option>
+                        }
+                    </select>
+                </div>
                 </div>
                 <div>
                     <label class="label" for="q-title">Title</label>
@@ -77,9 +88,9 @@
                         </select>
                     </div>
                     <div>
-                        <label class="label" for="q-sigma">Alphabet Σ</label>
-                        <input id="q-sigma" class="field field-mono" maxlength="16" value="@question.Alphabet"
-                               @onchange="e => question.Alphabet = Sigma(e.Value?.ToString())" />
+                        <label class="label" for="q-sigma">Alphabet (Σ)</label>
+                        <input id="q-sigma" class="field field-mono" maxlength="40" value="@string.Join(", ", question.Alphabet.ToCharArray())" placeholder="a, b"
+                               @onchange="e => SetAlphabet(e.Value?.ToString())" />
                     </div>
                     <div>
                         <label class="label" for="q-points">Points</label>
@@ -93,35 +104,16 @@
             </section>
 
             <section class="card">
-                    <div class="card-header flex-wrap gap-2">
-                        <p class="eyebrow">Answer key (only you see it)</p>
-                        <div class="ml-auto flex gap-1 rounded-lg bg-soft p-0.5 text-xs">
-                            <button type="button" class="@($"tab px-2.5 py-1 {(!keyFromRule ? "tab-active" : "")}")" @onclick="() => keyFromRule = false">Write it</button>
-                            <button type="button" class="@($"tab px-2.5 py-1 {(keyFromRule ? "tab-active" : "")}")" @onclick="() => keyFromRule = true">Define the language</button>
-                        </div>
-                    </div>
-                    <div class="space-y-3 p-5">
-                        @if (keyFromRule)
-                        {
-                            <RuleEditor Value="rule" ValueChanged="OnRuleChanged" />
-                            @if (ruleRegex is not null)
-                            {
-                                <p class="rounded-xl bg-soft px-4 py-3 font-mono text-sm">Key: @ruleRegex</p>
-                            }
-                        }
-                        else
-                        {
-                            <textarea rows="4" class="field field-mono text-[14px]" @bind="answerKey" placeholder="A regular expression such as aa(a + b)*bb, a grammar such as S → aSb | e, or notes for yourself"></textarea>
-                            <p class="text-xs text-muted">
-                                @if (KeyStatus is { } status)
-                                {
-                                    @status
-                                }
-                            </p>
-                        }
-                        <p class="text-xs text-muted">Optional. A regular expression or grammar lets you compare any answer with the language while checking. You still decide the mark.</p>
-                    </div>
-                </section>
+                <div class="card-header"><p class="eyebrow">Answer key (only you see it)</p></div>
+                <div class="space-y-3 p-5">
+                    <RuleEditor Value="rule" ValueChanged="OnRuleChanged" FixedAlphabet="@question.Alphabet" />
+                    @if (answerKey.Length > 0)
+                    {
+                        <p class="rounded-xl bg-soft px-4 py-3 font-mono text-sm">Key: @answerKey</p>
+                    }
+                    <p class="text-xs text-muted">Optional. Define the language with conditions, and its regular expression becomes the key, so you can compare any answer with the language while checking. You still decide the mark.</p>
+                </div>
+            </section>
 
             <div class="flex flex-wrap items-center gap-3">
                 <a href="@($"tutorials/practice?class={ClassId}")" class="btn"><Icon Name="wand" /> Draft with AI</a>
@@ -158,9 +150,7 @@
     private bool saving;
     private IReadOnlyList<ClassActivity> activities = [];
     private string answerKey = "";
-    private bool keyFromRule;
     private LanguageRule? rule;
-    private string? ruleRegex;
 
     private string? Problem =>
         activities.All(a => a.Id != question.ActivityId) ? "Choose the activity this question belongs to."
@@ -168,17 +158,6 @@
         : string.IsNullOrWhiteSpace(question.Prompt) ? "Write the question."
         : question.Points is < 1 or > 100 ? "Points must be from 1 to 100."
         : null;
-
-    private string? KeyStatus
-    {
-        get
-        {
-            if (string.IsNullOrWhiteSpace(answerKey)) return null;
-            return ReferenceAnswer.Oracle(answerKey, out var error) is not null
-                ? "Read as a regular expression or grammar: answers can be compared with it."
-                : $"Kept as notes (not a regular expression or grammar: {error}).";
-        }
-    }
 
     protected override async Task OnParametersSetAsync()
     {
@@ -234,8 +213,14 @@
     private void OnRuleChanged(LanguageRule value)
     {
         rule = value;
-        ruleRegex = value.Problem() is null ? StateElimination.FromDfa(value.ToDfa().ToAutomaton()).ToString() : null;
-        question.Alphabet = value.Alphabet;
+        answerKey = value.Problem() is null ? StateElimination.FromDfa(value.ToDfa().ToAutomaton()).ToString() : "";
+    }
+
+    /// <summary>A new alphabet also changes the language of the answer key, so its expression is worked out again.</summary>
+    private void SetAlphabet(string? text)
+    {
+        question.Alphabet = Sigma(text);
+        if (rule is not null) OnRuleChanged(rule with { Alphabet = question.Alphabet });
     }
 
     private static string Sigma(string? text)
@@ -251,7 +236,7 @@
         try
         {
             var saved = await Classwork.SaveQuestionAsync(question);
-            await Classwork.SaveAnswerKeyAsync(saved.Id, keyFromRule ? ruleRegex ?? "" : answerKey);
+            await Classwork.SaveAnswerKeyAsync(saved.Id, answerKey);
             Notifier.Success(question.IsPublished ? "Question saved and published." : "Question saved as a draft.");
             Navigation.NavigateTo($"classes/{ClassId}");
         }
