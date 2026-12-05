@@ -86,6 +86,7 @@ public sealed record SampleProblem
     public Automaton? ModelDiagram()
     {
         if (Model is { } model) return model();
+        if (Answer == AnswerKind.Nfa && Rule is not null && StringNfa(Rule) is { } nfa) return nfa;
         var dfa = RegularDfa();
         return (Answer, dfa) switch
         {
@@ -96,5 +97,20 @@ public sealed record SampleProblem
             (AnswerKind.Pda, null) when ModelAnswer is { } grammar => GrammarToPda.Build(ContextFreeGrammar.Parse(grammar)),
             _ => null
         };
+    }
+
+    // Arrows read whole strings; negations and other DFA-only logic fall back to single symbols.
+    private static Automaton? StringNfa(LanguageRule rule)
+    {
+        try
+        {
+            var nfa = RuleNfa.Build(rule);
+            nfa.Name = "Model NFA";
+            return nfa;
+        }
+        catch (InvalidOperationException)
+        {
+            return null;
+        }
     }
 }

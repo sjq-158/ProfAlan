@@ -458,48 +458,82 @@ window.profAlan = {
                 await finish(card, s, ok);
             };
 
+            // Arrows read whole strings, as in Δ ⊆ K × Σ* × K: a dot rests partway along an arrow until its string is read.
             var nfa = async function (card, s, n) {
                 var svg = card.querySelector("svg");
-                var setText = card.querySelector("[data-set]");
-                var delta = { q0: { a: [["q0-q0", "q0"], ["q0-q1", "q1"]], b: [["q0-q0", "q0"]] }, q1: { b: [["q1-q2", "q2"]] }, q2: {} };
+                var info = card.querySelector("[data-set]");
+                var arrows = [{ id: "q0-q0", from: "q0", to: "q0", read: "a" }, { id: "q0-q0", from: "q0", to: "q0", read: "b" }, { id: "q0-q1", from: "q0", to: "q1", read: "ab" }];
                 var state = function (name) { return svg.querySelector('[data-state="' + name + '"]'); };
-                var mark = function (set) {
-                    svg.querySelectorAll("[data-state]").forEach(function (g) { g.classList.toggle("is-active", set.indexOf(g.dataset.state) >= 0); });
-                    setText.textContent = set.length ? "{" + set.join(", ") + "}" : "∅";
-                };
                 var word = ["bab", "aba", "aab"][n % 3];
                 var cells = chipsFor(card.querySelector("[data-chips]"), word);
-                var current = ["q0"];
-                mark(current);
+                var branches = [{ at: "q0", path: [["q0", word]] }];
+                var mark = function () {
+                    var states = branches.filter(function (b) { return b.at; }).map(function (b) { return b.at; })
+                        .filter(function (q, k, all) { return all.indexOf(q) === k; }).sort();
+                    svg.querySelectorAll("[data-state]").forEach(function (g) { g.classList.toggle("is-active", states.indexOf(g.dataset.state) >= 0); });
+                    info.textContent = "states {" + states.join(", ") + "}";
+                };
+                var dot = function (edge, from, to) {
+                    var token = document.createElementNS("http://www.w3.org/2000/svg", "circle");
+                    token.setAttribute("r", "5");
+                    token.setAttribute("class", "lm-token");
+                    svg.appendChild(token);
+                    var path = svg.querySelector('[data-edge="' + edge + '"]');
+                    var length = path.getTotalLength();
+                    token.style.opacity = "1";
+                    path.classList.add("is-hot");
+                    return s.run(760, function (t) {
+                        var p = path.getPointAtLength((from + (to - from) * ease(t)) * length);
+                        token.setAttribute("cx", p.x);
+                        token.setAttribute("cy", p.y);
+                    }).then(function () { path.classList.remove("is-hot"); return token; });
+                };
+                mark();
                 await s.run(800);
                 for (var i = 0; i < word.length && s.live(); i++) {
+                    var c = word[i];
                     cells[i].classList.add("is-next");
                     await s.run(300);
+                    svg.querySelectorAll("circle.lm-token").forEach(function (t) { t.remove(); });
+                    var next = [];
                     var moves = [];
-                    current.forEach(function (q) {
-                        var options = delta[q][word[i]] || [];
-                        if (!options.length) state(q).animate([{ opacity: 1 }, { opacity: 0.25 }, { opacity: 1 }], { duration: 700 });
-                        options.forEach(function (m) { moves.push(m); });
+                    branches.forEach(function (b) {
+                        if (b.at) {
+                            arrows.filter(function (e) { return e.from === b.at && e.read[0] === c; }).forEach(function (e) {
+                                var done = e.read.length === 1;
+                                var nb = done ? { at: e.to, path: b.path.concat([[e.to, word.slice(i + 1)]]) } : { arrow: e, k: 1, path: b.path };
+                                next.push(nb);
+                                moves.push([e.id, 0, done ? 1 : 1 / e.read.length, nb]);
+                            });
+                        } else if (b.arrow.read[b.k] === c) {
+                            var k = b.k + 1;
+                            var finished = k === b.arrow.read.length;
+                            var nb2 = finished ? { at: b.arrow.to, path: b.path.concat([[b.arrow.to, word.slice(i + 1)]]) } : { arrow: b.arrow, k: k, path: b.path };
+                            next.push(nb2);
+                            moves.push([b.arrow.id, b.k / b.arrow.read.length, k / b.arrow.read.length, nb2]);
+                        }
+                    });
+                    branches.forEach(function (b) {
+                        if (b.at && !arrows.some(function (e) { return e.from === b.at && e.read[0] === c; })) state(b.at).animate([{ opacity: 1 }, { opacity: 0.25 }, { opacity: 1 }], { duration: 700 });
                     });
                     svg.querySelectorAll("[data-state]").forEach(function (g) { g.classList.remove("is-active"); });
-                    await Promise.all(moves.map(function (m) {
-                        var token = document.createElementNS("http://www.w3.org/2000/svg", "circle");
-                        token.setAttribute("r", "5");
-                        token.setAttribute("class", "lm-token");
-                        svg.appendChild(token);
-                        return travel(s, token, svg.querySelector('[data-edge="' + m[0] + '"]'), 760).then(function () { token.remove(); });
-                    }));
+                    var tokens = await Promise.all(moves.map(function (m) { return dot(m[0], m[1], m[2]); }));
                     if (!s.live()) return;
-                    current = moves.map(function (m) { return m[1]; }).filter(function (q, k, all) { return all.indexOf(q) === k; }).sort();
-                    mark(current);
-                    current.forEach(function (q) { bump(state(q)); });
+                    tokens.forEach(function (t, k) { if (moves[k][3].at) t.remove(); });
+                    branches = next;
+                    mark();
+                    branches.forEach(function (b) { if (b.at) bump(state(b.at)); });
                     cells[i].classList.remove("is-next");
                     cells[i].classList.add("is-read");
                 }
                 if (!s.live()) return;
-                var ok = current.indexOf("q2") >= 0;
-                if (ok) state("q2").classList.add("is-accept");
-                await finish(card, s, ok);
+                svg.querySelectorAll("circle.lm-token").forEach(function (t) { t.remove(); });
+                var win = branches.filter(function (b) { return b.at === "q1"; })[0];
+                if (win) {
+                    state("q1").classList.add("is-accept");
+                    info.textContent = win.path.map(function (p) { return "(" + p[0] + ", " + (p[1] || "e") + ")"; }).join(" ⊢ ");
+                }
+                await finish(card, s, !!win);
             };
 
             var pda = async function (card, s, n) {

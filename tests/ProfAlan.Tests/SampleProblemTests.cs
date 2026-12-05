@@ -98,4 +98,22 @@ public class SampleProblemTests
         Assert.NotNull(problem.Check("S → SS | a").Error);
         Assert.True(problem.Check(RegularGrammar.FromDfa(problem.RegularDfa()!)).Correct);
     }
+
+    [Theory]
+    [InlineData("nfa-bbaa", "bbaa")]
+    [InlineData("nfa-abba", "abba")]
+    [InlineData("nfa-baab", "baab")]
+    [InlineData("nfa-aab-or-bba", "bba")]
+    public void Nfa_models_read_the_pattern_in_one_arrow(string id, string pattern)
+    {
+        var model = SampleProblemLibrary.Find(id)!.ModelDiagram()!;
+        Assert.Contains(model.Transitions, t => t.Read == pattern);
+    }
+
+    [Fact]
+    public void Nfa_model_for_a_negation_reads_one_symbol_per_arrow()
+    {
+        var model = SampleProblemLibrary.Find("nfa-not-aabb")!.ModelDiagram()!;
+        Assert.All(model.Transitions, t => Assert.True(t.Read.Length <= 1));
+    }
 }

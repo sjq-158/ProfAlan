@@ -18,31 +18,29 @@
                         </marker>
                     </defs>
                     <g class="text-ink" fill="none" stroke="currentColor" stroke-width="1.6" marker-end="url(#demo-arrow-nfa)">
-                        <path data-edge="q0-q0" d="M55 92 C40 50 80 50 65 92" />
-                        <path data-edge="q0-q1" d="M69 100 L171 100" />
-                        <path data-edge="q1-q2" d="M189 100 L288 100" />
+                        <path data-edge="q0-q0" d="M85 92 C70 50 110 50 95 92" />
+                        <path data-edge="q0-q1" d="M99 100 L258 100" />
                     </g>
-                    <path class="text-ink" d="M34 90 L47 100 L34 110" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" />
+                    <path class="text-ink" d="M64 90 L77 100 L64 110" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" />
                     <g class="fill-current font-mono text-[15px] text-muted" text-anchor="middle">
-                        <text x="60" y="46">a, b</text>
-                        <text x="120" y="90">a</text>
-                        <text x="240" y="90">b</text>
+                        <text x="90" y="46">a, b</text>
+                        <text x="180" y="90">ab</text>
                     </g>
                     @foreach (var (name, x) in NfaStates)
                     {
                         <g data-state="@name" class="lm-state">
-                            @if (name == "q2")
+                            @if (name == "q1")
                             {
                                 <circle cx="@x" cy="100" r="11.5" class="lm-ring" />
                             }
                             <circle cx="@x" cy="100" r="7" class="lm-dot" />
-                            <text x="@x" y="126" text-anchor="middle" class="font-mono text-[14px]">@name</text>
+                            <text x="@x" y="132" text-anchor="middle" class="font-mono text-[14px]">@name</text>
                         </g>
                     }
                 </svg>
                 <div class="demo-foot">
                     <div data-chips class="flex min-h-10 gap-1.5"></div>
-                    <span class="font-mono text-sm text-muted">active = <span data-set class="text-ink">{q0}</span></span>
+                    <span data-set class="font-mono text-sm text-muted"></span>
                 </div>
             </figure>
 
@@ -137,7 +135,7 @@
 </div>
 
 @code {
-    private static readonly (string Name, int X)[] NfaStates = [("q0", 60), ("q1", 180), ("q2", 300)];
+    private static readonly (string Name, int X)[] NfaStates = [("q0", 90), ("q1", 270)];
     private static readonly (string Name, int X)[] PdaStates = [("s", 80), ("f", 260)];
     private static readonly string[] CfgRules = ["aSa", "bSb", "a", "b", "e"];
 

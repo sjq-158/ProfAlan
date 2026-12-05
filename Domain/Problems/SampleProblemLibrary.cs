@@ -89,7 +89,8 @@ public static class SampleProblemLibrary
         new() { Id = "nfa-ab-or-ba", Title = "Ends with ab or ba", Difficulty = Difficulty.Beginner, Lesson = "L3", Statement = Set("w ends with ab or ba"), Answer = AnswerKind.Nfa, Source = "Practice set", Rule = Either(C(ConditionKind.EndsWith, "ab"), C(ConditionKind.EndsWith, "ba")) },
         new() { Id = "nfa-aab-or-bba", Title = "Contains aab or bba", Difficulty = Difficulty.Beginner, Lesson = "L3", Statement = Set("w contains aab or bba"), Answer = AnswerKind.Nfa, Source = "Practice set", Rule = Rule(new Condition(ConditionKind.Contains, ["aab", "bba"])) },
         new() { Id = "nfa-ab-bb", Title = "Starts with ab, contains bb", Difficulty = Difficulty.Intermediate, Lesson = "L3", Statement = Set("w starts with ab and contains bb"), Answer = AnswerKind.Nfa, Source = "Practice set", Rule = Rule(C(ConditionKind.StartsWith, "ab"), C(ConditionKind.Contains, "bb")) },
-        new() { Id = "nfa-third-last-a", Title = "Third symbol from the end is a", Difficulty = Difficulty.Advanced, Lesson = "L3", Statement = Set("the third symbol from the end of w is a"), Answer = AnswerKind.Nfa, Source = "Practice set", Member = w => w.Length >= 3 && w[^3] == 'a' },
+        new() { Id = "nfa-third-last-a", Title = "Third symbol from the end is a", Difficulty = Difficulty.Advanced, Lesson = "L3", Statement = Set("the third symbol from the end of w is a"), Answer = AnswerKind.Nfa, Source = "Practice set", Member = w => w.Length >= 3 && w[^3] == 'a',
+            Model = () => Nfa("Model NFA", "q0", ["q3"], ("q0", "a", "q0"), ("q0", "b", "q0"), ("q0", "a", "q1"), ("q1", "a", "q2"), ("q1", "b", "q2"), ("q2", "a", "q3"), ("q2", "b", "q3")) },
 
         // L4 and L5: convert the given NFA to a DFA.
         new() { Id = "subset-baab", Title = "Ends with baab", Difficulty = Difficulty.Beginner, Lesson = "L4", Statement = "Convert the NFA for L = { w | w ends with baab } to an equivalent DFA.", Answer = AnswerKind.Dfa, Source = "Midterm review",
@@ -99,9 +100,9 @@ public static class SampleProblemLibrary
         new() { Id = "subset-ab-ba", Title = "Ends with ab or ba", Difficulty = Difficulty.Intermediate, Lesson = "L4", Statement = "Convert this NFA to a DFA. It guesses where the final ab or ba begins.", Answer = AnswerKind.Dfa, Source = "Class example",
             Given = () => EpsilonNfa.FromRegex(RegexParser.Parse("(a+b)*(ab+ba)")).ToAutomaton("ab") },
         new() { Id = "subset-contains-bb", Title = "Contains bb", Difficulty = Difficulty.Beginner, Lesson = "L4", Statement = "Convert this NFA for L = { w | w contains bb } to an equivalent DFA.", Answer = AnswerKind.Dfa, Source = "Practice set",
-            Given = () => Nfa("NFA for contains bb", "q0", ["q2"], ("q0", "a", "q0"), ("q0", "b", "q0"), ("q0", "b", "q1"), ("q1", "b", "q2"), ("q2", "a", "q2"), ("q2", "b", "q2")) },
+            Given = () => PatternMachines.Nfa(new PatternLanguage(PatternRelation.Contains, "bb", false)) },
         new() { Id = "subset-ends-bb", Title = "Ends with bb", Difficulty = Difficulty.Beginner, Lesson = "L4", Statement = "Convert this NFA for L = { w | w ends with bb } to an equivalent DFA.", Answer = AnswerKind.Dfa, Source = "Practice set",
-            Given = () => Nfa("NFA for ends with bb", "q0", ["q2"], ("q0", "a", "q0"), ("q0", "b", "q0"), ("q0", "b", "q1"), ("q1", "b", "q2")) },
+            Given = () => PatternMachines.Nfa(new PatternLanguage(PatternRelation.EndsWith, "bb", false)) },
         new() { Id = "subset-second-b", Title = "Second symbol is b", Difficulty = Difficulty.Beginner, Lesson = "L4", Statement = "Convert this NFA for L = { w | the second symbol of w is b } to an equivalent DFA.", Answer = AnswerKind.Dfa, Source = "Practice set",
             Given = () => Nfa("NFA for second symbol b", "q0", ["q2"], ("q0", "a", "q1"), ("q0", "b", "q1"), ("q1", "b", "q2"), ("q2", "a", "q2"), ("q2", "b", "q2")) },
         new() { Id = "subset-starts-ab", Title = "Starts with ab", Difficulty = Difficulty.Beginner, Lesson = "L4", Statement = "Convert the NFA for L = { w | w starts with ab } to an equivalent DFA.", Answer = AnswerKind.Dfa, Source = "Practice set",

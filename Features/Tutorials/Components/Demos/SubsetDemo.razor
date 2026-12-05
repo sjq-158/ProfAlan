@@ -40,6 +40,11 @@
             </figure>
         </div>
 
+        @if (names.Count > nfa.States.Count)
+        {
+            <p class="text-sm text-muted">An arrow that reads a string is first split into single symbols. @(names.Count - nfa.States.Count == 1 ? $"{names[^1]} is the state" : $"{string.Join(", ", names.Skip(nfa.States.Count))} are the states") in between.</p>
+        }
+
         @if (Epsilon)
         {
             <div class="overflow-x-auto rounded-2xl border border-line bg-card">
@@ -91,8 +96,8 @@
 
     private static readonly (string Key, string Title, Func<Automaton> Build)[] Presets =
     [
-        ("ends-ab", "w ends with ab", () => Nfa(("q0", "a", "q0"), ("q0", "b", "q0"), ("q0", "a", "q1"), ("q1", "b", "q2!"))),
-        ("contains-aa", "w contains aa", () => Nfa(("q0", "a", "q0"), ("q0", "b", "q0"), ("q0", "a", "q1"), ("q1", "a", "q2!"), ("q2!", "a", "q2!"), ("q2!", "b", "q2!"))),
+        ("ends-ab", "w ends with ab", () => Nfa(("q0", "a", "q0"), ("q0", "b", "q0"), ("q0", "ab", "q1!"))),
+        ("contains-aa", "w contains aa", () => Nfa(("q0", "a", "q0"), ("q0", "b", "q0"), ("q0", "aa", "q1!"), ("q1!", "a", "q1!"), ("q1!", "b", "q1!"))),
         ("third-a", "the third symbol from the end is a", () => Nfa(("q0", "a", "q0"), ("q0", "b", "q0"), ("q0", "a", "q1"), ("q1", "a", "q2"), ("q1", "b", "q2"), ("q2", "a", "q3!"), ("q2", "b", "q3!")))
     ];
 
@@ -104,6 +109,7 @@
     private Automaton? dfa;
     private Dfa? table;
     private List<string> labels = [];
+    private List<string> names = [];
     private List<SortedSet<int>> closures = [];
     private int version;
 
@@ -151,6 +157,12 @@
             nfa = Presets.First(p => p.Key == choice).Build();
         }
 
+        // Splitting a string arrow adds a state per inner symbol, in the same order EpsilonNfa creates them.
+        names = nfa.States.Select(q => q.Name).ToList();
+        foreach (var rule in nfa.Transitions)
+        {
+            for (var i = 1; i < rule.Read.Length; i++) names.Add($"p{names.Count - nfa.States.Count + 1}");
+        }
         var engine = EpsilonNfa.FromAutomaton(nfa);
         closures = Enumerable.Range(0, nfa.States.Count).Select(q => engine.Closure([q])).ToList();
         var (built, subsets) = Dfa.Determinize(engine, Alphabet);
@@ -161,5 +173,5 @@
     }
 
     private string Set(SortedSet<int> states) =>
-        states.Count == 0 ? "∅" : "{" + string.Join(",", states.Select(q => nfa!.States[q].Name)) + "}";
+        states.Count == 0 ? "∅" : "{" + string.Join(",", states.Select(q => names[q])) + "}";
 }
