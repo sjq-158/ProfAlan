@@ -139,22 +139,22 @@ public static class DiagramGeometry
             var hasReverse = groups.Any(g => g.Key.From == b.Name && g.Key.To == a.Name);
             var blocked = machine.States.Any(c => c != a && c != b &&
                                                   DistanceToSegment(c, a, b) < Reach(machine, c, b.Y - a.Y, a.X - b.X, style) + 12);
-            double bend = blocked ? 58 : hasReverse ? 30 : 0;
+            double bend = blocked ? 76 : 0;
             if (!machine.IsMachineSchema && blocked && a.X > b.X)
             {
                 // State names sit under the dots, so an arrow that has to go around states goes over the top.
-                bend = -70;
+                bend = -90;
             }
             else if (machine.IsMachineSchema && Math.Abs(b.Y - a.Y) < 40)
             {
                 // As in the notes: arrows along a row run straight, and arrows going back arc over the top.
                 var span = Math.Abs(b.X - a.X);
-                bend = b.X < a.X && (blocked || hasReverse) ? -Math.Max(40, span * 0.22) : hasReverse ? 0 : bend;
+                bend = b.X < a.X && blocked ? -Math.Max(60, span * 0.3) : bend;
             }
 
             // A bend the user dragged into the arrow wins over the automatic one.
             if (rules.Select(r => r.Bend).FirstOrDefault(v => v is not null) is { } custom) bend = custom;
-            curves.Add(Arc(machine, a, b, rules, labels, bend, style));
+            curves.Add(Arc(machine, a, b, rules, labels, bend, hasReverse && bend == 0 ? 8 : 0, style));
         }
 
         var obstacles = machine.States.Select(s => NodeBox(machine, s, style)).ToList();
@@ -257,7 +257,9 @@ public static class DiagramGeometry
             .First().Angle;
     }
 
-    private static Curve Arc(Automaton machine, StateNode a, StateNode b, List<TransitionRule> rules, List<(string Text, string? RuleId)> labels, double bend, DiagramStyle style)
+    // Arrows are straight so every label sits clearly beside its own line: a pair of opposite arrows runs
+    // as two parallel lines, and an arrow that must go around a state bends once at a corner.
+    private static Curve Arc(Automaton machine, StateNode a, StateNode b, List<TransitionRule> rules, List<(string Text, string? RuleId)> labels, double bend, double shift, DiagramStyle style)
     {
         // In machine notation an arrow leaves from the node's last machine and points at its first,
         // so an arrow into "R# E N R" ends at R#, not in the middle of the node.
@@ -271,33 +273,50 @@ public static class DiagramGeometry
         var sx = dy / length;
         var sy = -dx / length;
 
-        var cx = (ax + bx) / 2 + sx * bend;
-        var cy = (ay + by) / 2 + sy * bend;
+        var cx = (ax + bx) / 2 + sx * bend / 2;
+        var cy = (ay + by) / 2 + sy * bend / 2;
         if (bend < 0) (sx, sy) = (-sx, -sy);
 
-        var (x1, y1) = Toward(ax, ay, cx, cy, AnchorReach(machine, a, false, cx - ax, cy - ay, style));
-        var (x2, y2) = Toward(bx, by, cx, cy, AnchorReach(machine, b, true, cx - bx, cy - by, style) + 1);
-        var path = bend == 0
-            ? $"M {F(x1)} {F(y1)} L {F(x2)} {F(y2)}"
-            : $"M {F(x1)} {F(y1)} Q {F(cx)} {F(cy)} {F(x2)} {F(y2)}";
-
-        (double X, double Y) At(double t) =>
-            ((1 - t) * (1 - t) * x1 + 2 * (1 - t) * t * cx + t * t * x2, (1 - t) * (1 - t) * y1 + 2 * (1 - t) * t * cy + t * t * y2);
-
-        var points = Enumerable.Range(0, 25).Select(i => At(i / 24.0)).ToList();
-
-        // Candidate spots along the arrow, on the outside of a bend first, then on the other side.
-        var spots = new List<(double, double, double, double, double)>();
-        foreach (var (t, cost) in new[] { (0.5, 0.0), (0.4, 2.0), (0.6, 2.0), (0.3, 5.0), (0.7, 5.0) })
+        List<(double X, double Y)> corners;
+        if (bend == 0)
         {
-            var (px, py) = At(t);
-            var tx = 2 * (1 - t) * (cx - x1) + 2 * t * (x2 - cx);
-            var ty = 2 * (1 - t) * (cy - y1) + 2 * t * (y2 - cy);
+            var (x1, y1) = Toward(ax, ay, bx, by, AnchorReach(machine, a, false, dx, dy, style));
+            var (x2, y2) = Toward(bx, by, ax, ay, AnchorReach(machine, b, true, -dx, -dy, style) + 1);
+            corners = [(x1 + sx * shift, y1 + sy * shift), (x2 + sx * shift, y2 + sy * shift)];
+        }
+        else
+        {
+            var start = Toward(ax, ay, cx, cy, AnchorReach(machine, a, false, cx - ax, cy - ay, style));
+            var end = Toward(bx, by, cx, cy, AnchorReach(machine, b, true, cx - bx, cy - by, style) + 1);
+            corners = [start, (cx, cy), end];
+        }
+        var path = "M " + string.Join(" L ", corners.Select(c => $"{F(c.X)} {F(c.Y)}"));
+
+        var points = new List<(double X, double Y)>();
+        for (var i = 0; i + 1 < corners.Count; i++)
+        {
+            for (var k = 0; k <= 12; k++) points.Add((corners[i].X + (corners[i + 1].X - corners[i].X) * k / 12, corners[i].Y + (corners[i + 1].Y - corners[i].Y) * k / 12));
+        }
+
+        // Candidate spots: the middle of the line (or the corner), then along each segment, preferring the outer side.
+        var spots = new List<(double, double, double, double, double)>();
+        void Spot(double px, double py, double tx, double ty, double cost)
+        {
             var tl = Math.Max(1e-6, Math.Sqrt(tx * tx + ty * ty));
             var (nx, ny) = (ty / tl, -tx / tl);
             if (nx * sx + ny * sy < 0) (nx, ny) = (-nx, -ny);
             spots.Add((px, py, nx, ny, cost));
-            spots.Add((px, py, -nx, -ny, cost + (bend == 0 ? 1 : 12)));
+            // A line running beside its opposite arrow keeps its label on the outside, never between the two.
+            if (shift == 0) spots.Add((px, py, -nx, -ny, cost + (bend == 0 ? 1 : 12)));
+        }
+        if (corners.Count == 3) spots.Add((cx, cy, sx, sy, 0));
+        for (var i = 0; i + 1 < corners.Count; i++)
+        {
+            var (p, q) = (corners[i], corners[i + 1]);
+            foreach (var (t, cost) in new[] { (0.5, corners.Count == 2 ? 0.0 : 3.0), (0.35, 2.0), (0.65, 2.0) })
+            {
+                Spot(p.X + (q.X - p.X) * t, p.Y + (q.Y - p.Y) * t, q.X - p.X, q.Y - p.Y, cost);
+            }
         }
         return new Curve(a.Name, b.Name, rules, path, points, labels, spots, bend);
     }
