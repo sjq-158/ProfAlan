@@ -55,7 +55,7 @@
             <form class="flex gap-2" @onsubmit="Check" @onsubmit:preventDefault="true">
                 <div class="relative flex-1">
                     <span class="pointer-events-none absolute inset-y-0 left-3 grid place-items-center font-mono text-sm text-muted">w =</span>
-                    <input class="field field-mono pl-11" @bind="word" placeholder="e (empty string)" spellcheck="false" aria-label="String to derive" />
+                    <input class="field field-mono pl-11" @bind="word" placeholder="Enter a string to derive" spellcheck="false" aria-label="String to derive" />
                 </div>
                 <button type="submit" class="btn btn-primary" disabled="@(grammar is null)"><Icon Name="play" /> Derive</button>
             </form>

@@ -47,7 +47,7 @@ else
             <p class="mt-1 text-sm text-muted">The machine reads it one step at a time on the diagram. Leave it empty for e, the empty string.</p>
             <label class="label mt-4" for="@($"{id}-input")">w over Σ = {@string.Join(", ", Machine.Alphabet)}</label>
             <input @ref="field" id="@($"{id}-input")" class="field field-mono" @bind="input" @bind:event="oninput"
-                   placeholder="e (empty string)" autocomplete="off" spellcheck="false" />
+                   placeholder="Enter a string" autocomplete="off" spellcheck="false" />
             @if (problem is not null)
             {
                 <p class="mt-2 flex items-start gap-2 text-sm text-warn"><Icon Name="alert" Class="mt-0.5 size-4 shrink-0" /> @problem</p>

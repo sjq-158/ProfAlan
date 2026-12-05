@@ -8,7 +8,7 @@
 
     <form class="mt-4 flex gap-2" @onsubmit="Add" @onsubmit:preventDefault="true">
         <label class="sr-only" for="@($"{id}-test")">Test string</label>
-        <input id="@($"{id}-test")" class="field field-mono flex-1" placeholder="String (blank = e)" @bind="draft" autocomplete="off" spellcheck="false" />
+        <input id="@($"{id}-test")" class="field field-mono flex-1" placeholder="Enter a string" @bind="draft" autocomplete="off" spellcheck="false" />
         <button type="submit" class="btn btn-primary px-3" aria-label="Add test string" title="Add test string"><Icon Name="plus" /></button>
     </form>
 

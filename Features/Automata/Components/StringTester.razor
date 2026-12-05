@@ -3,7 +3,7 @@
 <form class="flex flex-wrap items-end gap-3" @onsubmit="Test" @onsubmit:preventDefault="true">
     <div class="min-w-40 flex-1">
         <label class="label" for="@id">@Label</label>
-        <input id="@id" class="field field-mono" @bind="word" placeholder="e (empty string)" spellcheck="false" autocomplete="off" />
+        <input id="@id" class="field field-mono" @bind="word" placeholder="Enter a string" spellcheck="false" autocomplete="off" />
     </div>
     <button type="submit" class="btn" disabled="@(Decide is null)"><Icon Name="play" /> Test</button>
     @if (verdict is { } v)

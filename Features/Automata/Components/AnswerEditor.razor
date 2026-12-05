@@ -83,7 +83,7 @@ else
             <form class="flex flex-wrap items-end gap-3 border-t border-line px-5 py-4" @onsubmit="TestWord" @onsubmit:preventDefault="true">
                 <div class="min-w-40 flex-1">
                     <label class="label" for="@($"{id}-word")">Test a string on this answer</label>
-                    <input id="@($"{id}-word")" class="field field-mono" @bind="word" placeholder="e (empty string)" spellcheck="false" autocomplete="off" />
+                    <input id="@($"{id}-word")" class="field field-mono" @bind="word" placeholder="Enter a string" spellcheck="false" autocomplete="off" />
                 </div>
                 <button type="submit" class="btn" disabled="@(TextError is not null)"><Icon Name="play" /> Test</button>
                 @if (tested is { } verdict)
