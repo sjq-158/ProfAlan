@@ -1,4 +1,3 @@
-@* A grammar written out as its formal definition, as in the notes: G = (V, Σ, R, S). *@
 @using ProfAlan.Domain.Grammars
 
 @if (grammar is null)
@@ -29,7 +28,6 @@ else
     private ContextFreeGrammar? grammar;
     private string? error;
 
-    /// <summary>Rules grouped by variable with their alternatives, as they were typed.</summary>
     private IEnumerable<string> Lines => Rules.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
 
     protected override void OnParametersSet()

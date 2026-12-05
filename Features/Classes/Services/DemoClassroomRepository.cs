@@ -4,10 +4,6 @@ using ProfAlan.Shared.Services;
 
 namespace ProfAlan.Features.Classes.Services;
 
-/// <summary>
-/// Browser-only classes for demo mode. Shared by every demo account in this browser, so an
-/// instructor account can create a class and a student account can join it with the code.
-/// </summary>
 public sealed class DemoClassroomRepository(BrowserStorage storage, AuthSession auth) : IClassroomRepository
 {
     private const string ClassesKey = "profalan.demo.classes";

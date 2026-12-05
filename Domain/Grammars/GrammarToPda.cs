@@ -2,11 +2,6 @@ using ProfAlan.Domain.Automata;
 
 namespace ProfAlan.Domain.Grammars;
 
-/// <summary>
-/// The construction from Lewis &amp; Papadimitriou, Lemma 3.4.1: a two-state PDA that guesses a
-/// leftmost derivation on its stack. Δ contains ((p, e, e), (q, S)), ((q, e, A), (q, x)) for every
-/// rule A → x, and ((q, a, a), (q, e)) for every terminal a.
-/// </summary>
 public static class GrammarToPda
 {
     public static Automaton Build(ContextFreeGrammar grammar)

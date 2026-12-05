@@ -1,6 +1,5 @@
 namespace ProfAlan.Domain.Regular;
 
-/// <summary>Regular expressions over Σ built from ∅, e, symbols, union (+), concatenation and *.</summary>
 public abstract record RegexNode
 {
     public sealed record EmptySet : RegexNode;
@@ -30,7 +29,6 @@ public abstract record RegexNode
         _ => "?"
     };
 
-    /// <summary>Flattens nested unions so (x + y) + z prints as (x + y + z).</summary>
     private static IEnumerable<string> Alternatives(RegexNode node) => node is Union u
         ? Alternatives(u.Left).Concat(Alternatives(u.Right))
         : [node.ToString()];

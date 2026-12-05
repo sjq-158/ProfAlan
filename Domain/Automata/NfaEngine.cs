@@ -1,6 +1,5 @@
 namespace ProfAlan.Domain.Automata;
 
-/// <summary>M = (K, Σ, Δ, s, F) with Δ ⊆ K × Σ* × K.</summary>
 public sealed class NfaEngine(Automaton machine) : IMachineEngine
 {
     public IReadOnlyList<DefinitionIssue> Validate()
@@ -21,10 +20,6 @@ public sealed class NfaEngine(Automaton machine) : IMachineEngine
         return issues;
     }
 
-    /// <summary>
-    /// Breadth-first search over configurations (q, position). The state space is finite,
-    /// so the search always terminates with a definite answer.
-    /// </summary>
     public ComputationResult Run(string input)
     {
         if (DefinitionChecks.CheckInput(machine, input) is { } bad) return ComputationResult.Invalid(bad);

@@ -2,11 +2,6 @@ using ProfAlan.Domain.Automata;
 
 namespace ProfAlan.Domain.Regular;
 
-/// <summary>
-/// Turns a DFA into an equivalent regular expression by eliminating states one at a time
-/// (the generalized-NFA construction), simplifying ∅ and e as it goes.
-/// </summary>
-/// <summary>One state removed during elimination, and the arrows that replace the paths through it.</summary>
 public sealed record EliminationStep(string State, IReadOnlyList<string> NewArrows);
 
 public static class StateElimination
@@ -16,7 +11,6 @@ public static class StateElimination
 
     public static RegexNode FromDfa(Automaton dfa) => FromDfa(dfa, null);
 
-    /// <summary>The same conversion, recording each eliminated state in <paramref name="steps"/>.</summary>
     public static RegexNode FromDfa(Automaton dfa, List<EliminationStep>? steps)
     {
         var live = LiveStates(dfa);
@@ -62,7 +56,6 @@ public static class StateElimination
         return edges.TryGetValue((Start, Finish), out var result) ? result : new RegexNode.EmptySet();
     }
 
-    /// <summary>States reachable from the start that can still reach a final state.</summary>
     private static HashSet<string> LiveStates(Automaton dfa)
     {
         var reachable = new HashSet<string>();

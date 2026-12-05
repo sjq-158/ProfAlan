@@ -3,10 +3,6 @@ using ProfAlan.Shared.Services;
 
 namespace ProfAlan.Features.Automata.Services;
 
-/// <summary>
-/// Keeps one work-in-progress machine per kind, plus the grammar and regex text, in localStorage
-/// so a refresh or a detour to another page never loses work.
-/// </summary>
 public sealed class SandboxDrafts(BrowserStorage storage)
 {
     // v2: drafts now start empty instead of from a worked example.
@@ -19,7 +15,6 @@ public sealed class SandboxDrafts(BrowserStorage storage)
         public string Grammar { get; set; } = "";
         public string Regex { get; set; } = "";
 
-        /// <summary>The student's answer to each sample problem, by problem id.</summary>
         public Dictionary<string, string> ProblemAnswers { get; set; } = [];
 
         public HashSet<string> SolvedProblems { get; set; } = [];

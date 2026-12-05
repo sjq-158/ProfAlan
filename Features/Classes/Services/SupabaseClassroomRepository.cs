@@ -5,10 +5,6 @@ using ProfAlan.Shared.Supabase;
 
 namespace ProfAlan.Features.Classes.Services;
 
-/// <summary>
-/// Row level security limits each user to classes they teach or have joined. Students cannot
-/// read a class before joining, so joining goes through the join_class database function.
-/// </summary>
 public sealed class SupabaseClassroomRepository(SupabaseRest db, AuthSession auth) : IClassroomRepository
 {
     private const string Columns = "id,name,join_code,teacher_id,teacher_name,created_at";

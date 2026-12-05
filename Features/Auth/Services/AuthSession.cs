@@ -6,7 +6,6 @@ using ProfAlan.Shared.Supabase;
 
 namespace ProfAlan.Features.Auth.Services;
 
-/// <summary>Owns the signed-in user, persists it across reloads and refreshes the access token.</summary>
 public sealed class AuthSession(IAuthGateway gateway, BrowserStorage storage)
     : AuthenticationStateProvider, IAccessTokenSource
 {
@@ -53,7 +52,6 @@ public sealed class AuthSession(IAuthGateway gateway, BrowserStorage storage)
 
     public Task<string?> ResetPasswordDirectlyAsync(string email, string newPassword) => gateway.ResetPasswordDirectlyAsync(email, newPassword);
 
-    /// <summary>Changes the signed-in user's password, as after following a reset link.</summary>
     public async Task<string?> UpdatePasswordAsync(string newPassword)
     {
         await RestoreAsync();
@@ -86,10 +84,6 @@ public sealed class AuthSession(IAuthGateway gateway, BrowserStorage storage)
         return current.AccessToken;
     }
 
-    /// <summary>
-    /// Identifies the current login: a new id each time the user signs in, kept until sign-out.
-    /// Visitors who are not signed in get one per browser tab session.
-    /// </summary>
     public async Task<string> LoginIdAsync()
     {
         await RestoreAsync();

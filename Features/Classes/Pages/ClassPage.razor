@@ -449,7 +449,6 @@
             Navigation.NavigateTo("classes");
         });
 
-    /// <summary>A confirmation whose failure shows as an error toast.</summary>
     private ConfirmRequest Confirm(string title, string message, string action, Func<Task> run) => new(title, message, action, async () =>
     {
         try

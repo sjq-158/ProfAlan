@@ -1,5 +1,3 @@
-@* Shows a finished machine: a diagram for finite automata and Turing machines, the formal definition for a PDA. *@
-
 @if (Machine.Kind == MachineKind.Pda)
 {
     <PdaDefinition Machine="Machine" />
@@ -16,6 +14,5 @@ else
     [Parameter] public Verdict? Outcome { get; set; }
     [Parameter] public Configuration? Reading { get; set; }
 
-    /// <summary>Size and background of the diagram area; a PDA's definition takes the height it needs.</summary>
     [Parameter] public string DiagramClass { get; set; } = "h-72 bg-surface/40";
 }

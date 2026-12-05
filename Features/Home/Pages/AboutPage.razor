@@ -117,14 +117,14 @@
                         Found a bug, have an idea for a checker, or want to use ProfAlan with your students?
                         Send a message and it will reach the developer directly.
                     </p>
-                    <a href="@($"mailto:{DeveloperEmail}")" class="btn-pill btn-pill-primary mt-8"><Icon Name="send" /> Send an email</a>
+                    <a href="@($"mailto:{AppInfo.DeveloperEmail}")" class="btn-pill btn-pill-primary mt-8"><Icon Name="send" /> Send an email</a>
                 </div>
                 <div class="p-8 sm:p-10">
                     <p class="eyebrow">Developer</p>
                     <div class="mt-4 flex items-center gap-4">
                         <span class="grid size-14 shrink-0 place-items-center rounded-full bg-ink font-display text-xl text-surface">EL</span>
                         <div>
-                            <p class="text-xl font-semibold">Ericka Fatima Reign R. Ligaray</p>
+                            <p class="text-xl font-semibold">@AppInfo.Developer</p>
                             <p class="text-muted">Designer and developer of ProfAlan</p>
                         </div>
                     </div>
@@ -132,12 +132,12 @@
                         <div class="flex items-center gap-4 py-4">
                             <Icon Name="mail" Class="size-5 text-muted" />
                             <dt class="sr-only">Email</dt>
-                            <dd class="min-w-0"><a href="@($"mailto:{DeveloperEmail}")" class="break-all font-mono text-sm underline-offset-4 hover:underline">@DeveloperEmail</a></dd>
+                            <dd class="min-w-0"><a href="@($"mailto:{AppInfo.DeveloperEmail}")" class="break-all font-mono text-sm underline-offset-4 hover:underline">@AppInfo.DeveloperEmail</a></dd>
                         </div>
                         <div class="flex items-center gap-4 py-4">
                             <Icon Name="github" Class="size-5 text-muted" />
                             <dt class="sr-only">GitHub</dt>
-                            <dd><a href="https://github.com/sjq-158" target="_blank" rel="noopener" class="font-mono text-sm underline-offset-4 hover:underline">github.com/sjq-158</a></dd>
+                            <dd><a href="@($"https://github.com/{AppInfo.GitHubUser}")" target="_blank" rel="noopener" class="font-mono text-sm underline-offset-4 hover:underline">github.com/@AppInfo.GitHubUser</a></dd>
                         </div>
                     </dl>
                 </div>
@@ -149,8 +149,6 @@
 </div>
 
 @code {
-    private const string DeveloperEmail = "erickafatimareignrligaray@gmail.com";
-
     private readonly Automaton example = SampleLibrary.Find("dfa-b-mod-3")!.Build();
 
     private static readonly (string Name, string Tuple, string Rule)[] Definitions =

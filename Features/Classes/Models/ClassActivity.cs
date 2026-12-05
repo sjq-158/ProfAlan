@@ -1,6 +1,5 @@
 namespace ProfAlan.Features.Classes.Models;
 
-/// <summary>A set of questions in a class. The teacher creates an activity first, then adds its questions.</summary>
 public sealed class ClassActivity
 {
     public Guid Id { get; set; } = Guid.NewGuid();

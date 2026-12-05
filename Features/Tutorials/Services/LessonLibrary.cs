@@ -2,10 +2,6 @@ using ProfAlan.Features.Tutorials.Models;
 
 namespace ProfAlan.Features.Tutorials.Services;
 
-/// <summary>
-/// The fourteen lessons of the course, L1 to L14, each placed inside the topic it belongs to and
-/// paired with an interactive demo. Written against Lewis &amp; Papadimitriou, 2nd edition.
-/// </summary>
 public static class LessonLibrary
 {
     public static IReadOnlyList<Subtopic> For(string slug) => All.Where(s => s.TopicSlug == slug).ToList();

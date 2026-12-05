@@ -2,7 +2,6 @@ using ProfAlan.Features.Tutorials.Models;
 
 namespace ProfAlan.Features.Tutorials.Services;
 
-/// <summary>Short tutorials written against Lewis &amp; Papadimitriou, 2nd edition, in the book's notation.</summary>
 public static class TutorialLibrary
 {
     public static readonly IReadOnlyList<Tutorial> All =

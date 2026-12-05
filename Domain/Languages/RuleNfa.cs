@@ -3,12 +3,6 @@ using ProfAlan.Domain.Regular;
 
 namespace ProfAlan.Domain.Languages;
 
-/// <summary>
-/// A nondeterministic machine for a language rule, drawn the way it is on paper: "starts with aa"
-/// is one arrow reading aa into a state that loops on Σ, "ends with bb" loops first and reads bb last.
-/// Conditions in a group are intersected without determinizing, and a run of states with one way in
-/// and one way out becomes a single arrow that reads the whole string.
-/// </summary>
 public static class RuleNfa
 {
     private sealed record Edge(int From, string Read, int To);
@@ -43,7 +37,6 @@ public static class RuleNfa
         _ => FromDfa(RuleCompiler.Compile(c, alphabet).Minimize())
     };
 
-    /// <summary>A start, one chain of states per target, and a shared final state, with Σ-loops where the condition allows them.</summary>
     private static Machine Chains(IEnumerable<string> targets, string alphabet, bool loopStart, bool loopEnd)
     {
         var m = new Machine();
@@ -68,7 +61,6 @@ public static class RuleNfa
         return m;
     }
 
-    /// <summary>The DFA with its dead state left out: a partial DFA is already an NFA.</summary>
     private static Machine FromDfa(Dfa dfa)
     {
         var dead = dfa.DeadStates();
@@ -87,7 +79,6 @@ public static class RuleNfa
         return m;
     }
 
-    /// <summary>The product of two single-symbol NFAs, reachable pairs only.</summary>
     private static Machine Intersect(Machine x, Machine y)
     {
         var m = new Machine();
@@ -118,7 +109,6 @@ public static class RuleNfa
         return m;
     }
 
-    /// <summary>Drops states that cannot reach a final state, and their arrows.</summary>
     private static Machine Trim(Machine m)
     {
         var live = new HashSet<int>(m.Finals);
@@ -132,7 +122,6 @@ public static class RuleNfa
         return m;
     }
 
-    /// <summary>Joins p -u-> q -v-> r into p -uv-> r while q has exactly one arrow in and one out.</summary>
     private static Machine Compress(Machine m)
     {
         var removed = new HashSet<int>();

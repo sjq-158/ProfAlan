@@ -2,10 +2,6 @@ using ProfAlan.Features.Classes.Models;
 
 namespace ProfAlan.Features.Classes.Services;
 
-/// <summary>
-/// Ranks students by the points the teacher has awarded on published questions. Students with
-/// equal points share a rank (1, 2, 2, 4), and answers not checked yet count as zero for now.
-/// </summary>
 public static class ClassStandings
 {
     public static ClassSummary Summarize(IEnumerable<ClassMember> members, IEnumerable<ClassQuestion> questions, IEnumerable<ClassAnswer> answers)

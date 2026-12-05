@@ -3,10 +3,8 @@ using ProfAlan.Domain.Regular;
 
 namespace ProfAlan.Domain.Automata;
 
-/// <summary>Every regular language is context-free and decidable, so a DFA converts to a PDA and to a Turing machine.</summary>
 public static class DfaConversions
 {
-    /// <summary>The DFA with a stack it never uses: Δ has ((q, a, e), (p, e)) for each arrow.</summary>
     public static Automaton ToPda(Dfa dfa, string name = "PDA")
     {
         var m = dfa.ToAutomaton(MachineKind.Pda, name);
@@ -14,11 +12,6 @@ public static class DfaConversions
         return m;
     }
 
-    /// <summary>
-    /// A Turing machine in the class notation: > L# moves to the start, then one R node per DFA
-    /// state reads the next symbol. On # the machine erases the tape and writes Y if the DFA state
-    /// is final, N if not.
-    /// </summary>
     public static Automaton ToTuringMachine(Dfa dfa, string name = "Turing machine")
     {
         var m = new Automaton { Kind = MachineKind.Turing, IsMachineSchema = true, Name = name, Alphabet = dfa.Alphabet.ToList() };
@@ -46,7 +39,6 @@ public static class DfaConversions
         return m;
     }
 
-    /// <summary>The DFA as a small program: a state variable and a switch per symbol, the usual way an FSM is coded.</summary>
     public static string ToCode(Dfa dfa, string name = "Accepts")
     {
         var reachable = Reachable(dfa);

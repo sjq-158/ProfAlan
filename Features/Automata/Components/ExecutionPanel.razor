@@ -191,7 +191,6 @@
         return tape.Length <= c.Head ? tape.PadRight(c.Head + 1, blank) : tape;
     }
 
-    /// <summary>Schema nodes are known by their machine text, not their hidden node name.</summary>
     private string StateLabel(string state) =>
         Machine.IsMachineSchema && Machine.FindState(state) is { } node ? DiagramGeometry.SchemaText(node) : state;
 

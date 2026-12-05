@@ -1,6 +1,5 @@
 namespace ProfAlan.Features.Classes.Models;
 
-/// <summary>One student's points in a class: what the teacher has awarded so far out of what was possible.</summary>
 public sealed record StudentStanding(
     int Rank,
     string StudentId,
@@ -15,7 +14,6 @@ public sealed record StudentStanding(
     public double Percent => Possible == 0 ? 0 : 100.0 * Earned / Possible;
 }
 
-/// <summary>The class performance summary the teacher sees.</summary>
 public sealed record ClassSummary(
     IReadOnlyList<StudentStanding> Standings,
     int PossiblePoints,

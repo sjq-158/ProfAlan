@@ -5,10 +5,6 @@ public sealed class RegexSyntaxException(string message, int position) : Excepti
     public int Position { get; } = position;
 }
 
-/// <summary>
-/// Parses the textbook notation. Union may be written ∪, + or |; e or ε is the empty string;
-/// ∅ is the empty language. Precedence, from tightest: *, concatenation, union.
-/// </summary>
 public sealed class RegexParser
 {
     private readonly string text;

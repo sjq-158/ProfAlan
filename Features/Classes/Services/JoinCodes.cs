@@ -2,7 +2,6 @@ using System.Security.Cryptography;
 
 namespace ProfAlan.Features.Classes.Services;
 
-/// <summary>Six-character class codes without look-alike characters such as 0/O and 1/I.</summary>
 public static class JoinCodes
 {
     private const string Characters = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";

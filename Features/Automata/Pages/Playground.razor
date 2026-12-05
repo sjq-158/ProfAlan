@@ -183,7 +183,6 @@
 
             <ConfirmDialog @bind-Request="confirm" />
 
-            @* The diagram with the checker and formal definition beside it, and the runtime tests below. *@
             <div class="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_24rem]">
                 <MachineWorkbench @key="machine" Machine="machine" Revision="revision" OnChanged="OnMachineChangedAsync" OnRunCompleted="CountRun" />
                 <div class="min-w-0 space-y-5">
@@ -204,7 +203,6 @@
     [SupplyParameterFromQuery(Name = "sample")] public string? SampleQuery { get; set; }
     [SupplyParameterFromQuery(Name = "problem")] public string? ProblemQuery { get; set; }
 
-    /// <summary>A generated pattern machine, e.g. "contains-aaa" or "not-ends-aba", opened in the kind given by ?kind.</summary>
     [SupplyParameterFromQuery(Name = "pattern")] public string? PatternQuery { get; set; }
 
     private static readonly (string Slug, string Label, string Icon)[] Machines =
@@ -377,7 +375,6 @@
         AskReplace(sample.Build, $"\"{sample.Title}\"");
     }
 
-    /// <summary>Reads "contains-aaa", "not-starts-ab" or "ends-bba" into a pattern language over {a, b}.</summary>
     private static PatternLanguage? ParsePattern(string text)
     {
         var negated = text.StartsWith("not-", StringComparison.Ordinal);
@@ -548,7 +545,6 @@
         }
     }
 
-    /// <summary>Counts runs so the walkthrough can tell when a string has been run; runs are not stored.</summary>
     private void CountRun(RunRecord run) => runsThisSession++;
 
     private async Task ExportAsync()

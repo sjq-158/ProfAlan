@@ -1,11 +1,5 @@
 namespace ProfAlan.Domain.Automata;
 
-/// <summary>
-/// Runs a Turing machine drawn as a machine schema. Each node runs its basic machines in order;
-/// the symbol then under the head picks the outgoing arrow (an unlabelled arrow matches any
-/// symbol), and the machine halts when no arrow matches. A decider answers by leaving Y or N on
-/// the tape; a machine that halts without writing either is treated as semideciding.
-/// </summary>
 public sealed class MachineSchemaEngine(Automaton machine) : IMachineEngine
 {
     public const int StepBudget = 10_000;
@@ -143,7 +137,6 @@ public sealed class MachineSchemaEngine(Automaton machine) : IMachineEngine
     private static Configuration Snapshot(string node, SchemaTape tape, string? ruleId) =>
         new(node, Tape: tape.Contents, Head: tape.Head, RuleId: ruleId);
 
-    /// <summary>A tape that grows in both directions, with # as the blank.</summary>
     private sealed class SchemaTape
     {
         private readonly List<char> cells;
@@ -158,7 +151,6 @@ public sealed class MachineSchemaEngine(Automaton machine) : IMachineEngine
         public char Scanned => cells[Head];
         public string Contents => new(cells.ToArray());
 
-        /// <summary>Runs one basic machine, calling <paramref name="step"/> after every move or write.</summary>
         public void Run(string token, char? sigma, Action step, Func<bool> stop)
         {
             switch (token)
@@ -241,7 +233,6 @@ public sealed class MachineSchemaEngine(Automaton machine) : IMachineEngine
             }
         }
 
-        /// <summary>First cell of the string that ends just left of the head, as in #w# with the head on the last #.</summary>
         private int BlockStart()
         {
             var start = Head;

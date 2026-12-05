@@ -1,4 +1,3 @@
-@* L13: pushdown automata for the prefinal review languages, run on any string. *@
 @using ProfAlan.Domain.Grammars
 
 <div class="space-y-4">
@@ -39,7 +38,6 @@
         machine = preset.Build();
     }
 
-    /// <summary>A PDA from transitions ((p, a, β), (q, γ)); the first state starts, and both s and f are final.</summary>
     private static Automaton Pda(params (string From, string Read, string Pop, string To, string Push)[] rules)
     {
         var m = new Automaton

@@ -13,15 +13,9 @@ public sealed record VerifiedProblem(
     bool ReferenceParsed,
     IReadOnlySet<string> Disagreements)
 {
-    /// <summary>The reference answer parses and agrees with every expected verdict.</summary>
     public bool IsVerified => ReferenceParsed && Disagreements.Count == 0;
 }
 
-/// <summary>
-/// Never trusts the model blindly. Example strings outside Σ and duplicates are dropped, then every
-/// expected verdict is checked against the reference answer. When the two disagree it is not
-/// known which one is wrong, so nothing is overwritten: the problem is reported as unverified.
-/// </summary>
 public static class ProblemVerifier
 {
     public static VerifiedProblem Verify(GeneratedProblem generated, AnswerKind kind)

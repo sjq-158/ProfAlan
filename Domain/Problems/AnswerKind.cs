@@ -2,7 +2,6 @@ using ProfAlan.Domain.Automata;
 
 namespace ProfAlan.Domain.Problems;
 
-/// <summary>What a student hands in: a diagram, a regular expression, a grammar, or a written answer.</summary>
 public enum AnswerKind
 {
     Dfa,
@@ -40,6 +39,5 @@ public static class AnswerKinds
 
     public static bool IsDiagram(this AnswerKind kind) => kind.Machine() is not null;
 
-    /// <summary>Answers whose language can be tested on strings; a written answer can only be read.</summary>
     public static bool IsTestable(this AnswerKind kind) => kind != AnswerKind.Text;
 }

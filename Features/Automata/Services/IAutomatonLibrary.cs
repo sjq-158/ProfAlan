@@ -2,7 +2,6 @@ using ProfAlan.Features.Automata.Models;
 
 namespace ProfAlan.Features.Automata.Services;
 
-/// <summary>The signed-in user's saved machines and their recent simulation runs.</summary>
 public interface IAutomatonLibrary
 {
     Task<IReadOnlyList<SavedAutomaton>> ListAsync();

@@ -1,4 +1,3 @@
-@* "Ask ProfAlan", the helper chatbot. On tutorial pages the chat button opens and closes it, keeping the conversation; Embedded places it in a panel instead. *@
 @using ProfAlan.Features.Tutorials.Services
 @implements IDisposable
 @inject GeminiClient Gemini
@@ -31,7 +30,6 @@ else if (open)
     [Parameter, EditorRequired] public string Topic { get; set; } = "";
     [Parameter] public IReadOnlyList<string> Suggestions { get; set; } = [];
 
-    /// <summary>Shows the chat inside the page (as a Help Bot panel) rather than behind the floating chat button.</summary>
     [Parameter] public bool Embedded { get; set; }
 
     private readonly List<ChatTurn> turns = [];

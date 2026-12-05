@@ -1,9 +1,5 @@
 namespace ProfAlan.Domain.Automata;
 
-/// <summary>
-/// A snapshot of a machine mid-computation. Finite automata use (q, w); PDAs add the stack
-/// (top written first); Turing machines carry the whole tape and the head position instead.
-/// </summary>
 public sealed record Configuration(
     string State,
     string Input = "",
@@ -56,7 +52,6 @@ public sealed record DefinitionIssue(IssueSeverity Severity, string Message, Iss
 
 public static class ConfigurationNotation
 {
-    /// <summary>Formats a configuration as it is written in the textbook, e.g. (q, aab) or (q, ▷#a[b]).</summary>
     public static string Format(MachineKind kind, Configuration c) => kind switch
     {
         MachineKind.Pda => $"({c.State}, {Symbols.Show(c.Remaining)}, {Symbols.Show(c.Stack)})",

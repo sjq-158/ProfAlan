@@ -1,6 +1,5 @@
 namespace ProfAlan.Domain.Automata;
 
-/// <summary>M = (K, Σ, δ, s, F) with δ : K × Σ → K.</summary>
 public sealed class DfaEngine(Automaton machine) : IMachineEngine
 {
     public IReadOnlyList<DefinitionIssue> Validate()

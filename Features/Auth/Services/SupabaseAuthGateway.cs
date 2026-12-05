@@ -6,7 +6,6 @@ using ProfAlan.Shared.Supabase;
 
 namespace ProfAlan.Features.Auth.Services;
 
-/// <summary>Talks to Supabase Auth (GoTrue) over its REST endpoints.</summary>
 public sealed class SupabaseAuthGateway(HttpClient http, SupabaseOptions options, NavigationManager navigation) : IAuthGateway
 {
     public bool IsDemo => false;

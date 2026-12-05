@@ -2,7 +2,6 @@ using ProfAlan.Domain.Regular;
 
 namespace ProfAlan.Domain.Languages;
 
-/// <summary>Builds a DFA for one condition. Substring conditions follow the pattern with the KMP fall-back.</summary>
 public static class RuleCompiler
 {
     public static Dfa Compile(Condition condition, string alphabet)
@@ -22,15 +21,12 @@ public static class RuleCompiler
         _ => Counter(condition, t, alphabet)
     };
 
-    /// <summary>State i: the first i symbols of t matched; -1 is the dead state.</summary>
     private static Dfa StartsWith(string t, string alphabet) =>
         Dfa.FromFunction(alphabet, 0, (i, c) => i == t.Length ? i : i >= 0 && t[i] == c ? i + 1 : -1, i => i == t.Length);
 
-    /// <summary>State j: the longest suffix of what was read that is a prefix of t. Contains stays in j = |t| once reached.</summary>
     private static Dfa Matcher(string t, string alphabet, bool sticky) =>
         Dfa.FromFunction(alphabet, 0, (j, c) => sticky && j == t.Length ? j : Advance(t, j, c), j => j == t.Length);
 
-    /// <summary>Counts occurrences of t (overlapping), capped or taken modulo as the condition needs.</summary>
     private static Dfa Counter(Condition condition, string t, string alphabet)
     {
         var n = condition.Count;
@@ -72,7 +68,6 @@ public static class RuleCompiler
         };
     }
 
-    /// <summary>After matching j symbols of t and reading c, how many are matched now (falling back after a full match).</summary>
     public static int Advance(string t, int j, char c)
     {
         var read = t[..j] + c;

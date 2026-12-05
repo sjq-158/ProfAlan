@@ -1,10 +1,5 @@
 namespace ProfAlan.Domain.Automata;
 
-/// <summary>
-/// M = (K, Σ, δ, s, H) with δ : (K − H) × Σ → K × (Σ ∪ {L, R}).
-/// When some halting state is marked accepting (y), halting there accepts and halting elsewhere (n) rejects.
-/// Otherwise M semidecides: reaching any halting state accepts.
-/// </summary>
 public sealed class TuringEngine(Automaton machine) : IMachineEngine
 {
     public const int StepBudget = 10_000;

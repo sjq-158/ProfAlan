@@ -1,5 +1,3 @@
-@* The teacher's mark for one answer: correct or incorrect, the points awarded, and feedback for the student. *@
-
 <form class="space-y-4" @onsubmit="SaveAsync" @onsubmit:preventDefault="true">
     <div class="grid grid-cols-2 gap-2" role="radiogroup" aria-label="Mark">
         <button type="button" role="radio" aria-checked="@((correct == true) ? "true" : "false")" class="@Choice(correct == true, "pass")" @onclick="() => Mark(true)">

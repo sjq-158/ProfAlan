@@ -5,23 +5,16 @@ using ProfAlan.Domain.Regular;
 
 namespace ProfAlan.Domain.Problems;
 
-/// <summary>A string on which the answer and the language disagree.</summary>
 public sealed record Mismatch(string Word, bool ShouldAccept, Verdict Got);
 
 public sealed record CheckResult(bool Correct, string Summary, Mismatch? Mismatch = null, string? Error = null, bool Exhaustive = false);
 
-/// <summary>
-/// Runs a student's answer (a machine as JSON, a regular expression or a grammar) and compares it
-/// with the language. Regular answers to regular problems are compared exactly; anything else is
-/// compared on every string up to a length bound.
-/// </summary>
 public static class AnswerChecker
 {
     public const int DefaultBound = 7;
 
     public sealed class AnswerException(string message) : Exception(message);
 
-    /// <summary>Reads an answer and returns how it decides each string, or throws <see cref="AnswerException"/> when it is not well formed.</summary>
     public static Func<string, Verdict> Decider(AnswerKind kind, string answer)
     {
         switch (kind)
@@ -79,7 +72,6 @@ public static class AnswerChecker
         }
     }
 
-    /// <summary>Checks an answer against a language given by its membership test, and by a DFA when it is regular.</summary>
     public static CheckResult Check(AnswerKind kind, string answer, string alphabet, Func<string, bool> member, Dfa? regular = null, int bound = DefaultBound)
     {
         Func<string, Verdict> decide;
@@ -110,10 +102,6 @@ public static class AnswerChecker
         return new CheckResult(true, $"Correct on every string up to length {bound}.");
     }
 
-    /// <summary>
-    /// Checks a Turing machine that computes a function: on every input the function accepts, the
-    /// machine must halt with exactly the expected string left on the tape.
-    /// </summary>
     public static CheckResult CheckOutput(string answer, string alphabet, Func<string, string?> output, int bound = DefaultBound)
     {
         IMachineEngine engine;
@@ -161,7 +149,6 @@ public static class AnswerChecker
         return new CheckResult(false, $"Not yet: w = {shown} should be {(expected ? "accepted" : "rejected")}, but your answer {what}.", new Mismatch(w, expected, got));
     }
 
-    /// <summary>A finite-automaton form of the answer when it has one, so the comparison can be exact.</summary>
     private static EpsilonNfa? ExactForm(AnswerKind kind, string answer) => kind switch
     {
         AnswerKind.Regex when RegexParser.TryParse(answer, out var regex, out _) => EpsilonNfa.FromRegex(regex!),
@@ -169,7 +156,6 @@ public static class AnswerChecker
         _ => null
     };
 
-    /// <summary>Every string over Σ up to the given length, shortest first.</summary>
     public static IEnumerable<string> Strings(string alphabet, int maxLength)
     {
         var symbols = alphabet.Distinct().OrderBy(c => c).ToArray();

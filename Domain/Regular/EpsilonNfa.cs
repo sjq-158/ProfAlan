@@ -2,11 +2,6 @@ using ProfAlan.Domain.Automata;
 
 namespace ProfAlan.Domain.Regular;
 
-/// <summary>
-/// A compact NFA with single-symbol and e edges. It is the common currency for regular
-/// languages here: regexes compile to it, DFA/NFA diagrams convert to it, and the
-/// equivalence checker compares two of them.
-/// </summary>
 public sealed class EpsilonNfa
 {
     private readonly List<List<(char? Symbol, int To)>> edges = [];
@@ -23,7 +18,6 @@ public sealed class EpsilonNfa
 
     private void Connect(int from, char? symbol, int to) => edges[from].Add((symbol, to));
 
-    /// <summary>Thompson's construction.</summary>
     public static EpsilonNfa FromRegex(RegexNode regex)
     {
         var nfa = new EpsilonNfa();
@@ -79,7 +73,6 @@ public sealed class EpsilonNfa
         }
     }
 
-    /// <summary>Converts a DFA or NFA diagram. Multi-symbol NFA labels become chains of fresh states.</summary>
     public static EpsilonNfa FromAutomaton(Automaton machine)
     {
         if (machine.Kind is not (MachineKind.Dfa or MachineKind.Nfa))
@@ -112,7 +105,6 @@ public sealed class EpsilonNfa
         return nfa;
     }
 
-    /// <summary>Exposes the construction as an NFA diagram (only states reachable from the start).</summary>
     public Automaton ToAutomaton(IEnumerable<char> alphabet)
     {
         var reachable = new List<int> { Start };
@@ -176,7 +168,6 @@ public sealed class EpsilonNfa
         return IsAccepting(current);
     }
 
-    /// <summary>Members of the language in shortlex order, which makes good example strings.</summary>
     public IReadOnlyList<string> SampleMembers(IReadOnlyCollection<char> alphabet, int count, int maxLength = 8)
     {
         var found = new List<string>();

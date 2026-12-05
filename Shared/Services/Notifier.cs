@@ -9,7 +9,6 @@ public enum NoticeTone
 
 public sealed record Notice(Guid Id, string Message, NoticeTone Tone);
 
-/// <summary>Short-lived toasts for confirmations and failures.</summary>
 public sealed class Notifier
 {
     private readonly List<Notice> notices = [];

@@ -196,7 +196,6 @@
     [Parameter] public EventCallback OnChanged { get; set; }
     [Parameter] public EventCallback OnClose { get; set; }
 
-    /// <summary>Starts moving the panel when its header is dragged.</summary>
     [Parameter] public EventCallback<PointerEventArgs> OnDragStart { get; set; }
     [Parameter] public EventCallback<string> OnRenamed { get; set; }
 
@@ -266,7 +265,6 @@
 
     private Task SetMachineAsync(StateNode node, string? text) => UpdateAsync(() => node.Machine = MachineSchema.Normalize(text ?? ""));
 
-    /// <summary>A schema arrow is a single rule whose label lists every symbol it is taken on; σ≠# is kept as written.</summary>
     private Task SetArrowSymbolsAsync(string from, string to, string? text) => UpdateAsync(() =>
     {
         var typed = (text ?? "").Trim();

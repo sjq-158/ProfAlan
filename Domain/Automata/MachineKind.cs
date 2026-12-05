@@ -39,7 +39,6 @@ public static class MachineKindNames
         _ => null
     };
 
-    /// <summary>The name Lewis &amp; Papadimitriou give the transition component of the tuple.</summary>
     public static string TransitionSymbol(this MachineKind kind) =>
         kind is MachineKind.Dfa or MachineKind.Turing ? "δ" : "Δ";
 }

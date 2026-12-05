@@ -4,11 +4,6 @@ using ProfAlan.Shared.Services;
 
 namespace ProfAlan.Features.Classes.Services;
 
-/// <summary>
-/// Browser-only classwork for demo mode, shared by every demo account in this browser so a
-/// teacher account and a student account can try the whole flow. It applies the same rules as
-/// the database: only published questions for students, and no changes after checking.
-/// </summary>
 public sealed class DemoClassworkRepository(BrowserStorage storage, AuthSession auth, IClassroomRepository classes) : IClassworkRepository
 {
     private const string ActivitiesKey = "profalan.demo.class-activities";

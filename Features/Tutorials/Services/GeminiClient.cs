@@ -11,24 +11,13 @@ public sealed class GeminiException(string message) : Exception(message);
 
 public sealed record ChatTurn(bool FromUser, string Text);
 
-/// <summary>
-/// Talks to Google Gemini through the project's gemini Edge Function, which holds the API key as a
-/// Supabase secret. Nobody is asked for a key, and the key never reaches the browser.
-/// </summary>
 public sealed class GeminiClient(HttpClient http, SupabaseOptions supabase, IAccessTokenSource tokens)
 {
-    /// <summary>How much of a conversation is sent: the latest turns only, each trimmed, to keep requests small.</summary>
     private const int HistoryTurns = 6;
     private const int ModelTurnLength = 600;
 
-    /// <summary>True when the assistant can be reached (a Supabase project is configured).</summary>
     public bool Ready => supabase.IsConfigured;
 
-    /// <summary>
-    /// Answers a tutorial question. The rules travel as a system instruction, every student message
-    /// is cleaned and sealed as untrusted data, injection attempts are refused before any request is
-    /// made, and a reply that leaks the rules is never shown. Only the last few turns are sent.
-    /// </summary>
     public async Task<string> ChatAsync(IReadOnlyList<ChatTurn> turns, string topic, CancellationToken cancel = default)
     {
         var last = turns.LastOrDefault(t => t.FromUser);

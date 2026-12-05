@@ -5,7 +5,6 @@ using ProfAlan.Domain.Regular;
 
 namespace ProfAlan.Tests;
 
-/// <summary>The worked examples from the class notes, checked answer by answer, including the edge cases (e, overlaps, short strings).</summary>
 public class ClassNotesTests
 {
     private static readonly IReadOnlyList<string> Strings = AnswerChecker.Strings("ab", 8).ToList();

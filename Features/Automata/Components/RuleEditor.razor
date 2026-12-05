@@ -1,4 +1,3 @@
-@* Defines a language by conditions: AND inside a group, OR between a condition's strings, and + or concatenation between groups. *@
 @using ProfAlan.Domain.Languages
 
 <div class="space-y-3">
@@ -120,7 +119,6 @@
     [Parameter] public LanguageRule? Value { get; set; }
     [Parameter] public EventCallback<LanguageRule> ValueChanged { get; set; }
 
-    /// <summary>An alphabet set elsewhere on the page: the field is hidden and the rule uses this one.</summary>
     [Parameter] public string? FixedAlphabet { get; set; }
 
     private sealed class Draft

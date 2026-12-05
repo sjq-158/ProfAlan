@@ -1,9 +1,5 @@
 namespace ProfAlan.Domain.Grammars;
 
-/// <summary>
-/// Decides w ∈ L(G) for any context-free grammar, including ones with e-rules and left recursion.
-/// Uses the Aycock–Horspool fix so nullable variables are skipped during prediction.
-/// </summary>
 public static class EarleyRecognizer
 {
     private readonly record struct Item(int Rule, int Dot, int Origin);

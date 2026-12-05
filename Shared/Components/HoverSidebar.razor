@@ -1,4 +1,3 @@
-@* A sidebar that stays out of the way: it slides out while the pointer is on the left edge and hides again when the pointer leaves. Pin it to keep it open. On small screens it folds into a menu above the page. *@
 @inject BrowserStorage Storage
 
 @if (Pinned)
@@ -38,7 +37,6 @@ else
     [Parameter] public bool Pinned { get; set; }
     [Parameter] public EventCallback<bool> PinnedChanged { get; set; }
 
-    /// <summary>Classes for the pinned column, so each page can fit it to its own layout.</summary>
     [Parameter] public string PinnedClass { get; set; } = "hidden min-w-0 pr-1 lg:sticky lg:top-20 lg:block lg:max-h-[calc(100vh-6rem)] lg:self-start lg:overflow-y-auto";
 
     protected override async Task OnInitializedAsync()

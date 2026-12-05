@@ -2,10 +2,6 @@ using ProfAlan.Domain.Regular;
 
 namespace ProfAlan.Domain.Grammars;
 
-/// <summary>
-/// Right-linear (regular) grammars: every rule is A → wB or A → w with w a string of terminals.
-/// One variable per live DFA state gives A → aB for each arrow and A → e for each final state.
-/// </summary>
 public static class RegularGrammar
 {
     private const string Letters = "ABCDFGHIJKLMNOPQRTUVWXYZ";
@@ -39,7 +35,6 @@ public static class RegularGrammar
         return string.Join("\n", lines);
     }
 
-    /// <summary>Null when every rule is right-linear, otherwise the first rule that is not.</summary>
     public static GrammarRule? FirstNonRegularRule(ContextFreeGrammar grammar) =>
         grammar.Rules.FirstOrDefault(r =>
         {

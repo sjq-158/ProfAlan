@@ -1,4 +1,3 @@
-@* Turns a typed language into every model: regular expression, DFA, NFA, regular grammar, PDA and Turing machine. *@
 @using ProfAlan.Domain.Grammars
 @using ProfAlan.Domain.Languages
 @using ProfAlan.Domain.Regular
@@ -83,12 +82,10 @@
 </div>
 
 @code {
-    /// <summary>The definition the builder starts with.</summary>
     [Parameter] public string Definition { get; set; } = "starts with aa and ends with bb";
     [Parameter] public string Alphabet { get; set; } = "ab";
     [Parameter] public EventCallback<Automaton> OnOpenMachine { get; set; }
 
-    /// <summary>Shows only one model (regex, dfa, nfa, rg, pda or tm), as a lesson does.</summary>
     [Parameter] public string? Only { get; set; }
 
     private static readonly (string Key, string Label)[] Views =
@@ -171,7 +168,6 @@
         grammar = RegularGrammar.FromDfa(dfa);
     }
 
-    /// <summary>An NFA that mirrors the definition: Thompson's construction for a regex, or each part joined by e-arrows.</summary>
     private Automaton StructuredNfa()
     {
         Automaton nfa;

@@ -2,11 +2,6 @@ using ProfAlan.Domain.Automata;
 
 namespace ProfAlan.Domain.Regular;
 
-/// <summary>
-/// A complete DFA as a table, the working form for the textbook constructions: subset
-/// construction, products for ∩ and +, complement and minimization. Convert it to an
-/// <see cref="Automaton"/> to draw or run it.
-/// </summary>
 public sealed class Dfa
 {
     public Dfa(string alphabet, int[,] delta, int start, IEnumerable<int> accepting)
@@ -37,7 +32,6 @@ public sealed class Dfa
         return Accepting.Contains(q);
     }
 
-    /// <summary>Builds the DFA whose states are the values reachable from <paramref name="start"/> under <paramref name="step"/>.</summary>
     public static Dfa FromFunction<T>(string alphabet, T start, Func<T, char, T> step, Func<T, bool> accept) where T : notnull =>
         Explore(alphabet, start, step, accept).Dfa;
 
@@ -67,7 +61,6 @@ public sealed class Dfa
         return (dfa, order);
     }
 
-    /// <summary>The subset construction (with e-closures), keeping the set of NFA states behind each DFA state.</summary>
     public static (Dfa Dfa, IReadOnlyList<SortedSet<int>> Subsets) Determinize(EpsilonNfa nfa, string alphabet)
     {
         var (dfa, keys) = Explore(alphabet, Key(nfa.InitialSet()), (key, c) => Key(nfa.Step(Parse(key), c)), key => nfa.IsAccepting(Parse(key)));
@@ -93,14 +86,12 @@ public sealed class Dfa
         FromFunction(Alphabet, (Start, other.Start), (p, c) => (Next(p.Item1, c), other.Next(p.Item2, c)),
             p => accept(Accepting.Contains(p.Item1), other.Accepting.Contains(p.Item2)));
 
-    /// <summary>L(this)L(other): join the two machines with e-moves, then determinize.</summary>
     public Dfa Concat(Dfa other) => FromNfa(Construction.Concat(ToAutomaton(), other.ToAutomaton()));
 
     public Dfa Star() => FromNfa(Construction.Star(ToAutomaton()));
 
     private Dfa FromNfa(Automaton nfa) => Determinize(EpsilonNfa.FromAutomaton(nfa), Alphabet).Dfa.Minimize();
 
-    /// <summary>Moore's algorithm: merge states that no string can tell apart, after dropping unreachable ones.</summary>
     public Dfa Minimize()
     {
         var reachable = new List<int> { Start };
@@ -139,7 +130,6 @@ public sealed class Dfa
         return new Dfa(Alphabet, table, block[Start], reachable.Where(Accepting.Contains).Select(q => block[q]).Distinct());
     }
 
-    /// <summary>States from which no accepting state can be reached: the dead states.</summary>
     public IReadOnlySet<int> DeadStates()
     {
         var alive = Accepting.ToHashSet();
@@ -160,10 +150,6 @@ public sealed class Dfa
         return Enumerable.Range(0, StateCount).Where(q => !alive.Contains(q)).ToHashSet();
     }
 
-    /// <summary>
-    /// Draws the DFA: states q0, q1, … in breadth-first order and a dead state named d. Labels can
-    /// be replaced, for example with the subsets from the subset construction.
-    /// </summary>
     public Automaton ToAutomaton(MachineKind kind = MachineKind.Dfa, string name = "DFA", IReadOnlyList<string>? labels = null)
     {
         var dead = DeadStates();

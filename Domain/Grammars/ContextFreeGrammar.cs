@@ -1,6 +1,5 @@
 namespace ProfAlan.Domain.Grammars;
 
-/// <summary>A rule A → u. An empty right-hand side is the rule A → e.</summary>
 public sealed record GrammarRule(char Variable, string Body)
 {
     public override string ToString() => $"{Variable} → {(Body.Length == 0 ? "e" : Body)}";
@@ -11,10 +10,6 @@ public sealed class GrammarSyntaxException(string message, int line) : Exception
     public int Line { get; } = line;
 }
 
-/// <summary>
-/// G = (V, Σ, R, S). Variables are uppercase letters; every other symbol is a terminal.
-/// The start symbol is the left-hand side of the first rule.
-/// </summary>
 public sealed class ContextFreeGrammar
 {
     public IReadOnlyList<GrammarRule> Rules { get; }
@@ -41,11 +36,9 @@ public sealed class ContextFreeGrammar
 
     public IEnumerable<GrammarRule> RulesFor(char variable) => Rules.Where(r => r.Variable == variable);
 
-    /// <summary>Variables used on a right-hand side that never appear on a left-hand side.</summary>
     public IEnumerable<char> UndefinedVariables() =>
         Variables.Where(v => Rules.All(r => r.Variable != v)).OrderBy(v => v);
 
-    /// <summary>Parses lines like "S -> aSb | e". Accepts ->, → and ::= as the arrow.</summary>
     public static ContextFreeGrammar Parse(string text)
     {
         var rules = new List<GrammarRule>();

@@ -166,7 +166,6 @@
                     </g>
                 }
 
-                @* The token that travels along each arrow the computation takes, as in the tutorials. *@
                 <circle data-token r="6" class="lm-token pointer-events-none" />
 
                 @if (placing is { } ghost && placingVisible)
@@ -284,7 +283,6 @@
     [Parameter] public Verdict? Outcome { get; set; }
     [Parameter] public EventCallback OnChanged { get; set; }
 
-    /// <summary>The configuration being played: its input (or tape) is shown under the diagram.</summary>
     [Parameter] public Configuration? Reading { get; set; }
 
     private string? animatedStep;
@@ -345,7 +343,6 @@
     private PaletteItem? placing;
     private bool? paletteOpen;
 
-    /// <summary>Open by default on an empty canvas; folded away once there is a diagram to look at.</summary>
     private bool PaletteOpen => paletteOpen ?? Machine.States.Count == 0;
     private bool placingVisible;
 
@@ -366,7 +363,6 @@
             new("Final state", false, true, false)
         ];
 
-    /// <summary>The basic machines from class, plus a write machine for each input symbol and the blank.</summary>
     private IReadOnlyList<PaletteItem> SchemaPalette =>
     [
         new("move right", false, false, false, "R"),
@@ -387,7 +383,6 @@
         new("write a symbol (type it in the panel)", false, false, false, "#")
     ];
 
-    /// <summary>Prints machine text the way it is written in class: R# with a subscript #, powers as R²#, Y and N circled.</summary>
     private static RenderFragment SchemaTokens(string machine) => __builder =>
     {
         var groups = MachineSchema.Groups(machine);
@@ -497,7 +492,6 @@
         }
     }
 
-    /// <summary>Sends the token along the arrow of the step just taken, once per step.</summary>
     private async Task AnimateStepAsync()
     {
         var step = ActiveRuleId is null ? null : $"{ActiveRuleId}@{Callout?.Step ?? Reading?.Position ?? 0}@{Reading?.Head ?? 0}";
@@ -569,7 +563,6 @@
         </g>
     };
 
-    /// <summary>The SVG version of <see cref="SchemaTokens"/>: a power is a superscript and the # of R# a subscript, stacked as in the notes.</summary>
     private static RenderFragment SchemaSvgTokens(string machine, double size) => __builder =>
     {
         var groups = MachineSchema.Groups(machine);
@@ -748,7 +741,6 @@
 
     private static readonly (double Dx, double Dy)[] Directions = [(1, 0), (0, 1), (-1, 0), (0, -1)];
 
-    /// <summary>Where a connection arrow sits: just outside the state, below its name for dot states.</summary>
     private (double X, double Y) HandleAt(StateNode s, double dx, double dy)
     {
         var gap = Reach(Machine, s, dx, dy, Style) + 24;
@@ -757,7 +749,6 @@
         return (s.X + dx * gap, s.Y + dy * gap);
     }
 
-    /// <summary>The state under the pointer, with a generous margin so arrows are easy to drop.</summary>
     private StateNode? HitState((double X, double Y) p) => Machine.States
         .Select(s => (State: s, Distance: Math.Sqrt((p.X - s.X) * (p.X - s.X) + (p.Y - s.Y) * (p.Y - s.Y))))
         .Where(x => x.Distance <= Reach(Machine, x.State, p.X - x.State.X, p.Y - x.State.Y, Style) + 14)
@@ -765,7 +756,6 @@
         .Select(x => x.State)
         .FirstOrDefault();
 
-    /// <summary>The state whose connection arrows should show: the pointer is on it or close around it.</summary>
     private StateNode? HoverState((double X, double Y) p) => Machine.States
         .Where(s => Math.Abs(p.X - s.X) <= Reach(Machine, s, 1, 0, Style) + 50
                     && Math.Abs(p.Y - s.Y) <= Reach(Machine, s, 0, 1, Style) + 44 + (Machine.IsMachineSchema ? 0 : Style.LabelFont + 8))
@@ -795,7 +785,6 @@
         pendingFrom = s.Name;
     }
 
-    /// <summary>Ends a connection: onto a state adds the arrow; onto empty space, or a click, adds a connected state there.</summary>
     private async Task FinishConnectorAsync((double X, double Y) at)
     {
         if (pendingFrom is not { } from || Machine.FindState(from) is not { } source) return;
@@ -1045,7 +1034,6 @@
 
     private ConfirmRequest? confirm;
 
-    /// <summary>Asks before deleting the selected states (with their arrows) or the selected arrow.</summary>
     private void AskDeleteSelection()
     {
         var states = Selected.Select(Machine.FindState).OfType<StateNode>().Select(n => n.Name).ToList();
@@ -1154,7 +1142,6 @@
         return OnChanged.InvokeAsync();
     }
 
-    /// <summary>Keeps a snapshot of the machine as it is now, unless nothing changed.</summary>
     private void Remember()
     {
         var json = Machine.ToJson();
@@ -1195,7 +1182,6 @@
         await OnChanged.InvokeAsync();
     }
 
-    /// <summary>The selected states and the arrows between them, as JSON.</summary>
     private string? Snapshot()
     {
         var names = Selected.ToHashSet();
@@ -1214,7 +1200,6 @@
         return true;
     }
 
-    /// <summary>Adds copies of the states, a little offset each time, with fresh names, and selects them.</summary>
     private async Task PasteAsync(string? json)
     {
         if (json is null) return;
@@ -1348,7 +1333,6 @@
         StateHasChanged();
     }
 
-    /// <summary>After a state is dropped outside the preview frame, the frame grows to include it.</summary>
     private void GrowPreviewBox()
     {
         var (x, y, w, h) = Bounds(Machine, Style);

@@ -1,6 +1,5 @@
 namespace ProfAlan.Domain.Automata;
 
-/// <summary>One step of a computation, written the way a textbook solution walks through it.</summary>
 public sealed record StepNote(int Step, int LastStep, string Yield, string Explanation);
 
 public static class StepNarrator

@@ -3,7 +3,6 @@ using ProfAlan.Domain.Regular;
 
 namespace ProfAlan.Domain.Languages;
 
-/// <summary>A typed language definition, read either as conditions on w or as a regular expression.</summary>
 public sealed record ParsedLanguage(LanguageRule? Rule, string? Regex, string? Error)
 {
     public bool IsValid => Error is null && (Rule is not null || Regex is not null);
@@ -12,12 +11,6 @@ public sealed record ParsedLanguage(LanguageRule? Rule, string? Regex, string? E
         Rule?.ToDfa() ?? (Regex is { } r ? Dfa.FromRegex(r, alphabet) : null);
 }
 
-/// <summary>
-/// Reads a language the way it is written in class, for example "starts with aa and ends with bb",
-/// "contains aa or bb", "|w| is divisible by 3", "(starts with a)(|w| is even)" for a concatenation,
-/// or "(starts with bab) + (ends with aba)" for a union. Anything without such phrases is read as a
-/// regular expression, such as aa(a + b)*bb.
-/// </summary>
 public static partial class LanguageParser
 {
     private static readonly string[] Phrases =
@@ -69,7 +62,6 @@ public static partial class LanguageParser
         return Phrases.Any(lower.Contains);
     }
 
-    /// <summary>One union term: "(g1)(g2)" or "(g1) · (g2)" is a concatenation of groups, anything else a single group.</summary>
     private static List<ConditionGroup> Pieces(string term)
     {
         if (term.StartsWith('('))
@@ -184,7 +176,6 @@ public static partial class LanguageParser
         throw new FormatException($"I could not read the length condition \"|w| {rest}\". Try |w| ≤ 3, |w| > 3, |w| is even or |w| is divisible by 3.");
     }
 
-    /// <summary>"aa or bb", "a's" and "aa, bb" all become the strings to look for.</summary>
     private static List<string> Targets(string text)
     {
         var targets = Regex.Split(text.Trim(), @"\s+or\s+|\s*,\s*", RegexOptions.IgnoreCase)
@@ -202,7 +193,6 @@ public static partial class LanguageParser
         return Phrases.Any(p => t.StartsWith(p, StringComparison.Ordinal));
     }
 
-    /// <summary>Splits at the separator only where a new phrase follows it.</summary>
     private static List<string> SplitBeforePhrase(string text, string separator)
     {
         var parts = new List<string>();

@@ -9,7 +9,6 @@ public enum PatternRelation
     Contains
 }
 
-/// <summary>A language like "w starts with aab" or "w does not contain bb" over an alphabet.</summary>
 public sealed record PatternLanguage(PatternRelation Relation, string Pattern, bool Negated, string Alphabet = "ab")
 {
     public string Describe()
@@ -28,7 +27,6 @@ public sealed record PatternLanguage(PatternRelation Relation, string Pattern, b
 
     public string SetNotation => $"L = {{ w ∈ {{{string.Join(",", Alphabet.ToCharArray())}}}* | {Describe()} }}";
 
-    /// <summary>The definition itself, used to check the generated machines.</summary>
     public bool Contains(string w)
     {
         var holds = Relation switch
@@ -41,10 +39,6 @@ public sealed record PatternLanguage(PatternRelation Relation, string Pattern, b
     }
 }
 
-/// <summary>
-/// Builds the classic pattern machines two ways: as a DFA in dot notation, and as a Turing
-/// machine schema in the notation from class (L#, R, R#, E, Y/N), laid out left to right.
-/// </summary>
 public static class PatternMachines
 {
     private const double Gap = 170;
@@ -181,10 +175,6 @@ public static class PatternMachines
         return m;
     }
 
-    /// <summary>
-    /// An NFA in the notation from class, with whole-string arrows such as q0 --aba--> q1. A
-    /// negation has no simpler NFA than the complemented DFA, which is itself a valid NFA.
-    /// </summary>
     public static Automaton Nfa(PatternLanguage language)
     {
         Require(language);
@@ -215,7 +205,6 @@ public static class PatternMachines
         return m;
     }
 
-    /// <summary>A PDA that never touches its stack: every regular language is context-free.</summary>
     public static Automaton Pda(PatternLanguage language)
     {
         var m = Dfa(language);
@@ -225,7 +214,6 @@ public static class PatternMachines
         return m;
     }
 
-    /// <summary>A regular expression: the textbook form for the positive patterns, state elimination for negations.</summary>
     public static string Regex(PatternLanguage language)
     {
         Require(language);
@@ -242,7 +230,6 @@ public static class PatternMachines
         return StateElimination.FromDfa(Dfa(language)).ToString();
     }
 
-    /// <summary>A context-free grammar: short hand-written rules for positive patterns, one variable per DFA state for negations.</summary>
     public static string Grammar(PatternLanguage language)
     {
         Require(language);
@@ -293,7 +280,6 @@ public static class PatternMachines
         return false;
     }
 
-    /// <summary>The shortest strings in (or out of) the language, in shortlex order.</summary>
     public static IReadOnlyList<string> Examples(PatternLanguage language, bool members, int count = 8)
     {
         var found = new List<string>();
@@ -306,7 +292,6 @@ public static class PatternMachines
         return found;
     }
 
-    /// <summary>The KMP step: how much of the pattern has been matched after reading c with j symbols matched.</summary>
     private static int Next(string p, int j, char c)
     {
         var text = p[..j] + c;
@@ -322,7 +307,6 @@ public static class PatternMachines
     private static void Add(Automaton m, string from, char read, string to) =>
         m.Transitions.Add(new TransitionRule { From = from, Read = read.ToString(), To = to });
 
-    /// <summary>Adds an arrow, merging symbols into an existing arrow between the same two nodes.</summary>
     private static void Arrow(Automaton m, string from, string symbols, string to)
     {
         var existing = m.Transitions.FirstOrDefault(t => t.From == from && t.To == to);

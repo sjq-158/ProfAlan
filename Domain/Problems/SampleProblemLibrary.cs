@@ -4,7 +4,6 @@ using ProfAlan.Domain.Regular;
 
 namespace ProfAlan.Domain.Problems;
 
-/// <summary>The fourteen lessons and their practice questions, ten per lesson, based on the midterm and prefinal review notes.</summary>
 public static class SampleProblemLibrary
 {
     public static readonly IReadOnlyList<Lesson> Lessons =
@@ -337,7 +336,6 @@ public static class SampleProblemLibrary
 
     private static Func<Automaton> Thompson(string regex) => () => EpsilonNfa.FromRegex(RegexParser.Parse(regex)).ToAutomaton("ab");
 
-    /// <summary>A hand-drawn NFA over {a, b}; an empty label is an e-move and a longer one reads that string.</summary>
     private static Automaton Nfa(string name, string start, string[] finals, params (string From, string Read, string To)[] arrows)
     {
         var m = new Automaton { Kind = MachineKind.Nfa, Name = name, Alphabet = ['a', 'b'] };
@@ -350,7 +348,6 @@ public static class SampleProblemLibrary
         return m;
     }
 
-    /// <summary>The run lengths of w = x₁ⁱ x₂ʲ, or (-1, -1) when w is not of that form.</summary>
     private static (int, int) Blocks(string w, char first, char second)
     {
         var i = 0;
@@ -360,7 +357,6 @@ public static class SampleProblemLibrary
         return j == w.Length ? (i, j - i) : (-1, -1);
     }
 
-    /// <summary>The run lengths of w = x₁ⁱ x₂ʲ x₃ᵏ, or (-1, -1, -1) when w is not of that form.</summary>
     private static (int, int, int) Blocks(string w, char first, char second, char third)
     {
         var i = 0;
@@ -372,7 +368,6 @@ public static class SampleProblemLibrary
         return k == w.Length ? (i, j - i, k - j) : (-1, -1, -1);
     }
 
-    /// <summary>The sum for an input Iⁿ+Iᵐ, or null for any other input, which the machine need not handle.</summary>
     private static string? UnarySum(string w)
     {
         var plus = w.IndexOf('+');
@@ -393,10 +388,6 @@ public static class SampleProblemLibrary
     private static void Arrow(Automaton m, string from, string read, string to) =>
         m.Transitions.Add(new TransitionRule { From = from, To = to, Read = read });
 
-    /// <summary>
-    /// aⁿbⁿ in the class notation: erase the first a, run to the end and step back onto the last
-    /// symbol, erase it if it is b, then return to the start. An empty tape means every a was matched.
-    /// </summary>
     private static Automaton MatchedPairs()
     {
         var m = Schema("Model Turing machine for aⁿbⁿ", "ab",
@@ -412,7 +403,6 @@ public static class SampleProblemLibrary
         return m;
     }
 
-    /// <summary>Unary addition: run right to the +, write I over it, then erase the last I.</summary>
     private static Automaton UnaryAdder()
     {
         var m = Schema("Model Turing machine for unary addition", "I+",
@@ -423,7 +413,6 @@ public static class SampleProblemLibrary
         return m;
     }
 
-    /// <summary>Strings x₁ⁿ x₂ᵐ x₃ᵐ x₄ⁿ.</summary>
     private static bool Nested(string w, char outerOpen, char innerOpen, char innerClose, char outerClose)
     {
         var i = 0;
@@ -440,7 +429,6 @@ public static class SampleProblemLibrary
         return i == w.Length && n1 == n2 && m1 == m2;
     }
 
-    /// <summary>The e-NFA from the notes: e-arrows from q0 to a "starts with bab" branch and an "ends with aba" branch.</summary>
     private static Automaton StartsBabOrEndsAba()
     {
         var m = new Automaton { Kind = MachineKind.Nfa, Name = "NFA with e-moves", Alphabet = ['a', 'b'] };

@@ -1,12 +1,10 @@
 namespace ProfAlan.Domain.Automata;
 
-/// <summary>One basic machine in a schema node, such as R, L# or "write a".</summary>
 public sealed record BasicMachine(string Token, string Description)
 {
     public bool IsWrite => Token.Length == 1 && !MachineSchema.Macros.ContainsKey(Token);
 }
 
-/// <summary>A run of the same move machine, printed as a power: R# R# is R²#.</summary>
 public sealed record MachineGroup(string Token, int Count)
 {
     public bool IsMove => Token is "R" or "L" or "R#" or "L#";
@@ -14,12 +12,6 @@ public sealed record MachineGroup(string Token, int Count)
     public bool UntilBlank => Token is "R#" or "L#";
 }
 
-/// <summary>
-/// The combined-machine notation used in class: a Turing machine is drawn as a graph of basic
-/// machines. The tape starts as #w# with the head on the last #, and a decider finishes by
-/// erasing the tape and writing Y or N. An arrow labelled σ is taken on any symbol other than #
-/// and remembers it, so a later σ node writes that same symbol.
-/// </summary>
 public static class MachineSchema
 {
     public const char Blank = '#';
@@ -27,7 +19,6 @@ public static class MachineSchema
     public const char No = 'N';
     public const char Sigma = 'σ';
 
-    /// <summary>The basic machines that are not plain "write this symbol" machines.</summary>
     public static readonly IReadOnlyDictionary<string, string> Macros = new Dictionary<string, string>
     {
         ["R"] = "move right one cell",
@@ -42,10 +33,6 @@ public static class MachineSchema
 
     private const string Superscripts = "⁰¹²³⁴⁵⁶⁷⁸⁹";
 
-    /// <summary>
-    /// Splits "R# E Y R" (spaces optional between macros) into basic machines. A power repeats a
-    /// move, as in the notes: R²#, R^2#, R#² and R#^2 all mean R# R#.
-    /// </summary>
     public static bool TryParse(string text, out List<BasicMachine> machines, out string? error)
     {
         machines = [];
@@ -98,7 +85,6 @@ public static class MachineSchema
         return error is null;
     }
 
-    /// <summary>Reads a power written "²" or "^2" at <paramref name="at"/>, moving past it.</summary>
     private static int? ReadPower(string source, ref int at)
     {
         var digits = "";
@@ -120,7 +106,6 @@ public static class MachineSchema
         return digits.Length == 0 ? null : int.Parse(digits[..Math.Min(digits.Length, 3)]);
     }
 
-    /// <summary>Runs of the same move machine, so they can be printed as powers.</summary>
     public static IReadOnlyList<MachineGroup> Groups(string text)
     {
         if (!TryParse(text, out var machines, out _)) return [new MachineGroup((text ?? "").Trim(), 1)];
@@ -135,29 +120,24 @@ public static class MachineSchema
 
     public static string Superscript(int n) => string.Concat(n.ToString().Select(c => Superscripts[c - '0']));
 
-    /// <summary>Normalises a node's text so equal machines always read the same: "R#EYR" is "R# E Y R", "R#R#" is "R²#".</summary>
     public static string Normalize(string text) =>
         TryParse(text, out _, out _)
             ? string.Join(" ", Groups(text).Select(g => g.Count == 1 ? g.Token : $"{g.Letter}{Superscript(g.Count)}{(g.UntilBlank ? "#" : "")}"))
             : (text ?? "").Trim();
 
-    /// <summary>The symbols an arrow is labelled with; an empty label means "on any symbol". "σ≠#" is read as σ.</summary>
     public static IReadOnlyList<char> ArrowSymbols(string label) =>
         (label ?? "").Replace("⊔", "#").Replace("σ≠#", "σ").Replace("σ!=#", "σ")
             .Where(c => !char.IsWhiteSpace(c) && c != ',').Distinct().ToList();
 
     public static string ArrowLabel(IEnumerable<char> symbols) => string.Join(",", symbols.Distinct());
 
-    /// <summary>How an arrow label is printed on a diagram: "a, #", or "σ" for any symbol but #.</summary>
     public static string ShowArrow(string label) => label.Contains("σ≠#")
         ? label.Replace(",", ", ")
         : string.Join(", ", ArrowSymbols(label));
 
-    /// <summary>True when an arrow with these symbols is taken on <paramref name="scanned"/>; σ stands for any symbol but #.</summary>
     public static bool Matches(IReadOnlyList<char> symbols, char scanned) =>
         symbols.Contains(scanned) || (scanned != Blank && symbols.Contains(Sigma));
 
-    /// <summary>The symbols an arrow can be labelled with: Σ, the blank, anything a node writes, and σ.</summary>
     public static IReadOnlyList<char> TapeSymbols(Automaton machine)
     {
         var symbols = new List<char>(machine.Alphabet) { Blank };

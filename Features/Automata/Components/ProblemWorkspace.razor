@@ -1,10 +1,8 @@
-@* One sample problem in three panes: the problem and item navigation, the answer with its run and check bar, and the tests or the help bot. *@
 @using ProfAlan.Domain.Grammars
 @using ProfAlan.Domain.Regular
 @using ProfAlan.Features.Tutorials.Components
 
 <div class="grid gap-4 xl:h-[calc(100vh-8.5rem)] xl:grid-cols-[21rem_minmax(0,1fr)_21rem]">
-    @* Left: the problem and the other items in its topic. *@
     <aside class="flex min-h-0 flex-col overflow-hidden rounded-2xl border border-line bg-card">
         <div class="border-b border-line bg-soft/60 px-5 py-3">
             <p class="text-sm font-semibold">Item @(Position + 1) of @Items.Count</p>
@@ -57,7 +55,6 @@
         </div>
     </aside>
 
-    @* Centre: the answer, with its run and check bar. *@
     <section class="flex min-h-0 flex-col overflow-hidden rounded-2xl border border-line bg-card">
         <div class="min-h-0 flex-1 overflow-y-auto p-4">
             <AnswerEditor @key="Problem.Id" Kind="Problem.Answer" Alphabet="@Problem.Alphabet" Answer="@Answer" AnswerChanged="OnAnswerChanged" />
@@ -110,7 +107,6 @@
         </div>
     </section>
 
-    @* Right: the tests, or the help bot. *@
     <aside class="flex min-h-[24rem] flex-col overflow-hidden rounded-2xl border border-line bg-card">
         <div class="grid grid-cols-2 border-b border-line text-sm" role="tablist" aria-label="Tests and help">
             <button type="button" role="tab" aria-selected="@(!helpOpen ? "true" : "false")" class="@Tab(!helpOpen)" @onclick="() => helpOpen = false"><Icon Name="checks" Class="size-4" /> Tests</button>
@@ -246,7 +242,6 @@
         for (var i = 0; i < tests.Count; i++) RunTest(i);
     }
 
-    /// <summary>Runs one visible test on the answer as it is now.</summary>
     private void RunTest(int index)
     {
         var test = tests[index];

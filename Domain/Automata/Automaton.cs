@@ -2,27 +2,18 @@ using System.Text.Json;
 
 namespace ProfAlan.Domain.Automata;
 
-/// <summary>
-/// The editable definition of a state machine. Engines read it; the builders mutate it.
-/// </summary>
 public sealed class Automaton
 {
     public MachineKind Kind { get; set; } = MachineKind.Dfa;
     public string Name { get; set; } = "Untitled machine";
     public string Description { get; set; } = "";
 
-    /// <summary>Σ. For a TM the blank # and left end ▷ are always implied.</summary>
     public List<char> Alphabet { get; set; } = ['a', 'b'];
 
-    /// <summary>Γ, used by PDAs only.</summary>
     public List<char> StackAlphabet { get; set; } = [];
 
     public List<StateNode> States { get; set; } = [];
 
-    /// <summary>
-    /// True when a Turing machine is drawn as a machine schema: nodes are basic machines such as
-    /// R, L# or E, and arrows are labelled with the scanned symbol. False for the δ-table form.
-    /// </summary>
     public bool IsMachineSchema { get; set; }
     public List<TransitionRule> Transitions { get; set; } = [];
 
@@ -30,7 +21,6 @@ public sealed class Automaton
 
     public StateNode? FindState(string name) => States.FirstOrDefault(s => s.Name == name);
 
-    /// <summary>Σ as a TM sees it: input symbols plus # and ▷, plus anything the rules write.</summary>
     public IReadOnlyList<char> TapeAlphabet()
     {
         var symbols = new List<char> { Symbols.LeftEnd, Symbols.Blank };
@@ -83,10 +73,6 @@ public sealed class Automaton
         foreach (var s in States) s.IsInitial = s == state;
     }
 
-    /// <summary>
-    /// Completes δ by sending every missing (q, σ) to a fresh dead state, which is the
-    /// standard way to turn a partial diagram into a DFA in the strict sense.
-    /// </summary>
     public StateNode? AddDeadState()
     {
         var missing = States
@@ -119,7 +105,6 @@ public sealed class Automaton
         return $"{stem}{n}";
     }
 
-    /// <summary>Lays states out left to right in breadth-first order from s, the way they are drawn on paper.</summary>
     public void ArrangeLeftToRight(double width = 900, double height = 520)
     {
         if (States.Count == 0) return;
@@ -163,7 +148,6 @@ public sealed class Automaton
 
     public Automaton Clone() => FromJson(ToJson());
 
-    /// <summary>An empty machine: no states or transitions, ready to be drawn from scratch.</summary>
     public static Automaton Blank(MachineKind kind) => new()
     {
         Kind = kind,

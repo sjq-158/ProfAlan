@@ -5,10 +5,6 @@ using ProfAlan.Shared.Supabase;
 
 namespace ProfAlan.Features.Classes.Services;
 
-/// <summary>
-/// Row level security decides what each user may read. Students submit through submit_answer and
-/// teachers check through check_answer, so points can only be set by the class teacher.
-/// </summary>
 public sealed class SupabaseClassworkRepository(SupabaseRest db) : IClassworkRepository
 {
     private const string QuestionColumns = "id,class_id,activity_id,position,title,prompt,answer_kind,alphabet,points,topic,is_published,created_at";

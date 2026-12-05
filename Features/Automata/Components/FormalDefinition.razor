@@ -128,7 +128,6 @@
         _ => $"(K, Σ, {Machine.Kind.TransitionSymbol()}, s, F)"
     };
 
-    /// <summary>The transitions in the order of K, then by symbol, the way the table is written in class.</summary>
     private IEnumerable<TransitionRule> Rows => Machine.Transitions
         .OrderBy(t => Machine.States.FindIndex(s => s.Name == t.From))
         .ThenBy(t => t.Read, StringComparer.Ordinal)

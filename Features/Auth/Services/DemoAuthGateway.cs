@@ -5,10 +5,6 @@ using ProfAlan.Shared.Services;
 
 namespace ProfAlan.Features.Auth.Services;
 
-/// <summary>
-/// Used when no Supabase project is configured, so the app stays fully usable offline.
-/// Accounts live in this browser only.
-/// </summary>
 public sealed class DemoAuthGateway(BrowserStorage storage) : IAuthGateway
 {
     private const string AccountsKey = "profalan.demo.accounts";

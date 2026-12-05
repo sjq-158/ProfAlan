@@ -208,7 +208,6 @@
         if (Id is null) await PlaceAtEndAsync();
     }
 
-    /// <summary>A new question goes last in its activity.</summary>
     private async Task PlaceAtEndAsync() =>
         question.Position = (await Classwork.QuestionsAsync(ClassId)).Count(q => q.ActivityId == question.ActivityId);
 
@@ -218,7 +217,6 @@
         answerKey = value.Problem() is null ? StateElimination.FromDfa(value.ToDfa().ToAutomaton()).ToString() : "";
     }
 
-    /// <summary>A new alphabet also changes the language of the answer key, so its expression is worked out again.</summary>
     private void SetAlphabet(string? text)
     {
         question.Alphabet = Sigma(text);

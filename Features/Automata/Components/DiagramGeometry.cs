@@ -14,7 +14,6 @@ public sealed record EdgeShape(
     IReadOnlyList<EdgeLabelLine> Lines,
     double Bend = 0);
 
-/// <summary>Font sizes, in diagram units, for the editable canvas and for read-only previews (which are scaled down to fit).</summary>
 public sealed record DiagramStyle(double NodeFont, double LabelFont)
 {
     public static readonly DiagramStyle Editor = new(18, 15);
@@ -23,36 +22,25 @@ public sealed record DiagramStyle(double NodeFont, double LabelFont)
     public double LineHeight => LabelFont * 1.25;
 }
 
-/// <summary>
-/// Lays out arrows the way state diagrams are drawn by hand: forward arrows straight, a reverse
-/// arrow arcing, self-loops on the free side of the state. Every label is placed in the clearest
-/// spot beside its arrow, so it never sits on a line, a state or another label. Every machine
-/// uses the dot notation from class: a small dot per state, its name underneath, a ring for final states.
-/// </summary>
 public static class DiagramGeometry
 {
     public const double DotRadius = 7;
     public const double Width = 900;
     public const double Height = 520;
 
-    /// <summary>Width of one Fira Code character, as a fraction of the font size.</summary>
     private const double CharWidth = 0.6;
 
-    /// <summary>Superscripts and subscripts are drawn at this fraction of the font size.</summary>
     public const double ScriptScale = 0.65;
 
     public static string F(double v) => v.ToString("0.#", CultureInfo.InvariantCulture);
 
-    /// <summary>How far from a state's centre arrows start and end.</summary>
     public const double NodeRadius = DotRadius + 4;
 
     public const double SchemaHalfHeight = 16;
 
-    /// <summary>Half the width of a machine-schema node, whose body is its machine text, e.g. "R# E Ⓨ R".</summary>
     public static double SchemaHalfWidth(StateNode s, DiagramStyle? style = null) =>
         Math.Max(16, SchemaTextEm(s.Machine) * (style ?? DiagramStyle.Editor).NodeFont / 2 + 10);
 
-    /// <summary>The width of a node's machine text in em, counting powers and subscripts at their smaller size.</summary>
     public static double SchemaTextEm(string machine)
     {
         var groups = MachineSchema.Groups(machine);
@@ -65,14 +53,9 @@ public static class DiagramGeometry
         return em;
     }
 
-    /// <summary>How the node's machine is printed as plain text: tokens separated by spaces, powers as R²#, Y and N circled.</summary>
     public static string SchemaText(StateNode s) =>
         MachineSchema.Normalize(s.Machine).Replace("Y", "Ⓨ").Replace("N", "Ⓝ");
 
-    /// <summary>
-    /// Distance from a node's centre to its outline in the direction (dx, dy): a circle for dot
-    /// states, an ellipse around the text for machine-schema nodes.
-    /// </summary>
     public static double Reach(Automaton machine, StateNode s, double dx, double dy, DiagramStyle? style = null)
     {
         if (!machine.IsMachineSchema) return NodeRadius;
@@ -83,7 +66,6 @@ public static class DiagramGeometry
         return 1 / Math.Sqrt(cos * cos / (rx * rx) + sin * sin / (ry * ry));
     }
 
-    /// <summary>Where arrows attach: the centre of a dot state, or the first (incoming) or last (outgoing) machine of a node.</summary>
     public static (double X, double Y) Anchor(Automaton machine, StateNode s, bool incoming, DiagramStyle? style = null)
     {
         if (!machine.IsMachineSchema) return (s.X, s.Y);
@@ -91,7 +73,6 @@ public static class DiagramGeometry
         return (s.X + offset, s.Y);
     }
 
-    /// <summary>The distance from an anchor to the outline of its machine in the direction (dx, dy).</summary>
     private static double AnchorReach(Automaton machine, StateNode s, bool incoming, double dx, double dy, DiagramStyle style)
     {
         if (!machine.IsMachineSchema) return Reach(machine, s, dx, dy, style);
@@ -103,7 +84,6 @@ public static class DiagramGeometry
         return 1 / Math.Sqrt(cos * cos / (rx * rx) + sin * sin / (ry * ry));
     }
 
-    /// <summary>The first or last machine of a node: its centre's offset from the node centre, and its width.</summary>
     private static (double Offset, double Width) TokenSpan(StateNode s, bool first, DiagramStyle style)
     {
         var groups = MachineSchema.Groups(s.Machine);
@@ -116,7 +96,6 @@ public static class DiagramGeometry
         return (offset, width);
     }
 
-    /// <summary>World-space box around every state and label, with a margin.</summary>
     public static (double X, double Y, double W, double H) Bounds(Automaton machine, DiagramStyle? style = null)
     {
         if (machine.States.Count == 0) return (0, 0, Width, Height);
@@ -195,7 +174,6 @@ public static class DiagramGeometry
         return shapes;
     }
 
-    /// <summary>An arrow's path, sample points along it, and where its label may go.</summary>
     private sealed record Curve(
         string From,
         string To,
@@ -250,7 +228,6 @@ public static class DiagramGeometry
         return new Curve(s.Name, s.Name, rules, path, points, labels, spots);
     }
 
-    /// <summary>Picks up, down, right or left for a self-loop, whichever is furthest from the state's other arrows.</summary>
     private static double FreeDirection(Automaton machine, StateNode s)
     {
         var neighbourAngles = machine.Transitions
@@ -325,7 +302,6 @@ public static class DiagramGeometry
         return new Curve(a.Name, b.Name, rules, path, points, labels, spots, bend);
     }
 
-    /// <summary>Tries each spot beside the arrow and keeps the one whose label covers the fewest lines, states and labels.</summary>
     private static List<EdgeLabelLine> Place(Curve curve, List<Curve> curves, List<(double X, double Y, double W, double H)> obstacles, DiagramStyle style)
     {
         if (curve.Labels.Count == 0) return [];
@@ -383,7 +359,6 @@ public static class DiagramGeometry
         return (s.X - extent, s.Y - extent, extent * 2, extent * 2);
     }
 
-    /// <summary>The space a state takes: its text box for schema nodes, or the dot with its name underneath.</summary>
     private static (double X, double Y, double W, double H) NodeBox(Automaton machine, StateNode s, DiagramStyle style)
     {
         if (machine.IsMachineSchema)

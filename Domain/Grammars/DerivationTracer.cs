@@ -1,6 +1,5 @@
 namespace ProfAlan.Domain.Grammars;
 
-/// <summary>One step S ⇒ ... of a leftmost derivation; Position is the variable that was rewritten.</summary>
 public sealed record DerivationStep(string Form, GrammarRule? Rule, int Position);
 
 public sealed class ParseTreeNode(char symbol)
@@ -16,11 +15,6 @@ public static class DerivationTracer
 {
     public const int SearchBudget = 150_000;
 
-    /// <summary>
-    /// Breadth-first search over leftmost sentential forms, so the derivation found is a shortest one.
-    /// Forms are pruned when their fixed terminal prefix disagrees with w or they already need more
-    /// terminals than w has. Returns null when no derivation exists within the budget.
-    /// </summary>
     public static Derivation? FindLeftmost(ContextFreeGrammar grammar, string target)
     {
         var start = grammar.Start.ToString();
@@ -93,7 +87,6 @@ public static class DerivationTracer
         return new Derivation(steps, BuildTree(steps, start));
     }
 
-    /// <summary>Replays the derivation, expanding the leftmost unexpanded variable leaf each time.</summary>
     private static ParseTreeNode BuildTree(IReadOnlyList<DerivationStep> steps, char start)
     {
         var root = new ParseTreeNode(start);

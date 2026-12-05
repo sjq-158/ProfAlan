@@ -3,7 +3,6 @@ using Microsoft.JSInterop;
 
 namespace ProfAlan.Shared.Services;
 
-/// <summary>Thin wrapper over localStorage and sessionStorage.</summary>
 public sealed class BrowserStorage(IJSRuntime js)
 {
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);

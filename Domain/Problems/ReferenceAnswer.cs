@@ -3,10 +3,8 @@ using ProfAlan.Domain.Regular;
 
 namespace ProfAlan.Domain.Problems;
 
-/// <summary>A trusted answer written as a regular expression or a grammar, used to tell which strings belong to L.</summary>
 public static class ReferenceAnswer
 {
-    /// <summary>The membership test described by the reference, or null with the reason when it cannot be read.</summary>
     public static Func<string, bool>? Oracle(string reference, out string? error)
     {
         error = null;
@@ -37,7 +35,6 @@ public static class ReferenceAnswer
         return null;
     }
 
-    /// <summary>The minimal DFA when the reference is a regular expression, so answers can be compared exactly.</summary>
     public static Dfa? RegularForm(string reference, string alphabet) =>
         RegexParser.TryParse(reference.Trim(), out var regex, out _) && !reference.Contains('→')
             ? Dfa.Determinize(EpsilonNfa.FromRegex(regex!), alphabet).Dfa.Minimize()

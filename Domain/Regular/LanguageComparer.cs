@@ -1,14 +1,9 @@
 namespace ProfAlan.Domain.Regular;
 
-/// <summary>A shortest string in exactly one of the two languages.</summary>
 public sealed record Counterexample(string Word, bool InFirst, bool InSecond);
 
 public static class LanguageComparer
 {
-    /// <summary>
-    /// Runs the subset construction on both machines in lockstep and searches breadth-first
-    /// for a pair of subsets that disagree on acceptance. Returns null when L(A) = L(B).
-    /// </summary>
     public static Counterexample? FindDifference(EpsilonNfa first, EpsilonNfa second, IEnumerable<char> alphabet)
     {
         var symbols = alphabet.Distinct().OrderBy(c => c).ToList();

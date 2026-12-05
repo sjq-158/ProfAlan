@@ -1,9 +1,5 @@
 namespace ProfAlan.Domain.Automata;
 
-/// <summary>
-/// M = (K, Σ, Γ, Δ, s, F) with Δ ⊆ (K × (Σ ∪ {e}) × Γ*) × (K × Γ*).
-/// M accepts w iff (s, w, e) ⊢* (p, e, e) for some p ∈ F.
-/// </summary>
 public sealed class PdaEngine(Automaton machine) : IMachineEngine
 {
     public const int ConfigurationBudget = 50_000;

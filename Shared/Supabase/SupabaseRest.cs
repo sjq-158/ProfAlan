@@ -11,7 +11,6 @@ public interface IAccessTokenSource
 
 public sealed class SupabaseException(string message) : Exception(message);
 
-/// <summary>Minimal PostgREST client: every call carries the anon key plus the signed-in user's JWT.</summary>
 public sealed class SupabaseRest(HttpClient http, SupabaseOptions options, IAccessTokenSource tokens)
 {
     public static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);

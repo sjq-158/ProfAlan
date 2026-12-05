@@ -2,10 +2,6 @@ using ProfAlan.Shared.Services;
 
 namespace ProfAlan.Features.Automata.Services;
 
-/// <summary>
-/// Whether the checkers re-check on every edit (the default) or only when Check now is pressed.
-/// One setting for every checker, remembered in this browser.
-/// </summary>
 public sealed class CheckerMode(BrowserStorage storage)
 {
     private const string Key = "profalan.checker.auto";

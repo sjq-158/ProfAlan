@@ -1,6 +1,5 @@
 namespace ProfAlan.Domain.Automata;
 
-/// <summary>A function from the notes, its meaning, a before/after tape and its diagram built from L, R and writes.</summary>
 public sealed record BasicMachineReference(
     string Token,
     string Name,
@@ -9,10 +8,6 @@ public sealed record BasicMachineReference(
     string After,
     Func<Automaton> Build);
 
-/// <summary>
-/// The functions that can be used in a machine schema, each drawn the way the notes build it
-/// from the primitive machines L, R and symbol writes (over Σ = {a, b}, blank #).
-/// </summary>
 public static class BasicMachineLibrary
 {
     public static readonly IReadOnlyList<BasicMachineReference> All =

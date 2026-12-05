@@ -1,6 +1,5 @@
 namespace ProfAlan.Domain.Automata;
 
-/// <summary>Checks shared by every machine: K, Σ and s must be well formed.</summary>
 public static class DefinitionChecks
 {
     public static List<DefinitionIssue> Common(Automaton m)

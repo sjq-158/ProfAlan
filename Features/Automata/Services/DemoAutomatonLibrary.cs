@@ -4,7 +4,6 @@ using ProfAlan.Shared.Services;
 
 namespace ProfAlan.Features.Automata.Services;
 
-/// <summary>Browser-only storage used in demo mode, partitioned per demo account.</summary>
 public sealed class DemoAutomatonLibrary(BrowserStorage storage, AuthSession auth) : IAutomatonLibrary
 {
     private string Key(string table) => $"profalan.demo.{auth.Current?.UserId ?? "guest"}.{table}";

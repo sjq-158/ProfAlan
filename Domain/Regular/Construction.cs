@@ -2,12 +2,6 @@ using ProfAlan.Domain.Automata;
 
 namespace ProfAlan.Domain.Regular;
 
-/// <summary>
-/// The closure constructions from the textbook, drawn as NFAs with e-moves: union (a new start
-/// with e-arrows to both machines), concatenation (e-arrows from the first machine's final states
-/// to the second's start) and Kleene star (a new final start state and e-arrows back).
-/// Complement and intersection need a DFA and are done with <see cref="Dfa"/>.
-/// </summary>
 public static class Construction
 {
     public static Automaton Union(Automaton first, Automaton second)

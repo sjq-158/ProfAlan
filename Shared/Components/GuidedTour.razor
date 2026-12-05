@@ -1,4 +1,3 @@
-@* A spotlight walkthrough: dims the page around one element and explains it in a popup card. *@
 @implements IAsyncDisposable
 @inject IJSRuntime JS
 
@@ -68,7 +67,6 @@
     [Parameter] public bool Open { get; set; }
     [Parameter] public EventCallback<bool> OpenChanged { get; set; }
 
-    /// <summary>Bumped by the page whenever something changes, so interactive steps re-check themselves.</summary>
     [Parameter] public int Revision { get; set; }
 
     private const double Pad = 8;

@@ -24,17 +24,12 @@ public enum ConditionKind
     LengthDivisibleBy
 }
 
-/// <summary>How two parts of a language definition are joined: union (+) or concatenation.</summary>
 public enum LanguageJoin
 {
     Union,
     Concat
 }
 
-/// <summary>
-/// One property of w, such as "starts with aa" or "at least 2 occurrences of b". A condition with
-/// several targets holds when any of them does ("starts with aa or bb").
-/// </summary>
 public sealed record Condition(ConditionKind Kind, IReadOnlyList<string> Targets, int Count = 0)
 {
     public Condition(ConditionKind kind, string target, int count = 0) : this(kind, [target], count) { }
@@ -90,7 +85,6 @@ public sealed record Condition(ConditionKind Kind, IReadOnlyList<string> Targets
         static string Occurrences(string t) => $"occurrences of {t}";
     }
 
-    /// <summary>The definition itself, checked directly on w. The automata are tested against this.</summary>
     public bool Holds(string w)
     {
         if (!NeedsTarget) return HoldsFor(w, "");
@@ -119,7 +113,6 @@ public sealed record Condition(ConditionKind Kind, IReadOnlyList<string> Targets
         _ => w.Length % Count == 0
     };
 
-    /// <summary>Occurrences of t in w, overlapping ones included (aaa has two occurrences of aa).</summary>
     public static int Occurrences(string w, string t)
     {
         var n = 0;
@@ -142,7 +135,6 @@ public sealed record Condition(ConditionKind Kind, IReadOnlyList<string> Targets
     }
 }
 
-/// <summary>Conditions that must all hold (AND).</summary>
 public sealed record ConditionGroup(IReadOnlyList<Condition> Conditions)
 {
     public bool Holds(string w) => Conditions.All(c => c.Holds(w));
@@ -150,17 +142,12 @@ public sealed record ConditionGroup(IReadOnlyList<Condition> Conditions)
     public string Describe() => string.Join(" and ", Conditions.Select(c => c.Describe()));
 }
 
-/// <summary>
-/// A language over Σ defined by groups of conditions, joined by union (+) or concatenation.
-/// Concatenation binds tighter than union, as in regular expressions: G₁ · G₂ + G₃ is (G₁G₂) + G₃.
-/// </summary>
 public sealed record LanguageRule(IReadOnlyList<ConditionGroup> Groups, IReadOnlyList<LanguageJoin> Joins, string Alphabet = "ab")
 {
     public LanguageRule(params ConditionGroup[] groups) : this(groups, groups.Skip(1).Select(_ => LanguageJoin.Union).ToList()) { }
 
     public static LanguageRule Single(params Condition[] conditions) => new(new ConditionGroup(conditions));
 
-    /// <summary>The groups split into terms at each +, so each term is a concatenation of groups.</summary>
     public IReadOnlyList<IReadOnlyList<ConditionGroup>> Terms()
     {
         var terms = new List<IReadOnlyList<ConditionGroup>>();
@@ -190,7 +177,6 @@ public sealed record LanguageRule(IReadOnlyList<ConditionGroup> Groups, IReadOnl
         ? $"L = {Describe()}"
         : $"L = {{ w ∈ {{{string.Join(",", Alphabet.ToCharArray())}}}* | w {Describe()} }}";
 
-    /// <summary>Membership straight from the definition: some term splits w into pieces that satisfy its groups in order.</summary>
     public bool Contains(string w) => Terms().Any(term => Splits(w, term, 0));
 
     private static bool Splits(string w, IReadOnlyList<ConditionGroup> groups, int index)
@@ -211,7 +197,6 @@ public sealed record LanguageRule(IReadOnlyList<ConditionGroup> Groups, IReadOnl
         return Groups.SelectMany(g => g.Conditions).Select(c => c.Problem(Alphabet)).FirstOrDefault(p => p is not null);
     }
 
-    /// <summary>The minimal DFA for the language.</summary>
     public Dfa ToDfa()
     {
         Dfa? result = null;

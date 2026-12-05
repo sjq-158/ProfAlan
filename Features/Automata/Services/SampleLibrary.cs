@@ -7,7 +7,6 @@ public sealed record SampleMachine(string Id, string Title, string Language, Fun
     public MachineKind Kind => Build().Kind;
 }
 
-/// <summary>Worked examples, several taken from Lewis &amp; Papadimitriou.</summary>
 public static class SampleLibrary
 {
     public static readonly IReadOnlyList<SampleMachine> All =
@@ -140,7 +139,6 @@ public static class SampleLibrary
         });
     }
 
-    /// <summary>The example from the notes: count symbols in blocks of four, accepting on # at the end of a block.</summary>
     private static Automaton LengthDivisibleByFour()
     {
         var m = new Automaton
