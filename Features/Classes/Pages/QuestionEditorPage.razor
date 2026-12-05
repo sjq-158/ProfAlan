@@ -50,7 +50,7 @@
                 </div>
                 <div>
                     <label class="label" for="q-topic">Topic</label>
-                    <select id="q-topic" class="field" @bind="question.Topic">
+                    <select id="q-topic" class="field" value="@question.Topic" @onchange="ChooseTopic">
                         @foreach (var lesson in SampleProblemLibrary.Lessons)
                         {
                             <option value="@lesson.Code">@lesson.Title</option>
@@ -58,6 +58,19 @@
                     </select>
                 </div>
                 </div>
+                @if (Id is null)
+                {
+                    <div>
+                        <label class="label" for="q-sample">Start from a sample problem <span class="font-normal text-muted">(optional)</span></label>
+                        <select id="q-sample" class="field" value="@sampleId" @onchange="UseSample">
+                            <option value="">Write my own question</option>
+                            @foreach (var sample in SampleProblemLibrary.All.Where(p => p.Lesson == question.Topic))
+                            {
+                                <option value="@sample.Id">@sample.Title</option>
+                            }
+                        </select>
+                    </div>
+                }
                 <div>
                     <label class="label" for="q-title">Title</label>
                     <input id="q-title" class="field" maxlength="160" @bind="question.Title" placeholder="Enter title" />
@@ -138,6 +151,7 @@
     private bool saving;
     private IReadOnlyList<ClassActivity> activities = [];
     private string sigmaText = "";
+    private string sampleId = "";
 
     private string BackHref => question.ActivityId is { } activityId ? $"classes/{ClassId}/activities/{activityId}" : $"classes/{ClassId}";
 
@@ -202,6 +216,24 @@
     {
         var diagram = e.Value?.ToString() == "diagram";
         if (diagram != question.AnswerKind.IsDiagram()) question.AnswerKind = diagram ? AnswerKind.Dfa : AnswerKind.Text;
+    }
+
+    private void ChooseTopic(ChangeEventArgs e)
+    {
+        question.Topic = e.Value?.ToString() ?? question.Topic;
+        sampleId = "";
+    }
+
+    // Fills the form from a sample problem; the teacher can still edit every field before saving.
+    private void UseSample(ChangeEventArgs e)
+    {
+        sampleId = e.Value?.ToString() ?? "";
+        if (SampleProblemLibrary.Find(sampleId) is not { } sample) return;
+        question.Title = sample.Title;
+        question.Prompt = sample.Statement;
+        question.AnswerKind = sample.Answer.IsDiagram() ? sample.Answer : AnswerKind.Text;
+        question.Alphabet = sample.Alphabet;
+        sigmaText = string.Join(", ", sample.Alphabet.ToCharArray());
     }
 
     private void SetAlphabet(ChangeEventArgs e)
