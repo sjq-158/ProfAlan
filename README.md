@@ -8,7 +8,7 @@
 
 [**Try it live →**](https://profalan.vercel.app)
 
-<img src="docs/images/landing.png" alt="The ProfAlan home page" width="820" />
+<img src="docs/images/hero.gif" alt="A DFA for strings ending in bb reading its input one symbol at a time" width="640" />
 
 </div>
 
@@ -26,29 +26,19 @@ The lessons and practice questions are based on Lewis & Papadimitriou's *Element
 
 The Playground is where machines are built. Add states, connect them with arrows, and ProfAlan writes out the formal definition beside your drawing. Then press **Play**, type a string, and follow along.
 
-<p align="center"><img src="docs/images/playground-run.gif" alt="The string babaab running on a DFA until it is accepted" width="820" /></p>
-
 It works for **DFAs, NFAs, pushdown automata and Turing machines**, as well as **context-free grammars** and **regular expressions**.
-
-<p align="center"><img src="docs/images/playground.png" alt="The Playground with a DFA and its formal definition" width="820" /></p>
 
 ### Learn one topic at a time
 
 The Tutorials walk through each topic with a short explanation, an animated illustration, worked examples and a quick check at the end. Stuck? The **Ask ProfAlan** chat button in the corner answers questions about the lesson.
 
-<p align="center"><img src="docs/images/tutorial.png" alt="The DFA tutorial with its animated illustration" width="820" /></p>
-
 ### Practise until it clicks
 
 There are **140 practice questions**, ten for each of the fourteen topics, from beginner to advanced. Build your answer and ProfAlan checks it right away.
 
-<p align="center"><img src="docs/images/practice.png" alt="The list of practice questions for one topic" width="820" /></p>
-
 ### Describe a language, get the machines
 
 Type something like *"starts with aa and ends with bb"* into the Language Builder, and ProfAlan gives you the regular expression, DFA, NFA, grammar, PDA and Turing machine for it, plus the shortest strings that are in and out of the language.
-
-<p align="center"><img src="docs/images/language-builder.png" alt="The Language Builder showing a regular expression and sample strings" width="820" /></p>
 
 ### Classes
 
@@ -114,7 +104,7 @@ ProfAlan/
 ├── supabase/               The database and the server side of the chat
 ├── scripts/                Build helpers
 ├── tests/ProfAlan.Tests/   Unit tests
-└── docs/images/            The pictures in this README
+└── docs/images/            The animation in this README
 ```
 
 ## Built with
